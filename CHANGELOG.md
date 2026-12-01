@@ -10,3 +10,5 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - Cargo workspace with the `islet-app` Tauri shell, Vite and TypeScript UI,
   CI, and `rustfmt`/`clippy` configuration.
+- Transparent, borderless, always-on-top island window that never takes focus
+  and is centered at the top of the primary monitor (`islet-core` layout).

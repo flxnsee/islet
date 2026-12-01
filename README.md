@@ -45,10 +45,18 @@ Set `RUST_LOG=debug` to get more detailed logs.
 
 ```
 crates/
+  islet-core/  platform-independent layout, state and activities
   islet-app/   Tauri app, window management, IPC
 ui/            frontend (pill, widgets, settings)
 .github/       CI workflows
 ```
 
-More crates (`islet-core`, `islet-windows`, `islet-themes`) and the `themes/`
+More crates (`islet-windows`, `islet-themes`) and the `themes/`
 folder are added as their features land.
+
+## Current behavior
+
+The island is a transparent, borderless, always-on-top window centered at the
+top of the primary monitor. It has no taskbar button and never takes keyboard
+focus. Until the tray menu lands, stop it with `Ctrl+C` in the
+`npm run tauri dev` terminal or from Task Manager.

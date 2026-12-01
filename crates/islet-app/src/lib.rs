@@ -1,5 +1,7 @@
 //! Islet desktop app: Tauri shell, window management and IPC.
 
+mod window;
+
 use anyhow::Context as _;
 use tracing_subscriber::EnvFilter;
 
@@ -13,6 +15,10 @@ pub fn run() -> anyhow::Result<()> {
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "starting islet");
 
     tauri::Builder::default()
+        .setup(|app| {
+            window::show_island(app.handle())?;
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .context("failed to run the tauri application")
 }

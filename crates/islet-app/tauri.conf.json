@@ -14,8 +14,20 @@
       {
         "label": "island",
         "title": "Islet",
-        "width": 420,
-        "height": 160
+        "width": 400,
+        "height": 160,
+        "visible": false,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "closable": false,
+        "focus": false,
+        "focusable": false
       }
     ],
     "security": {

@@ -1470,11 +1470,16 @@ name = "islet-app"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "islet-core",
  "tauri",
  "tauri-build",
  "tracing",
  "tracing-subscriber",
 ]
+
+[[package]]
+name = "islet-core"
+version = "0.1.0"
 
 [[package]]
 name = "itoa"
