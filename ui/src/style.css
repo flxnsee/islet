@@ -1,0 +1,27 @@
+:root {
+  --pill-bg: #000;
+  --pill-width: 126px;
+  --pill-height: 36px;
+  color-scheme: dark;
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  user-select: none;
+}
+
+.pill {
+  width: var(--pill-width);
+  height: var(--pill-height);
+  border-radius: calc(var(--pill-height) / 2);
+  background: var(--pill-bg);
+}

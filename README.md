@@ -1,0 +1,54 @@
+# Islet
+
+A lightweight, always-on-top "island" overlay for Windows 10/11. It sits at the
+top of the screen as a small pill, expands with spring animations to show live
+activities (media, timers, battery, volume), and supports seasonal themes that
+switch automatically by date.
+
+> Status: early development. See [AGENTS.md](AGENTS.md) for the roadmap and
+> project rules.
+
+## Requirements
+
+- Windows 10 or 11 with [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)
+  (preinstalled on Windows 11)
+- Rust stable (MSVC toolchain), with `rustfmt` and `clippy`
+- Node.js 24 or newer
+
+## Getting started
+
+```sh
+npm install
+npm run tauri dev
+```
+
+Build a release installer:
+
+```sh
+npm run tauri build
+```
+
+## Development checks
+
+Run these before every commit:
+
+```sh
+npm run build                               # the Rust build embeds ui/dist
+cargo fmt --all
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+Set `RUST_LOG=debug` to get more detailed logs.
+
+## Project layout
+
+```
+crates/
+  islet-app/   Tauri app, window management, IPC
+ui/            frontend (pill, widgets, settings)
+.github/       CI workflows
+```
+
+More crates (`islet-core`, `islet-windows`, `islet-themes`) and the `themes/`
+folder are added as their features land.
