@@ -1,12 +1,17 @@
 # Islet
 
+[![CI](https://github.com/flxnsee/islet/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flxnsee/islet/actions/workflows/ci.yml)
+![Platform: Windows 10 | 11](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4)
+![Built with Tauri 2](https://img.shields.io/badge/built%20with-Tauri%202-24C8DB)
+
 A lightweight, always-on-top "island" overlay for Windows 10/11. It sits at the
 top of the screen as a small pill, expands with spring animations to show live
 activities (media, timers, battery, volume), and supports seasonal themes that
 switch automatically by date.
 
 > Status: early development. See [AGENTS.md](AGENTS.md) for the roadmap and
-> project rules.
+> project rules. Contributions are welcome: see
+> [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Requirements
 

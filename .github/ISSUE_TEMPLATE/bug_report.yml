@@ -1,0 +1,58 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["type: bug", "status: triage"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report a bug. Please search existing issues first.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start Islet
+        2. Play a song in ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Islet version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Windows version
+      options:
+        - Windows 11
+        - Windows 10
+    validations:
+      required: true
+  - type: input
+    id: displays
+    attributes:
+      label: Displays and scaling
+      description: Number of monitors, resolutions and DPI scale, if relevant.
+      placeholder: "2 monitors: 2560x1440 at 125%, 1920x1080 at 100%"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Run with `RUST_LOG=debug` for detailed logs.
+      render: text

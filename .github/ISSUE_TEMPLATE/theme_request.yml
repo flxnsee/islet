@@ -1,0 +1,24 @@
+name: Theme request
+description: Suggest a seasonal or custom theme
+labels: ["type: feature", "area: themes", "status: triage"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Theme name
+      placeholder: "Lunar New Year"
+    validations:
+      required: true
+  - type: input
+    id: schedule
+    attributes:
+      label: Date range
+      description: When should it switch on automatically? Use MM-DD.
+      placeholder: "01-20 to 02-15"
+  - type: textarea
+    id: look
+    attributes:
+      label: Look and feel
+      description: Colors, particles, reactions to media and so on. Reference images are welcome.
+    validations:
+      required: true
