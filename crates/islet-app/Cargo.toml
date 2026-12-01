@@ -19,6 +19,7 @@ tauri-build.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+islet-core.workspace = true
 tauri.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
