@@ -1,0 +1,27 @@
+[package]
+name = "islet-app"
+description = "Islet desktop app: window management and IPC"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "islet"
+path = "src/main.rs"
+
+[lib]
+name = "islet_app"
+path = "src/lib.rs"
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+tauri.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

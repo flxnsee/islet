@@ -1,0 +1,26 @@
+# Rust
+/target/
+
+# Tauri generated files
+/crates/*/gen/
+
+# Frontend
+node_modules/
+/ui/dist/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store
+
+# Local tooling config (never committed)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+# Logs and env
+*.log
+.env
+.env.*
