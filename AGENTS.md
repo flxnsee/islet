@@ -91,7 +91,7 @@ Windows users who want a polished desktop, streamers and creators, and productiv
 Each item is one feature branch with at least one commit.
 
 ### Milestone 1: Foundations
-- [ ] `chore/project-setup`: workspace, CI, fmt/clippy config, `.gitignore`, README
+- [x] `chore/project-setup`: workspace, CI, fmt/clippy config, `.gitignore`, README
 - [ ] `feat/overlay-window`: transparent, borderless, always-on-top window centered at the top
 - [ ] `feat/click-through`: click-through everywhere except the pill hit area
 - [ ] `feat/pill-animation`: collapse and expand with spring animation
