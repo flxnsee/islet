@@ -24,6 +24,34 @@ pub struct Rect {
     pub size: Size,
 }
 
+/// A size in logical (DPI-independent) pixels, as used by CSS.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LogicalSize {
+    pub width: f64,
+    pub height: f64,
+}
+
+/// Returns the physical-pixel frame for a window of `logical` size at the
+/// top center of `monitor`, `top_margin` logical pixels below its top edge,
+/// for the monitor's `scale_factor`.
+///
+/// The logical size is the same on every monitor, so the island looks the
+/// same at 100%, 150% and 200% scaling and only its pixel count changes.
+#[must_use]
+pub fn island_frame(
+    monitor: Rect,
+    scale_factor: f64,
+    logical: LogicalSize,
+    top_margin: f64,
+) -> Rect {
+    let size = Size {
+        width: to_physical(logical.width, scale_factor),
+        height: to_physical(logical.height, scale_factor),
+    };
+    let origin = top_center(monitor, size, to_physical(top_margin, scale_factor));
+    Rect { origin, size }
+}
+
 /// Returns the top-left position that centers a window of `window` size
 /// horizontally on `monitor`, `top_margin` pixels below its top edge.
 ///
@@ -111,6 +139,44 @@ mod tests {
     fn wider_window_aligns_left() {
         let pos = top_center(rect(100, 0, 300, 800), WINDOW, 0);
         assert_eq!(pos.x, 100);
+    }
+
+    const ISLAND: LogicalSize = LogicalSize {
+        width: 400.0,
+        height: 160.0,
+    };
+
+    #[test]
+    fn frame_at_100_percent() {
+        let frame = island_frame(rect(0, 0, 1920, 1080), 1.0, ISLAND, 8.0);
+        assert_eq!(frame, rect(760, 8, 400, 160));
+    }
+
+    #[test]
+    fn frame_at_125_percent() {
+        let frame = island_frame(rect(0, 0, 1920, 1080), 1.25, ISLAND, 8.0);
+        assert_eq!(frame, rect(710, 10, 500, 200));
+    }
+
+    #[test]
+    fn frame_at_150_percent_on_secondary_monitor() {
+        let frame = island_frame(rect(1920, 0, 2560, 1440), 1.5, ISLAND, 8.0);
+        assert_eq!(frame, rect(1920 + 980, 12, 600, 240));
+    }
+
+    #[test]
+    fn frame_at_200_percent_with_negative_origin() {
+        let frame = island_frame(rect(-3840, -400, 3840, 2160), 2.0, ISLAND, 8.0);
+        assert_eq!(frame, rect(-2320, -384, 800, 320));
+    }
+
+    #[test]
+    fn frame_keeps_logical_size_on_every_scale() {
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0] {
+            let frame = island_frame(rect(0, 0, 7680, 4320), scale, ISLAND, 8.0);
+            assert_eq!(f64::from(frame.size.width), ISLAND.width * scale);
+            assert_eq!(f64::from(frame.size.height), ISLAND.height * scale);
+        }
     }
 
     #[test]

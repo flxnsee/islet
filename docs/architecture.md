@@ -29,8 +29,8 @@ pill. The two talk through Tauri commands.
 | Crate | What lives there | Runs on |
 |---|---|---|
 | `islet-core` | Platform-independent logic: screen layout (`layout.rs`) and converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`). Pure functions with unit tests. | any OS |
-| `islet-windows` | Thin wrappers over documented Windows APIs, for example window regions for click-through (`region.rs`). Only ever touches Islet's own windows. | Windows |
-| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing and showing the window (`window.rs`), and the `set_hit_area` command (`hit_area.rs`). Window settings live in `tauri.conf.json`. | Windows |
+| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`) and monitor and DPI change notifications (`display.rs`). Only ever touches Islet's own windows. | Windows |
+| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), and the `set_hit_area` command (`hit_area.rs`). Window settings live in `tauri.conf.json`. | Windows |
 
 Rule of thumb: if logic can be written without calling Windows, it belongs in
 `islet-core` where it is easy to test. `islet-windows` should stay a thin,
@@ -62,6 +62,9 @@ pill should catch the mouse:
 4. `islet-windows` applies it with `SetWindowRgn`. Windows only delivers
    mouse input inside the region, so clicks elsewhere reach the apps below.
    There is no polling and no input hook, so this costs nothing while idle.
+5. When monitors, resolutions or DPI scales change, `display.rs` reports it,
+   the window moves back to the top center, and the region is rebuilt for
+   the new scale.
 
 ## Adding a live activity
 

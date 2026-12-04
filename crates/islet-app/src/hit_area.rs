@@ -2,14 +2,17 @@
 //!
 //! The UI reports the pill's bounds whenever they change, and the window
 //! region is clipped to them. Clicks outside the region go to whatever is
-//! below the island.
+//! below the island. The last report is kept so the region can be rebuilt
+//! when the DPI scale changes and the UI has nothing new to report.
+
+use std::sync::{Mutex, PoisonError};
 
 use anyhow::{Context as _, anyhow};
 use islet_core::hit_area::{HitArea, LogicalRect};
 use islet_core::layout::Size;
 use islet_windows::region::OwnWindow;
 use serde::Deserialize;
-use tauri::WebviewWindow;
+use tauri::{Manager as _, State, WebviewWindow};
 
 /// Pill bounds as reported by the UI, in CSS pixels relative to the viewport.
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -21,9 +24,30 @@ pub struct HitAreaRequest {
     radius: f64,
 }
 
+/// The pill bounds the UI reported last.
+#[derive(Debug, Default)]
+pub struct LastHitArea(Mutex<Option<HitAreaRequest>>);
+
+impl LastHitArea {
+    fn get(&self) -> Option<HitAreaRequest> {
+        // The value is a plain copy, so a panic elsewhere cannot leave it
+        // half written.
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn set(&self, area: HitAreaRequest) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(area);
+    }
+}
+
 /// Restricts mouse input on the island window to the reported pill bounds.
 #[tauri::command]
-pub fn set_hit_area(window: WebviewWindow, area: HitAreaRequest) -> Result<(), String> {
+pub fn set_hit_area(
+    window: WebviewWindow,
+    last: State<'_, LastHitArea>,
+    area: HitAreaRequest,
+) -> Result<(), String> {
+    last.set(area);
     apply(&window, Some(area)).map_err(|err| {
         tracing::warn!(error = format!("{err:#}"), "failed to set hit area");
         format!("{err:#}")
@@ -38,6 +62,19 @@ pub fn set_hit_area(window: WebviewWindow, area: HitAreaRequest) -> Result<(), S
 /// Returns an error if the window region cannot be changed.
 pub fn clear(window: &WebviewWindow) -> anyhow::Result<()> {
     apply(window, None)
+}
+
+/// Rebuilds the region from the last reported bounds for the window's
+/// current scale and size. Does nothing before the UI's first report.
+///
+/// # Errors
+///
+/// Returns an error if the window region cannot be changed.
+pub fn reapply(window: &WebviewWindow) -> anyhow::Result<()> {
+    match window.state::<LastHitArea>().get() {
+        Some(area) => apply(window, Some(area)),
+        None => Ok(()),
+    }
 }
 
 fn apply(window: &WebviewWindow, request: Option<HitAreaRequest>) -> anyhow::Result<()> {
