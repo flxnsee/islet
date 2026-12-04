@@ -3,4 +3,5 @@
 pub mod battery;
 pub mod hit_area;
 pub mod layout;
+pub mod level;
 pub mod media;

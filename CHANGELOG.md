@@ -43,3 +43,12 @@ project uses [Semantic Versioning](https://semver.org/).
 - Themes can resize the banner shape with `--pill-banner-width`,
   `--pill-banner-height` and `--pill-banner-radius`, and recolour the
   battery with the `--battery-*` custom properties.
+- Volume and brightness popup: when the volume, mute state or built-in
+  display brightness changes, the pill widens into a banner with a speaker
+  or sun icon, a level bar and the percentage, and closes 1.5 seconds after
+  the last change. Starting the app or switching the audio output device
+  does not pop it up. Changes come from Core Audio callbacks and the
+  brightness power setting notification, so nothing is polled; external
+  monitors' brightness is not covered (`islet-windows` volume and
+  brightness, `islet-core` level). In the `?demo` page, the arrow keys, `m`,
+  `[` and `]` drive it, and themes can recolour it with `--level-*`.

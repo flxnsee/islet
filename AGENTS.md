@@ -100,7 +100,7 @@ Each item is one feature branch with at least one commit.
 ### Milestone 2: Live activities
 - [x] `feat/media-controls`: now-playing, album art, play/pause/next via system media transport controls
 - [x] `feat/battery-widget`: battery level and charging popup
-- [ ] `feat/volume-popup`: volume and brightness change popups
+- [x] `feat/volume-popup`: volume and brightness change popups
 - [ ] `feat/timer-widget`: timer, stopwatch, Pomodoro
 - [ ] `feat/privacy-indicator`: mic and camera in-use indicator
 - [ ] `feat/fullscreen-aware`: auto-hide for fullscreen apps and games

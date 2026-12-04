@@ -327,11 +327,94 @@ body {
   display: grid;
 }
 
+/* Volume and brightness popup, shown in the banner shape. Themes may override these. */
+:root {
+  --level-text: #fff;
+  --level-fill: #fff;
+  --level-track: rgb(255 255 255 / 22%);
+  --level-muted: rgb(255 255 255 / 45%);
+}
+
+/* Laid out at the banner size and revealed as the pill grows. */
+.level {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--pill-banner-width);
+  height: var(--pill-banner-height);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  color: var(--level-text);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--media-fade) ease;
+}
+
+.pill[data-state="banner"][data-banner="level"] .level {
+  opacity: 1;
+}
+
+.level-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 16px;
+}
+
+.level-icon svg {
+  width: 18px;
+  height: 16px;
+  fill: currentcolor;
+}
+
+.level-icon .wave {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6px;
+  stroke-linecap: round;
+}
+
+.level-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--level-track);
+  overflow: hidden;
+}
+
+.level-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--level-fill);
+  transition: width 120ms ease-out;
+}
+
+.level-value {
+  flex: none;
+  min-width: 3ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.level.is-muted .level-icon,
+.level.is-muted .level-value {
+  color: var(--level-muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .media-compact,
   .media-full,
   .battery,
-  .battery-level {
+  .battery-level,
+  .level,
+  .level-fill {
     transition: none;
   }
 

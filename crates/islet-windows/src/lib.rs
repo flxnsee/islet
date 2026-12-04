@@ -6,8 +6,12 @@
 #[cfg(windows)]
 pub mod battery;
 #[cfg(windows)]
+pub mod brightness;
+#[cfg(windows)]
 pub mod display;
 #[cfg(windows)]
 pub mod media;
 #[cfg(windows)]
 pub mod region;
+#[cfg(windows)]
+pub mod volume;
