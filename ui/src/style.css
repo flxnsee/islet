@@ -1,7 +1,12 @@
 :root {
   --pill-bg: #000;
+  /* Pill shapes. Themes may override these; the UI reads them at runtime. */
   --pill-width: 126px;
   --pill-height: 36px;
+  --pill-radius: 18px;
+  --pill-expanded-width: 340px;
+  --pill-expanded-height: 80px;
+  --pill-expanded-radius: 32px;
   color-scheme: dark;
   font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
 }
@@ -25,6 +30,7 @@ body {
 .pill {
   width: var(--pill-width);
   height: var(--pill-height);
-  border-radius: calc(var(--pill-height) / 2);
+  border-radius: var(--pill-radius);
   background: var(--pill-bg);
+  cursor: default;
 }
