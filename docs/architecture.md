@@ -28,9 +28,9 @@ pill. The two talk through Tauri commands.
 
 | Crate | What lives there | Runs on |
 |---|---|---|
-| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), and the battery model that decides when to pop up (`battery.rs`). Pure functions with unit tests. | any OS |
-| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), and battery and charger events from `PowerManager` (`battery.rs`). Never hooks or injects into other processes. | Windows |
-| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), and the `battery-changed` event with the `battery_state` command (`battery.rs`). Window settings live in `tauri.conf.json`. | Windows |
+| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), and the volume and brightness level tracker (`level.rs`). Pure functions with unit tests. | any OS |
+| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), and built-in display brightness notifications (`brightness.rs`). Never hooks or injects into other processes. | Windows |
+| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), and the `level-changed` event (`level.rs`). Window settings live in `tauri.conf.json`. | Windows |
 
 Rule of thumb: if logic can be written without calling Windows, it belongs in
 `islet-core` where it is easy to test. `islet-windows` should stay a thin,
@@ -52,6 +52,9 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/battery.ts` | Listens for battery changes from Rust, merges them by revision, and picks the popup's label, colour and duration. |
 | `ui/src/batteryView.ts` | The battery popup: status label, charge and battery icon. |
 | `ui/src/batteryDemo.ts` | Development only: in `?demo`, `c` toggles the charger, `f` finishes charging, `l` and `k` drop to low and critical. |
+| `ui/src/level.ts` | Listens for volume and brightness changes from Rust and picks the popup's icon, bar and text. |
+| `ui/src/levelView.ts` | The volume and brightness popup: icon, level bar and percentage. |
+| `ui/src/levelDemo.ts` | Development only: in `?demo`, the arrow keys and `m` change the volume, `[` and `]` the brightness. |
 | `ui/src/main.ts` | Wires it together. A click dismisses a popup, and otherwise toggles the pill for now. |
 
 ## How now playing works
@@ -83,6 +86,23 @@ boring layer, and `islet-app` wires the two together.
 3. `islet-app` gives each change a revision and emits `battery-changed`.
 4. On an alert the UI shows the battery banner for 3 seconds (5 for
    warnings), then returns the pill to its previous shape.
+
+## How the volume and brightness popup works
+
+1. `islet-windows` registers an `IAudioEndpointVolumeCallback` on the
+   default output device and an `IMMNotificationClient` for default device
+   switches. Brightness comes from the `GUID_VIDEO_CURRENT_MONITOR_BRIGHTNESS`
+   power setting, delivered to a callback by
+   `RegisterPowerSettingNotification`; it only covers the built-in panel.
+2. Every callback only posts a message to its worker thread. The worker
+   drains whatever queued up, so a held volume key reports only the latest
+   level, and ignores late events from a device used before a switch.
+3. `islet-core`'s `LevelTracker` records the level at startup and after a
+   device switch silently, and reports only whole-percent or mute changes.
+4. `islet-app` emits each change as `level-changed`. There is no state
+   command, since nothing shows until the next change.
+5. The UI shows the `level` banner and restarts its 1.5 second timer on
+   every change, so holding a key keeps it up.
 
 ## How click-through works
 
