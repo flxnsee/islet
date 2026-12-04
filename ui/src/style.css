@@ -7,6 +7,9 @@
   --pill-expanded-width: 340px;
   --pill-expanded-height: 80px;
   --pill-expanded-radius: 32px;
+  --pill-banner-width: 260px;
+  --pill-banner-height: 36px;
+  --pill-banner-radius: 18px;
   color-scheme: dark;
   font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
 }
@@ -215,9 +218,120 @@ body {
   }
 }
 
+/* Battery popup, shown in the banner shape. Themes may override these. */
+:root {
+  --battery-text: #fff;
+  --battery-normal: #fff;
+  --battery-charging: #30d158;
+  --battery-low: #ff453a;
+  --battery-outline: rgb(255 255 255 / 40%);
+}
+
+/* Laid out at the banner size and revealed as the pill grows. */
+.battery {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--pill-banner-width);
+  height: var(--pill-banner-height);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px 0 16px;
+  color: var(--battery-text);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--media-fade) ease;
+  --battery-tone: var(--battery-normal);
+}
+
+.pill[data-state="banner"][data-banner="battery"] .battery {
+  opacity: 1;
+}
+
+.battery[data-tone="charging"] {
+  --battery-tone: var(--battery-charging);
+}
+
+.battery[data-tone="low"] {
+  --battery-tone: var(--battery-low);
+}
+
+.battery-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--battery-tone);
+}
+
+.battery-right {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Battery outline with a terminal nub drawn by ::after. */
+.battery-icon {
+  position: relative;
+  width: 25px;
+  height: 12px;
+  box-sizing: border-box;
+  padding: 1.5px;
+  border: 1px solid var(--battery-outline);
+  border-radius: 4px;
+}
+
+.battery-icon::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: -3.5px;
+  width: 2px;
+  height: 4px;
+  border-radius: 0 1px 1px 0;
+  background: var(--battery-outline);
+}
+
+.battery-level {
+  height: 100%;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--battery-tone);
+  transition: width 400ms ease;
+}
+
+.battery-bolt {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+}
+
+.battery-bolt svg {
+  width: 8px;
+  height: 11px;
+  fill: var(--battery-text);
+  stroke: var(--pill-bg);
+  stroke-width: 1.2px;
+  paint-order: stroke;
+}
+
+.battery.is-plugged .battery-bolt {
+  display: grid;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .media-compact,
-  .media-full {
+  .media-full,
+  .battery,
+  .battery-level {
     transition: none;
   }
 

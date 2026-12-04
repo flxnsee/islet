@@ -1,5 +1,6 @@
 //! Islet desktop app: Tauri shell, window management and IPC.
 
+mod battery;
 mod hit_area;
 mod media;
 mod window;
@@ -19,14 +20,17 @@ pub fn run() -> anyhow::Result<()> {
     tauri::Builder::default()
         .manage(hit_area::LastHitArea::default())
         .manage(media::Media::default())
+        .manage(battery::Battery::default())
         .invoke_handler(tauri::generate_handler![
             hit_area::set_hit_area,
             media::media_state,
             media::media_command,
+            battery::battery_state,
         ])
         .setup(|app| {
             window::show_island(app.handle())?;
             media::start(app.handle());
+            battery::start(app.handle());
             Ok(())
         })
         .run(tauri::generate_context!())

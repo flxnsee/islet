@@ -4,6 +4,8 @@
 //! windows only. Nothing is injected into or hooked in other processes.
 
 #[cfg(windows)]
+pub mod battery;
+#[cfg(windows)]
 pub mod display;
 #[cfg(windows)]
 pub mod media;

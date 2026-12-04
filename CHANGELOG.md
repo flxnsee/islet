@@ -32,3 +32,14 @@ project uses [Semantic Versioning](https://semver.org/).
   when the track changes (`islet-windows` media, `islet-core` media).
 - `npm run dev` with `?demo` in the URL shows a fake media session, so the
   media activity can be styled in a normal browser.
+- Battery popup: the pill widens into a short banner when the charger is
+  plugged in or out, when the battery is fully charged, and once per
+  discharge at 20% and 10%. It shows the status, the charge and a battery
+  icon, green on the charger and red when low, and returns to the previous
+  shape after a few seconds or on a click. Readings come from system power
+  events and nothing is polled; PCs without a battery never show it
+  (`islet-windows` battery, `islet-core` battery). In the `?demo` page,
+  `c`, `f`, `l` and `k` trigger the popups.
+- Themes can resize the banner shape with `--pill-banner-width`,
+  `--pill-banner-height` and `--pill-banner-radius`, and recolour the
+  battery with the `--battery-*` custom properties.
