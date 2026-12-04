@@ -1,4 +1,6 @@
-# Islet
+<div align="center">
+
+<img src="docs/readme/hero.svg" width="100%" alt="Islet: a tiny dynamic island for Windows. A black pill at the top of a doodled monitor springs open to show the song that is playing.">
 
 [![CI](https://github.com/flxnsee/islet/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flxnsee/islet/actions/workflows/ci.yml)
 ![Platform: Windows 10 | 11](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4)
@@ -7,24 +9,83 @@
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 [![Good first issues](https://img.shields.io/github/issues/flxnsee/islet/good%20first%20issue?label=good%20first%20issues&color=7057ff)](https://github.com/flxnsee/islet/labels/good%20first%20issue)
 
-A lightweight, always-on-top "island" overlay for Windows 10/11. It sits at the
-top of the screen as a small pill, expands with spring animations to show live
-activities (media, timers, battery, volume), and supports seasonal themes that
-switch automatically by date.
+**A lightweight, always-on-top island for Windows 10 and 11.**<br>
+It sits at the top of your screen as a small pill, springs open to show live
+activities (music, battery, and soon timers and volume), and dresses up for the
+season all by itself.
 
-> Status: early development, and a great time to get involved. The roadmap
-> and project rules are in [AGENTS.md](AGENTS.md), and
+[What it does](#-what-it-does) ·
+[Seasonal themes](#-seasonal-themes) ·
+[Roadmap](#-roadmap) ·
+[Quick start](#-quick-start) ·
+[Contributing](#-contributing)
+
+</div>
+
+> [!NOTE]
+> Islet is in early development, which makes it a great time to get
+> involved. The roadmap and project rules live in [AGENTS.md](AGENTS.md), and
 > [CONTRIBUTING.md](CONTRIBUTING.md) walks you through your first pull
 > request.
 
-## Requirements
+<img src="docs/readme/divider.svg" width="100%" alt="">
+
+## 🫧 What it does
+
+<img src="docs/readme/moods.svg" width="100%" alt="The island's moods: resting as a tiny black pill, now playing with album art and a level meter, expanded with the song and playback buttons, and a battery banner that says Charging 82%.">
+
+| | |
+|---|---|
+| 🎵 **Now playing** | Follows the media session Windows shows in its own media flyout. The resting pill shows the album art and a level meter that only moves while music plays. Click it to see the title, the artist and previous, play/pause and next buttons. |
+| 🔋 **Battery popups** | The pill widens into a short banner when the charger goes in or out, when the battery is full, and at 20% and 10%. Green on the charger, red when low. PCs without a battery never see it. |
+| 🌀 **Spring physics** | Every change of shape is a real spring animation, and `prefers-reduced-motion` turns it off. |
+| 👻 **Stays out of your way** | No taskbar button, never steals keyboard focus, and only the pill catches the mouse: clicks anywhere else go straight to the apps below. |
+| 🖥️ **Any monitor, any scale** | Looks the same at 100%, 150% and 200%, and hops back to the top center when monitors, resolutions or scales change. |
+| 🪶 **Light as a feather** | Updates arrive as system events, so nothing is polled and the island is built to idle near 0% CPU. It uses only standard window flags and documented Windows APIs, and never hooks or injects into other apps. |
+
+<img src="docs/readme/divider.svg" width="100%" alt="">
+
+## 🎨 Seasonal themes
+
+<img src="docs/readme/seasons.svg" width="100%" alt="Three islands in seasonal costumes: winter with a snow cap and a string of coloured lights, Halloween with a pumpkin and bats, and spring with daisies and falling petals. Coming soon.">
+
+Themes are on their way. Each one will be a small folder with a `theme.json`,
+a stylesheet and a few assets, and Islet will switch between them by date:
+snow and twinkly lights in December, pumpkins in October, petals in spring.
+You will always be able to pick one by hand, too.
+
+Want to draw one? Open a
+[theme request](https://github.com/flxnsee/islet/issues/new?template=theme_request.yml)
+and tell us what you have in mind.
+
+<img src="docs/readme/divider.svg" width="100%" alt="">
+
+## 🧭 Roadmap
+
+<img src="docs/readme/roadmap.svg" width="100%" alt="A treasure map of the roadmap. 1 Foundations is done. 2 Live activities is in progress: media and battery have landed. Next come 3 Theme engine, 4 Polish and ship, and 5 Ecosystem.">
+
+| | Milestone | What's on the island |
+|---|---|---|
+| ✅ | **1 · Foundations** | Overlay window, click-through, spring animation, multi-monitor and DPI |
+| 📍 | **2 · Live activities** | ✓ media controls · ✓ battery · volume and brightness · timers · mic and camera indicator · fullscreen-aware |
+| 🔜 | **3 · Theme engine** | `theme.json`, date scheduler, particles, winter, Halloween and spring themes |
+| 🧰 | **4 · Polish and ship** | Settings window, launch at login, tray icon, installer, notification peek |
+| 🌱 | **5 · Ecosystem** | Widget plugins, theme gallery, community packs |
+
+The full, always-current checklist is in [AGENTS.md](AGENTS.md#3-features-and-roadmap).
+
+<img src="docs/readme/divider.svg" width="100%" alt="">
+
+## 🚀 Quick start
+
+You will need:
 
 - Windows 10 or 11 with [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)
-  (preinstalled on Windows 11)
+  (already there on Windows 11)
 - Rust stable (MSVC toolchain), with `rustfmt` and `clippy`
 - Node.js 24 or newer
 
-## Getting started
+Then:
 
 ```sh
 npm install
@@ -37,9 +98,12 @@ Build a release installer:
 npm run tauri build
 ```
 
-## Development checks
+> [!TIP]
+> Until the tray menu lands, stop Islet with `Ctrl+C` in the
+> `npm run tauri dev` terminal or from Task Manager. Set `RUST_LOG=debug` for
+> more detailed logs.
 
-Run these before every commit:
+### 🧪 Checks before every commit
 
 ```sh
 npm run build                               # the Rust build embeds ui/dist
@@ -49,9 +113,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-Set `RUST_LOG=debug` to get more detailed logs.
-
-## Project layout
+### 📂 Where things live
 
 ```
 crates/
@@ -63,41 +125,39 @@ docs/             contributor documentation
 .github/          CI, issue templates and automation
 ```
 
-A guided tour of the code is in
-[docs/architecture.md](docs/architecture.md). The `islet-themes` crate and
-the `themes/` folder are added as their features land.
+A guided tour of the code is in [docs/architecture.md](docs/architecture.md).
+The `islet-themes` crate and the `themes/` folder arrive with the theme engine.
 
-## Current behavior
+<img src="docs/readme/divider.svg" width="100%" alt="">
 
-The island is a transparent, borderless, always-on-top window centered at the
-top of the primary monitor. It looks the same at any display scale and moves
-back into place when monitors, resolutions or scales change. It has no
-taskbar button and never takes keyboard focus. Only the pill catches the
-mouse: clicks anywhere else in the window, including outside its rounded
-corners, go to the apps below. Until the tray menu lands, stop it with
-`Ctrl+C` in the `npm run tauri dev` terminal or from Task Manager.
-
-## Contributing
+## 🤝 Contributing
 
 Islet is young, so there is plenty of room to shape it, and you do not need
 to know Rust to help:
 
-- **Code:** pick a
-  [good first issue](https://github.com/flxnsee/islet/labels/good%20first%20issue)
-  or a [help wanted](https://github.com/flxnsee/islet/labels/help%20wanted)
+- 🦀 **Code:** pick a
+  [good first issue](https://github.com/flxnsee/islet/labels/good%20first%20issue),
+  a [help wanted](https://github.com/flxnsee/islet/labels/help%20wanted)
   issue, or the next item on the roadmap in [AGENTS.md](AGENTS.md).
-- **UI and animation:** `npm run dev` serves the pill at
-  <http://localhost:1420> in any browser, no Rust build needed.
-- **Themes and design:** suggest a seasonal theme with a
+- 💅 **UI and animation:** `npm run dev` serves the pill at
+  <http://localhost:1420> in any browser, no Rust build needed. Add `?demo`
+  to the URL for a fake media session, then press `c`, `f`, `l` or `k` to try
+  the battery popups.
+- 🎨 **Themes and design:** suggest a seasonal theme with a
   [theme request](https://github.com/flxnsee/islet/issues/new?template=theme_request.yml).
-- **Testing:** run Islet on your setup (Windows 10, several monitors, high
-  DPI, games) and [report](https://github.com/flxnsee/islet/issues/new/choose)
+- 🔍 **Testing:** run Islet on your setup (Windows 10, several monitors, high
+  DPI, games) and [tell us](https://github.com/flxnsee/islet/issues/new/choose)
   what you find.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started, and see
 [SUPPORT.md](SUPPORT.md) if you have a question. Everyone taking part follows
 the [code of conduct](CODE_OF_CONDUCT.md).
 
-## License
+## 📜 License
 
-[MIT](LICENSE)
+[MIT](LICENSE), so go wild.
+
+<div align="center">
+<br>
+<sub>doodled with ♥, crayons and a little spring physics</sub>
+</div>
