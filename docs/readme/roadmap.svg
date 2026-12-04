@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-labelledby="title desc">
+  <title id="title">Roadmap: island hopping</title>
+  <desc id="desc">A hand-drawn treasure map with five islands joined by a dotted path. 1 Foundations is done. 2 Live activities is in progress and marked you are here. Then 3 Theme engine, 4 Polish and ship, and 5 Ecosystem, which comes later.</desc>
+  <style>
+    .hand { font-family: 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', 'Comic Neue', cursive; }
+    .ink { stroke: #2b2d42; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+    .label { font-size: 19px; fill: #2b2d42; text-anchor: middle; }
+    .label, .note { paint-order: stroke; stroke: #edf6ff; stroke-width: 8px; stroke-linejoin: round; }
+    .note { font-size: 14px; text-anchor: middle; }
+    .wave { fill: none; stroke: #74c0fc; stroke-width: 2.5; stroke-linecap: round; }
+  </style>
+  <defs>
+    <filter id="rough" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="21" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="hatch-sea" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)">
+      <rect width="12" height="12" fill="#e7f5ff"/>
+      <line x1="0" y1="0" x2="0" y2="12" stroke="#d0ebff" stroke-width="2"/>
+    </pattern>
+    <path id="sand" d="M-58,5 C-58,-15 -32,-24 -5,-21 C22,-25 54,-17 58,0 C61,15 36,24 5,22 C-26,24 -58,21 -58,5 Z" fill="#ffec99" stroke="#2b2d42" stroke-width="2.5" stroke-linejoin="round"/>
+    <path id="grass" d="M-38,0 C-33,-13 -6,-16 10,-13 C32,-13 40,-4 32,4 C16,11 -27,11 -38,0 Z"/>
+    <path id="wave" d="M0,0 q6,-7 12,0 t12,0"/>
+    <g id="palm">
+      <path d="M0,0 C2,-14 -2,-26 4,-38" class="ink" stroke="#8d6e63" stroke-width="4"/>
+      <path d="M4,-38 C-6,-44 -16,-40 -20,-32 M4,-38 C12,-46 22,-42 26,-34 M4,-38 C0,-50 10,-56 16,-54 M4,-38 C-2,-48 -12,-52 -16,-48" class="ink" stroke="#2f9e44" stroke-width="3.5"/>
+    </g>
+  </defs>
+
+  <!-- paper card with a sea -->
+  <g filter="url(#rough)">
+    <rect x="12" y="12" width="936" height="356" rx="22" fill="url(#hatch-sea)" stroke="#2b2d42" stroke-width="3"/>
+    <rect x="780" y="2" width="100" height="24" rx="3" fill="#d0bfff" opacity="0.85" transform="rotate(-5 830 14)"/>
+  </g>
+
+  <!-- heading -->
+  <g filter="url(#rough)">
+    <rect x="34" y="30" width="250" height="48" rx="10" fill="#fffbf2" stroke="#2b2d42" stroke-width="2.5"/>
+  </g>
+  <text class="hand" x="50" y="64" font-size="25" fill="#2b2d42" textLength="218" lengthAdjust="spacingAndGlyphs">island hopping</text>
+
+  <!-- waves -->
+  <g>
+    <use href="#wave" class="wave" transform="translate(340 70)"/>
+    <use href="#wave" class="wave" transform="translate(560 60)"/>
+    <use href="#wave" class="wave" transform="translate(60 300)"/>
+    <use href="#wave" class="wave" transform="translate(250 330)"/>
+    <use href="#wave" class="wave" transform="translate(420 120)"/>
+    <use href="#wave" class="wave" transform="translate(630 320)"/>
+    <use href="#wave" class="wave" transform="translate(820 110)"/>
+    <use href="#wave" class="wave" transform="translate(900 300)"/>
+    <use href="#wave" class="wave" transform="translate(200 120)"/>
+  </g>
+
+  <!-- the dotted route -->
+  <path d="M120,214 C180,150 240,140 310,156 C390,174 420,250 500,246 C580,242 600,150 690,156 C770,162 790,246 860,246" class="ink" stroke-width="3.5" stroke-dasharray="1 11"/>
+
+  <!-- island 1: foundations (done) -->
+  <g transform="translate(120 214)" filter="url(#rough)">
+    <use href="#sand"/>
+    <use href="#grass" fill="#8ce99a" stroke="#2b2d42" stroke-width="2"/>
+    <use href="#palm" transform="translate(-16 -2)"/>
+    <path d="M18,-4 L18,-52" class="ink" stroke-width="3"/>
+    <path d="M18,-52 L46,-45 L18,-36 Z" fill="#51cf66" stroke="#2b2d42" stroke-width="2" stroke-linejoin="round"/>
+  </g>
+  <text class="hand label" x="120" y="270">1 · foundations</text>
+  <text class="hand note" x="120" y="292" fill="#2f9e44">all done!</text>
+  <path d="M62,286 l7,7 l13,-15" class="ink" stroke="#2f9e44" stroke-width="3.5"/>
+
+  <!-- island 2: live activities (you are here) -->
+  <g transform="translate(310 156)" filter="url(#rough)">
+    <use href="#sand"/>
+    <use href="#grass" fill="#ffc9c9" stroke="#2b2d42" stroke-width="2"/>
+    <!-- the little pill, resting on the island -->
+    <rect x="-24" y="-12" width="48" height="16" rx="8" fill="#141417" stroke="#2b2d42" stroke-width="1.5"/>
+    <rect x="-20" y="-9" width="10" height="10" rx="3" fill="#f783ac"/>
+    <path d="M12,0 L12,-5 M16,0 L16,-8 M20,0 L20,-4" stroke="#69db7c" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <!-- map pin -->
+  <g transform="translate(340 96)" filter="url(#rough)">
+    <path d="M0,24 C-10,10 -14,4 -14,-4 C-14,-12 -7,-18 0,-18 C7,-18 14,-12 14,-4 C14,4 10,10 0,24 Z" fill="#ff6b6b" stroke="#2b2d42" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="0" cy="-4" r="5" fill="#fff" stroke="#2b2d42" stroke-width="2"/>
+  </g>
+  <text class="hand" x="372" y="88" font-size="17" fill="#e03131" transform="rotate(-6 372 88)">you are here!</text>
+  <text class="hand label" x="310" y="212">2 · live activities</text>
+  <text class="hand note" x="310" y="234" fill="#e03131">media + battery landed</text>
+
+  <!-- island 3: theme engine -->
+  <g transform="translate(500 246)" filter="url(#rough)">
+    <use href="#sand"/>
+    <use href="#grass" fill="#ffd8a8" stroke="#2b2d42" stroke-width="2"/>
+    <g transform="translate(-2 -10)" fill="none" stroke-width="3" stroke-linecap="round">
+      <path d="M-14,0 Q-14,-18 0,-18 Q14,-18 14,0" stroke="#ff6b6b"/>
+      <path d="M-9,0 Q-9,-12 0,-12 Q9,-12 9,0" stroke="#ffd43b"/>
+      <path d="M-4,0 Q-4,-6 0,-6 Q4,-6 4,0" stroke="#4dabf7"/>
+    </g>
+  </g>
+  <text class="hand label" x="500" y="302">3 · theme engine</text>
+  <text class="hand note" x="500" y="324" fill="#e8590c">next up</text>
+
+  <!-- island 4: polish and ship -->
+  <g transform="translate(690 156)" filter="url(#rough)">
+    <use href="#sand"/>
+    <use href="#grass" fill="#a5d8ff" stroke="#2b2d42" stroke-width="2"/>
+    <use href="#palm" transform="translate(12 -2) scale(0.9)"/>
+    <!-- a gift box -->
+    <rect x="-28" y="-16" width="20" height="16" fill="#cc5de8" stroke="#2b2d42" stroke-width="2"/>
+    <path d="M-18,-16 L-18,0 M-28,-10 L-8,-10" stroke="#ffd43b" stroke-width="2.5"/>
+  </g>
+  <text class="hand label" x="690" y="212">4 · polish and ship</text>
+  <text class="hand note" x="690" y="234" fill="#1971c2">settings, tray, installer</text>
+
+  <!-- island 5: ecosystem -->
+  <g transform="translate(860 246)" filter="url(#rough)">
+    <use href="#sand"/>
+    <use href="#grass" fill="#d0bfff" stroke="#2b2d42" stroke-width="2"/>
+    <path d="M-6,-2 L6,-14 M-6,-14 L6,-2" class="ink" stroke="#e03131" stroke-width="4"/>
+  </g>
+  <text class="hand label" x="860" y="302">5 · ecosystem</text>
+  <text class="hand note" x="860" y="324" fill="#7048e8">someday: plugins</text>
+
+  <!-- compass rose -->
+  <g transform="translate(64 120)" filter="url(#rough)">
+    <circle r="22" fill="#fffbf2" stroke="#2b2d42" stroke-width="2"/>
+    <path d="M0,-18 L5,0 L0,18 L-5,0 Z" fill="#ff8787" stroke="#2b2d42" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M-18,0 L0,-4 L18,0 L0,4 Z" fill="#74c0fc" stroke="#2b2d42" stroke-width="1.5" stroke-linejoin="round"/>
+  </g>
+  <text class="hand" x="64" y="94" font-size="13" fill="#2b2d42" text-anchor="middle">N</text>
+</svg>

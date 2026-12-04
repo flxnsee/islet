@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-labelledby="title desc">
+  <title id="title">The island's moods</title>
+  <desc id="desc">Four hand-drawn pills: resting as a tiny black pill, now playing with album art and a level meter, expanded with the song and playback buttons, and a battery banner that says Charging 82%.</desc>
+  <style>
+    .hand { font-family: 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', 'Comic Neue', cursive; }
+    .ink { stroke: #2b2d42; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+    .label { font-size: 21px; fill: #2b2d42; text-anchor: middle; }
+    .note { font-size: 14px; fill: #6c6f85; text-anchor: middle; }
+  </style>
+  <defs>
+    <filter id="rough" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="hatch-pink" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)">
+      <rect width="7" height="7" fill="#ffe3ec"/>
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#f06595" stroke-width="2.6"/>
+    </pattern>
+    <pattern id="hatch-orange" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
+      <rect width="7" height="7" fill="#fff4e6"/>
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ff922b" stroke-width="2.6"/>
+    </pattern>
+    <marker id="head-pink" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1,1 L8,5 L1,9" fill="none" stroke="#e64980" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="head-teal" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1,1 L8,5 L1,9" fill="none" stroke="#1098ad" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <!-- paper card -->
+  <g filter="url(#rough)">
+    <rect x="12" y="12" width="936" height="296" rx="22" fill="#fffbf2" stroke="#2b2d42" stroke-width="3"/>
+    <rect x="430" y="2" width="100" height="24" rx="3" fill="#b2f2bb" opacity="0.8" transform="rotate(-3 480 14)"/>
+  </g>
+
+  <!-- heading -->
+  <text class="hand" x="44" y="62" font-size="27" fill="#2b2d42" textLength="250" lengthAdjust="spacingAndGlyphs">the island's moods</text>
+  <path d="M44,74 q20,-8 40,0 t40,0 t40,0 t40,0 t40,0 t40,0" class="ink" stroke="#9775fa" stroke-width="3" filter="url(#rough)"/>
+
+  <!-- 1. resting -->
+  <g filter="url(#rough)">
+    <rect x="47" y="142" width="126" height="36" rx="18" fill="#141417" stroke="#2b2d42" stroke-width="2"/>
+  </g>
+  <g class="hand" fill="#9775fa">
+    <text x="80" y="134" font-size="13">z</text>
+    <text x="92" y="121" font-size="16">z</text>
+    <text x="107" y="104" font-size="20">z</text>
+  </g>
+  <text class="hand label" x="110" y="232">resting</text>
+  <text class="hand note" x="110" y="256">a tiny black pill</text>
+
+  <!-- arrow 1 → 2 -->
+  <path d="M150,132 Q205,92 262,128" class="ink" stroke="#e64980" stroke-width="2.5" stroke-dasharray="1 7" marker-end="url(#head-pink)"/>
+  <text class="hand" x="206" y="98" font-size="16" fill="#e64980" text-anchor="middle">music!</text>
+
+  <!-- 2. now playing (collapsed) -->
+  <g filter="url(#rough)">
+    <rect x="237" y="142" width="126" height="36" rx="18" fill="#141417" stroke="#2b2d42" stroke-width="2"/>
+    <rect x="244" y="148" width="24" height="24" rx="7" fill="url(#hatch-pink)" stroke="#fff" stroke-width="1.5"/>
+    <g stroke-width="4" stroke-linecap="round">
+      <path d="M332,168 L332,160" stroke="#3bc9db"/>
+      <path d="M339,168 L339,152" stroke="#ffd43b"/>
+      <path d="M346,168 L346,157" stroke="#f783ac"/>
+      <path d="M353,168 L353,150" stroke="#69db7c"/>
+    </g>
+  </g>
+  <g fill="#f06595" font-size="16" class="hand">
+    <text x="365" y="140">&#9834;</text>
+    <text x="226" y="134">&#9835;</text>
+  </g>
+  <text class="hand label" x="300" y="232">now playing</text>
+  <text class="hand note" x="300" y="256">album art + a dancing meter</text>
+
+  <!-- arrow 2 → 3 -->
+  <path d="M342,132 Q392,84 440,116" class="ink" stroke="#1098ad" stroke-width="2.5" stroke-dasharray="1 7" marker-end="url(#head-teal)"/>
+  <text class="hand" x="392" y="96" font-size="16" fill="#1098ad" text-anchor="middle">click!</text>
+
+  <!-- 3. expanded -->
+  <g filter="url(#rough)">
+    <rect x="424" y="128" width="272" height="64" rx="26" fill="#141417" stroke="#2b2d42" stroke-width="2"/>
+    <rect x="432" y="136" width="48" height="48" rx="12" fill="url(#hatch-orange)" stroke="#fff" stroke-width="2"/>
+    <circle cx="456" cy="160" r="7" fill="#fff" opacity="0.9"/>
+  </g>
+  <g class="hand">
+    <text x="492" y="156" font-size="15" fill="#fff">Song title</text>
+    <text x="492" y="176" font-size="12" fill="#adb5bd">Artist</text>
+  </g>
+  <g fill="#fff" filter="url(#rough)">
+    <path d="M608,154 L600,160 L608,166 Z M616,154 L608,160 L616,166 Z"/>
+    <path d="M634,151 L648,160 L634,169 Z"/>
+    <path d="M664,154 L672,160 L664,166 Z M672,154 L680,160 L672,166 Z"/>
+  </g>
+  <text class="hand label" x="560" y="232">expanded</text>
+  <text class="hand note" x="560" y="256">song, artist and controls</text>
+
+  <!-- 4. battery banner -->
+  <g filter="url(#rough)">
+    <rect x="730" y="143" width="200" height="34" rx="17" fill="#141417" stroke="#2b2d42" stroke-width="2"/>
+    <rect x="884" y="153" width="28" height="14" rx="3.5" fill="none" stroke="#fff" stroke-width="2"/>
+    <rect x="887" y="156" width="19" height="8" rx="1.5" fill="#51cf66"/>
+    <rect x="913" y="157" width="3" height="6" rx="1" fill="#fff"/>
+  </g>
+  <g class="hand">
+    <text x="746" y="165" font-size="14" fill="#fff">Charging</text>
+    <text x="846" y="165" font-size="14" fill="#69db7c">82%</text>
+  </g>
+  <g filter="url(#rough)" stroke="#2b2d42" stroke-width="2" stroke-linejoin="round" fill="#ffd43b">
+    <path d="M794,98 L786,112 L792,112 L789,124 L799,109 L793,109 Z"/>
+    <path d="M880,104 L874,114 L879,114 L877,122 L884,111 L879,111 Z"/>
+  </g>
+  <text class="hand" x="830" y="118" font-size="15" fill="#f08c00" text-anchor="middle">plug in!</text>
+  <text class="hand label" x="830" y="232">battery</text>
+  <text class="hand note" x="830" y="256">on plug-in and when low</text>
+
+  <!-- doodles -->
+  <path d="M30,290 q8,-10 16,0 t16,0" class="ink" stroke="#74c0fc" stroke-width="2.5"/>
+  <path d="M900,40 q8,-10 16,0 t16,0" class="ink" stroke="#ffa94d" stroke-width="2.5"/>
+  <circle cx="400" cy="290" r="3.5" fill="#ffd43b"/>
+  <circle cx="700" cy="60" r="3.5" fill="#ff8787"/>
+</svg>

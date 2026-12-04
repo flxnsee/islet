@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 28" width="960" height="28" role="presentation">
+  <defs>
+    <linearGradient id="rainbow" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#ff6b6b"/>
+      <stop offset="0.2" stop-color="#ffa94d"/>
+      <stop offset="0.4" stop-color="#ffd43b"/>
+      <stop offset="0.6" stop-color="#51cf66"/>
+      <stop offset="0.8" stop-color="#4dabf7"/>
+      <stop offset="1" stop-color="#9775fa"/>
+    </linearGradient>
+    <filter id="rough" x="-2%" y="-50%" width="104%" height="200%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="5" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="3" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <path d="M12,14 q15,-10 30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0" fill="none" stroke="url(#rainbow)" stroke-width="4" stroke-linecap="round" filter="url(#rough)"/>
+</svg>

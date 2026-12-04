@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-labelledby="title desc">
+  <title id="title">Islet: a tiny dynamic island for Windows</title>
+  <desc id="desc">A hand-drawn doodle: the word Islet in colourful marker letters next to a sketched monitor. A black pill at the top of the screen springs open to show the song that is playing.</desc>
+  <style>
+    .hand { font-family: 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', 'Comic Neue', cursive; }
+    .ink { stroke: #2b2d42; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+  </style>
+  <defs>
+    <filter id="rough" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="rougher" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="9" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="hatch-pink" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)">
+      <rect width="7" height="7" fill="#ffe3ec"/>
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#f06595" stroke-width="2.6"/>
+    </pattern>
+    <pattern id="hatch-green" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <rect width="8" height="8" fill="#d3f9d8"/>
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#51cf66" stroke-width="3"/>
+    </pattern>
+    <pattern id="hatch-sky" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(-25)">
+      <rect width="10" height="10" fill="#e7f5ff"/>
+      <line x1="0" y1="0" x2="0" y2="10" stroke="#a5d8ff" stroke-width="1.6"/>
+    </pattern>
+    <path id="star" d="M0,-12 L3.5,-4 L12,-3.7 L5.5,2 L7.4,10.5 L0,6 L-7.4,10.5 L-5.5,2 L-12,-3.7 L-3.5,-4 Z"/>
+    <path id="sparkle" d="M0,-14 Q2,-2 14,0 Q2,2 0,14 Q-2,2 -14,0 Q-2,-2 0,-14 Z"/>
+  </defs>
+
+  <!-- paper card -->
+  <g filter="url(#rough)">
+    <rect x="12" y="12" width="936" height="396" rx="22" fill="#fffbf2" stroke="#2b2d42" stroke-width="3"/>
+    <rect x="70" y="2" width="90" height="26" rx="3" fill="#ffd43b" opacity="0.75" transform="rotate(-6 115 15)"/>
+    <rect x="800" y="2" width="90" height="26" rx="3" fill="#74c0fc" opacity="0.75" transform="rotate(5 845 15)"/>
+  </g>
+
+  <!-- hand-lettered title: I s l e t -->
+  <g transform="translate(62 40) scale(1.55)" filter="url(#rough)">
+    <g class="ink" stroke-width="17" transform="translate(3 3)" opacity="0.9">
+      <path d="M20,24 Q24,66 21,108 M6,22 L36,20 M6,108 L38,106"/>
+      <path d="M92,66 C80,54 56,60 62,76 C68,90 96,84 92,100 C88,114 62,112 56,102"/>
+      <path d="M118,18 C116,50 112,90 124,106 C128,111 136,108 140,102"/>
+      <path d="M156,86 L198,82 C200,64 180,56 168,62 C150,72 150,102 170,108 C182,112 194,106 200,98"/>
+      <path d="M226,30 C224,60 222,92 232,104 C238,110 248,108 254,100 M208,62 L250,58"/>
+    </g>
+    <g fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+      <path stroke="#ff6b6b" d="M20,24 Q24,66 21,108 M6,22 L36,20 M6,108 L38,106"/>
+      <path stroke="#ffa94d" d="M92,66 C80,54 56,60 62,76 C68,90 96,84 92,100 C88,114 62,112 56,102"/>
+      <path stroke="#ffd43b" d="M118,18 C116,50 112,90 124,106 C128,111 136,108 140,102"/>
+      <path stroke="#51cf66" d="M156,86 L198,82 C200,64 180,56 168,62 C150,72 150,102 170,108 C182,112 194,106 200,98"/>
+      <path stroke="#4dabf7" d="M226,30 C224,60 222,92 232,104 C238,110 248,108 254,100 M208,62 L250,58"/>
+    </g>
+    <g fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity="0.8">
+      <path d="M18,36 Q19,46 19,54"/>
+      <path d="M84,64 Q76,60 70,64"/>
+      <path d="M115,30 Q114,40 114,48"/>
+      <path d="M176,66 Q170,68 166,72"/>
+      <path d="M224,42 Q223,50 223,58"/>
+    </g>
+  </g>
+
+  <!-- tagline -->
+  <path d="M70,290 C160,284 300,292 452,284" stroke="#ffe066" stroke-width="22" stroke-linecap="round" fill="none" opacity="0.7" filter="url(#rougher)"/>
+  <text class="hand" x="74" y="294" font-size="26" fill="#2b2d42" textLength="372" lengthAdjust="spacingAndGlyphs">a tiny dynamic island for Windows</text>
+
+  <!-- mini feature icons -->
+  <g filter="url(#rough)" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(96 345)">
+      <circle cx="-5" cy="8" r="6" fill="#f06595" stroke="#2b2d42" stroke-width="2.5"/>
+      <path d="M1,8 L1,-13 Q9,-11 12,-3" fill="none" stroke="#2b2d42" stroke-width="3"/>
+    </g>
+    <g transform="translate(196 345)">
+      <path d="M3,-14 L-7,2 L0,2 L-3,14 L8,-3 L1,-3 Z" fill="#ffd43b" stroke="#2b2d42" stroke-width="2.5"/>
+    </g>
+    <g transform="translate(296 345)">
+      <circle r="12" fill="#c5f6fa" stroke="#2b2d42" stroke-width="2.5"/>
+      <path d="M0,0 L0,-7 M0,0 L5,3" fill="none" stroke="#2b2d42" stroke-width="2.5"/>
+    </g>
+    <g transform="translate(396 345)" fill="none" stroke="#4dabf7" stroke-width="3">
+      <path d="M0,-13 L0,13 M-11,-6.5 L11,6.5 M-11,6.5 L11,-6.5"/>
+      <path d="M-4,-10 L0,-6 L4,-10 M-4,10 L0,6 L4,10" stroke-width="2.2"/>
+    </g>
+  </g>
+  <g class="hand" font-size="15" fill="#5c5f77" text-anchor="middle">
+    <text x="96" y="382">music</text>
+    <text x="196" y="382">battery</text>
+    <text x="296" y="382">timers</text>
+    <text x="396" y="382">themes</text>
+  </g>
+
+  <!-- monitor -->
+  <g filter="url(#rough)">
+    <rect x="512" y="64" width="400" height="268" rx="16" fill="#fff" stroke="#2b2d42" stroke-width="3.5"/>
+    <rect x="527" y="78" width="370" height="222" rx="8" fill="url(#hatch-sky)" stroke="#2b2d42" stroke-width="2.5"/>
+    <!-- wallpaper: sun, cloud, hills -->
+    <g transform="translate(588 200)">
+      <circle r="17" fill="#ffd43b" stroke="#2b2d42" stroke-width="2.5"/>
+      <path d="M0,-25 L0,-31 M0,25 L0,31 M-25,0 L-31,0 M25,0 L31,0 M-18,-18 L-22,-22 M18,18 L22,22 M-18,18 L-22,22 M18,-18 L22,-22" stroke="#fab005" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <path d="M790,196 q0,-14 14,-14 q5,-12 19,-7 q12,-7 19,5 q12,0 12,12 z" fill="#fff" stroke="#2b2d42" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M527,256 Q600,222 680,250 Q760,276 830,240 Q872,222 897,232 L897,300 L527,300 Z" fill="url(#hatch-green)" stroke="#2b2d42" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- stand -->
+    <path d="M692,332 L686,374 L738,374 L732,332" fill="#fff" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="640" y="372" width="144" height="14" rx="7" fill="#e9ecef" stroke="#2b2d42" stroke-width="3"/>
+    <circle cx="712" cy="318" r="4" fill="#ff6b6b"/>
+  </g>
+
+  <!-- the island, expanded -->
+  <g filter="url(#rough)">
+    <rect x="594" y="86" width="236" height="62" rx="28" fill="#141417" stroke="#2b2d42" stroke-width="2"/>
+    <rect x="604" y="94" width="46" height="46" rx="12" fill="url(#hatch-pink)" stroke="#fff" stroke-width="2"/>
+    <circle cx="627" cy="117" r="7" fill="#fff" opacity="0.9"/>
+    <path d="M662,104 Q690,100 724,104" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <path d="M662,117 Q680,114 702,117" stroke="#868e96" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <!-- prev, play, next -->
+    <g fill="#fff">
+      <path d="M672,128 L664,133 L672,138 Z M680,128 L672,133 L680,138 Z"/>
+      <path d="M692,126 L704,133 L692,140 Z"/>
+      <path d="M716,128 L724,133 L716,138 Z M724,128 L732,133 L724,138 Z"/>
+    </g>
+    <!-- level meter -->
+    <g stroke-width="5" stroke-linecap="round">
+      <path d="M770,128 L770,112" stroke="#3bc9db"/>
+      <path d="M781,128 L781,100" stroke="#ffd43b"/>
+      <path d="M792,128 L792,108" stroke="#f783ac"/>
+      <path d="M803,128 L803,96" stroke="#69db7c"/>
+    </g>
+  </g>
+
+  <!-- motion marks around the pill -->
+  <g class="ink" stroke-width="3" filter="url(#rough)">
+    <path d="M582,100 Q574,117 582,134"/>
+    <path d="M570,94 Q558,117 570,140"/>
+    <path d="M842,100 Q850,117 842,134"/>
+    <path d="M854,94 Q866,117 854,140"/>
+  </g>
+
+  <!-- annotation -->
+  <text class="hand" x="520" y="40" font-size="20" fill="#e64980" transform="rotate(-4 520 40)" textLength="168" lengthAdjust="spacingAndGlyphs">springs open!</text>
+  <path d="M600,50 C612,64 600,72 610,84" class="ink" stroke="#e64980" stroke-width="2.5" filter="url(#rough)"/>
+  <path d="M602,78 L610,86 L614,75" class="ink" stroke="#e64980" stroke-width="2.5"/>
+
+  <!-- doodles -->
+  <g filter="url(#rough)" stroke="#2b2d42" stroke-width="2" stroke-linejoin="round">
+    <use href="#star" transform="translate(470 92) rotate(-10)" fill="#ffd43b"/>
+    <use href="#sparkle" transform="translate(468 208) scale(0.9)" fill="#66d9e8"/>
+    <use href="#star" transform="translate(906 50) scale(0.7) rotate(15)" fill="#b197fc"/>
+    <use href="#sparkle" transform="translate(470 372) scale(0.7)" fill="#f783ac"/>
+    <use href="#sparkle" transform="translate(890 372) scale(0.8)" fill="#ffd43b"/>
+  </g>
+  <path d="M842,48 c6,-10 18,-6 14,3 c-3,7 -13,4 -10,-2 c2,-3 6,-2 6,1" class="ink" stroke="#9775fa" stroke-width="2.5"/>
+  <g fill="#ff8787">
+    <circle cx="440" cy="150" r="4"/>
+    <circle cx="930" cy="250" r="4"/>
+    <circle cx="40" cy="250" r="3.5" fill="#74c0fc"/>
+    <circle cx="500" cy="300" r="3.5" fill="#ffd43b"/>
+  </g>
+</svg>
