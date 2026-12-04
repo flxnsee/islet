@@ -11,3 +11,5 @@ pub mod display;
 pub mod media;
 #[cfg(windows)]
 pub mod region;
+#[cfg(windows)]
+pub mod volume;
