@@ -95,7 +95,7 @@ Each item is one feature branch with at least one commit.
 - [x] `feat/overlay-window`: transparent, borderless, always-on-top window centered at the top
 - [x] `feat/click-through`: click-through everywhere except the pill hit area
 - [x] `feat/pill-animation`: collapse and expand with spring animation
-- [ ] `feat/multi-monitor-dpi`: correct positioning across monitors and DPI scales
+- [x] `feat/multi-monitor-dpi`: correct positioning across monitors and DPI scales
 
 ### Milestone 2: Live activities
 - [ ] `feat/media-controls`: now-playing, album art, play/pause/next via system media transport controls

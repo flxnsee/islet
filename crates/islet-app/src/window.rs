@@ -1,8 +1,11 @@
-//! The island overlay window: placement and first show.
+//! The island overlay window: placement, first show, and following display
+//! changes.
 
 use anyhow::{Context as _, anyhow};
-use islet_core::layout::{self, Point, Rect, Size};
-use tauri::{AppHandle, Manager as _, Monitor, PhysicalPosition, WebviewWindow};
+use islet_core::layout::{self, LogicalSize, Point, Rect, Size};
+use islet_windows::display::DisplayChange;
+use islet_windows::region::OwnWindow;
+use tauri::{AppHandle, Manager as _, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 /// Label of the island window declared in `tauri.conf.json`.
 pub const ISLAND_LABEL: &str = "island";
@@ -10,7 +13,8 @@ pub const ISLAND_LABEL: &str = "island";
 /// Gap between the top edge of the monitor and the island, in logical pixels.
 const TOP_MARGIN: f64 = 8.0;
 
-/// Positions the island at the top center of the primary monitor and shows it.
+/// Places the island at the top center of the primary monitor, shows it, and
+/// keeps it there when monitors, resolutions or DPI scales change.
 ///
 /// The window starts hidden (see `tauri.conf.json`) so it never flashes at
 /// the default position, and starts fully click-through until the UI reports
@@ -18,25 +22,130 @@ const TOP_MARGIN: f64 = 8.0;
 ///
 /// # Errors
 ///
-/// Returns an error if the window is missing or no monitor can be found.
+/// Returns an error if the window is missing, no monitor can be found, or
+/// display changes cannot be watched.
 pub fn show_island(app: &AppHandle) -> anyhow::Result<()> {
-    let window = app
-        .get_webview_window(ISLAND_LABEL)
-        .ok_or_else(|| anyhow!("window `{ISLAND_LABEL}` is not declared"))?;
+    let window = island_window(app)?;
 
-    place_top_center(&window)?;
+    place(&window)?;
     crate::hit_area::clear(&window)?;
+    watch_displays(app, &window)?;
     window.show().context("failed to show the island window")?;
     Ok(())
 }
 
-fn place_top_center(window: &WebviewWindow) -> anyhow::Result<()> {
+fn island_window(app: &AppHandle) -> anyhow::Result<WebviewWindow> {
+    app.get_webview_window(ISLAND_LABEL)
+        .ok_or_else(|| anyhow!("window `{ISLAND_LABEL}` is not declared"))
+}
+
+fn watch_displays(app: &AppHandle, window: &WebviewWindow) -> anyhow::Result<()> {
+    let hwnd = window
+        .hwnd()
+        .map_err(|err| anyhow!("failed to get the island window handle: {err}"))?;
+    // SAFETY: the handle comes from a live Tauri window of this process, and
+    // the watch is removed by the system when the window is destroyed.
+    let own = unsafe { OwnWindow::from_raw(hwnd.0) };
+
+    let app = app.clone();
+    own.watch_display_changes(move |change| {
+        // The callback runs inside the window procedure, so moving the
+        // window here would re-enter it. Queue the work on the event loop.
+        let handle = app.clone();
+        if let Err(err) = app.run_on_main_thread(move || follow_display_change(&handle, change)) {
+            tracing::warn!(error = %err, "failed to schedule island placement");
+        }
+    })
+    .context("failed to watch display changes")
+}
+
+fn follow_display_change(app: &AppHandle, change: DisplayChange) {
+    tracing::debug!(?change, "displays changed");
+    let result = island_window(app).and_then(|window| {
+        place(&window)?;
+        // The pill's CSS bounds stay the same when the scale changes, so the
+        // UI does not report them again. Convert them for the new scale here.
+        crate::hit_area::reapply(&window)
+    });
+    if let Err(err) = result {
+        tracing::warn!(
+            error = format!("{err:#}"),
+            "failed to follow display change"
+        );
+    }
+}
+
+/// Sizes the island for the primary monitor's scale and centers it at the
+/// top. Does nothing if it is already there, so repeated display events cost
+/// nothing.
+///
+/// Moving onto a monitor with another scale makes Windows send
+/// `WM_DPICHANGED`, which resizes the window and triggers another call to
+/// this function. That second call settles on the same frame and stops.
+fn place(window: &WebviewWindow) -> anyhow::Result<()> {
     let monitor = target_monitor(window)?;
-    let window_size = window
+    let scale = monitor.scale_factor();
+    let frame = layout::island_frame(
+        monitor_rect(&monitor),
+        scale,
+        logical_size(window)?,
+        TOP_MARGIN,
+    );
+
+    let size = window
         .outer_size()
         .context("failed to read the island window size")?;
+    let position = window
+        .outer_position()
+        .context("failed to read the island window position")?;
+    let current = Rect {
+        origin: Point {
+            x: position.x,
+            y: position.y,
+        },
+        size: Size {
+            width: size.width,
+            height: size.height,
+        },
+    };
+    if current == frame {
+        return Ok(());
+    }
 
-    let monitor_rect = Rect {
+    tracing::debug!(
+        monitor = monitor.name().map_or("unknown", String::as_str),
+        scale,
+        x = frame.origin.x,
+        y = frame.origin.y,
+        width = frame.size.width,
+        height = frame.size.height,
+        "placing island"
+    );
+    window
+        .set_size(PhysicalSize::new(frame.size.width, frame.size.height))
+        .context("failed to resize the island window")?;
+    window
+        .set_position(PhysicalPosition::new(frame.origin.x, frame.origin.y))
+        .context("failed to move the island window")
+}
+
+/// The island's size in logical pixels, as declared in `tauri.conf.json`.
+fn logical_size(window: &WebviewWindow) -> anyhow::Result<LogicalSize> {
+    let config = window
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == ISLAND_LABEL)
+        .ok_or_else(|| anyhow!("window `{ISLAND_LABEL}` is not in the config"))?;
+    Ok(LogicalSize {
+        width: config.width,
+        height: config.height,
+    })
+}
+
+fn monitor_rect(monitor: &Monitor) -> Rect {
+    Rect {
         origin: Point {
             x: monitor.position().x,
             y: monitor.position().y,
@@ -45,27 +154,7 @@ fn place_top_center(window: &WebviewWindow) -> anyhow::Result<()> {
             width: monitor.size().width,
             height: monitor.size().height,
         },
-    };
-    let margin = layout::to_physical(TOP_MARGIN, monitor.scale_factor());
-    let pos = layout::top_center(
-        monitor_rect,
-        Size {
-            width: window_size.width,
-            height: window_size.height,
-        },
-        margin,
-    );
-
-    tracing::debug!(
-        monitor = monitor.name().map_or("unknown", String::as_str),
-        scale = monitor.scale_factor(),
-        x = pos.x,
-        y = pos.y,
-        "placing island"
-    );
-    window
-        .set_position(PhysicalPosition::new(pos.x, pos.y))
-        .context("failed to move the island window")
+    }
 }
 
 /// Prefers the primary monitor and falls back to the window's current one.

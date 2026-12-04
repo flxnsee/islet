@@ -19,3 +19,8 @@ project uses [Semantic Versioning](https://semver.org/).
   Pill sizes come from CSS custom properties so themes can change them, and
   `prefers-reduced-motion` switches without animating. UI unit tests run
   with `npm test`.
+- Multi-monitor and DPI support: the island is sized for the primary
+  monitor's scale, so it looks the same at 100%, 150% and 200%, and it
+  moves back to the top center when monitors are added or removed, the
+  primary monitor or a resolution changes, or the scale changes. The
+  click-through area is rebuilt for the new scale (`islet-windows` display).

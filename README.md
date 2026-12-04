@@ -64,8 +64,9 @@ features land.
 ## Current behavior
 
 The island is a transparent, borderless, always-on-top window centered at the
-top of the primary monitor. It has no taskbar button and never takes keyboard
-focus. Only the pill catches the mouse: clicks anywhere else in the window,
-including outside its rounded corners, go to the apps below. Until the tray
-menu lands, stop it with `Ctrl+C` in the `npm run tauri dev` terminal or
-from Task Manager.
+top of the primary monitor. It looks the same at any display scale and moves
+back into place when monitors, resolutions or scales change. It has no
+taskbar button and never takes keyboard focus. Only the pill catches the
+mouse: clicks anywhere else in the window, including outside its rounded
+corners, go to the apps below. Until the tray menu lands, stop it with
+`Ctrl+C` in the `npm run tauri dev` terminal or from Task Manager.

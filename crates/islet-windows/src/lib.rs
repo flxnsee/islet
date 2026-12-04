@@ -4,4 +4,6 @@
 //! windows only. Nothing is injected into or hooked in other processes.
 
 #[cfg(windows)]
+pub mod display;
+#[cfg(windows)]
 pub mod region;
