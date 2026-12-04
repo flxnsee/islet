@@ -1,0 +1,18 @@
+# Groups pull requests in automatically generated release notes. GitHub also
+# lists everyone who contributed and highlights first-time contributors.
+changelog:
+  exclude:
+    labels: ["duplicate", "wontfix"]
+  categories:
+    - title: New features
+      labels: ["type: feature"]
+    - title: Bug fixes
+      labels: ["type: bug"]
+    - title: Performance
+      labels: ["type: perf"]
+    - title: Documentation
+      labels: ["type: docs"]
+    - title: Dependencies
+      labels: ["dependencies"]
+    - title: Other changes
+      labels: ["*"]

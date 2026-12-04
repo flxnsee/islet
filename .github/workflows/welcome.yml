@@ -1,0 +1,45 @@
+name: Welcome
+
+on:
+  issues:
+    types: [opened]
+  # pull_request_target lets this comment on pull requests from forks. It
+  # never checks out or runs code from the pull request, so this is safe.
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  greet:
+    name: greet first-time contributors
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/first-interaction@v3
+        with:
+          issue_message: |
+            Thanks for opening your first issue in Islet! 🎉
+
+            The maintainer will take a look soon. In the meantime, details like
+            your Windows version, monitor setup and logs from a run with
+            `RUST_LOG=debug` make things much easier to track down.
+
+            If you would like to fix it yourself, just say so here.
+            [CONTRIBUTING.md](https://github.com/flxnsee/islet/blob/main/CONTRIBUTING.md)
+            explains how to get set up.
+          pr_message: |
+            Thanks for your first pull request to Islet! 🎉
+
+            A few things that help it land quickly:
+
+            - The title follows Conventional Commits, for example
+              `feat(media): add now-playing widget`. A check will tell you if not,
+              and you can edit the title at any time.
+            - CI runs `cargo fmt`, `cargo clippy`, `cargo test` and the UI tests.
+              If something fails, the log says what to fix, and you are welcome to
+              ask here.
+            - Screenshots or a short recording help a lot for visual changes.
+
+            The maintainer will review it soon. Welcome aboard!
