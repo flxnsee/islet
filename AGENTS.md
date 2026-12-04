@@ -93,7 +93,7 @@ Each item is one feature branch with at least one commit.
 ### Milestone 1: Foundations
 - [x] `chore/project-setup`: workspace, CI, fmt/clippy config, `.gitignore`, README
 - [x] `feat/overlay-window`: transparent, borderless, always-on-top window centered at the top
-- [ ] `feat/click-through`: click-through everywhere except the pill hit area
+- [x] `feat/click-through`: click-through everywhere except the pill hit area
 - [ ] `feat/pill-animation`: collapse and expand with spring animation
 - [ ] `feat/multi-monitor-dpi`: correct positioning across monitors and DPI scales
 
