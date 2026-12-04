@@ -28,9 +28,9 @@ pill. The two talk through Tauri commands.
 
 | Crate | What lives there | Runs on |
 |---|---|---|
-| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), and the now-playing model that decides what to show and filters out repeated updates (`media.rs`). Pure functions with unit tests. | any OS |
-| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), and the system media session on a worker thread (`media.rs`). Never hooks or injects into other processes. | Windows |
-| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), and the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`). Window settings live in `tauri.conf.json`. | Windows |
+| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), and the battery model that decides when to pop up (`battery.rs`). Pure functions with unit tests. | any OS |
+| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), and battery and charger events from `PowerManager` (`battery.rs`). Never hooks or injects into other processes. | Windows |
+| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), and the `battery-changed` event with the `battery_state` command (`battery.rs`). Window settings live in `tauri.conf.json`. | Windows |
 
 Rule of thumb: if logic can be written without calling Windows, it belongs in
 `islet-core` where it is easy to test. `islet-windows` should stay a thin,
@@ -48,7 +48,11 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/media.ts` | Listens for media changes from Rust and merges them by revision, since the first `media_state` reply can arrive after newer events. Sends transport commands. |
 | `ui/src/nowPlaying.ts` | The media activity inside the pill: art and level meter when collapsed, art, text and buttons when expanded. |
 | `ui/src/mediaDemo.ts` | Development only: a fake media session for `http://localhost:1420/?demo`. |
-| `ui/src/main.ts` | Wires it together. For now a click toggles the pill. |
+| `ui/src/banner.ts` | The `Banner` class: shows a short popup in the pill's `banner` shape, then returns to the shape the pill had before. |
+| `ui/src/battery.ts` | Listens for battery changes from Rust, merges them by revision, and picks the popup's label, colour and duration. |
+| `ui/src/batteryView.ts` | The battery popup: status label, charge and battery icon. |
+| `ui/src/batteryDemo.ts` | Development only: in `?demo`, `c` toggles the charger, `f` finishes charging, `l` and `k` drop to low and critical. |
+| `ui/src/main.ts` | Wires it together. A click dismisses a popup, and otherwise toggles the pill for now. |
 
 ## How now playing works
 
@@ -64,6 +68,21 @@ boring layer, and `islet-app` wires the two together.
    image is only included when it changed, as a `data:` URL.
 5. Transport buttons call `media_command`, which runs on the same worker
    thread through the documented `TryTogglePlayPauseAsync` and skip calls.
+
+## How the battery popup works
+
+1. `islet-windows` subscribes to the `PowerManager` charge, battery status
+   and power supply events. Each event only posts a message to a worker
+   thread, which waits 150 ms for the rest of a burst (plugging in raises
+   several) and then reads the battery once. A PC without a battery reports
+   no reading.
+2. `islet-core` reports only real changes and decides on an alert: plugged
+   in, unplugged, fully charged, or low (20%) and critical (10%) on battery
+   power. Low warnings show once per discharge and re-arm after charging or
+   climbing 5 points, and the first reading never alerts.
+3. `islet-app` gives each change a revision and emits `battery-changed`.
+4. On an alert the UI shows the battery banner for 3 seconds (5 for
+   warnings), then returns the pill to its previous shape.
 
 ## How click-through works
 
