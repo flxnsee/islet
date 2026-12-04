@@ -28,9 +28,9 @@ pill. The two talk through Tauri commands.
 
 | Crate | What lives there | Runs on |
 |---|---|---|
-| `islet-core` | Platform-independent logic: screen layout (`layout.rs`) and converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`). Pure functions with unit tests. | any OS |
-| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`) and monitor and DPI change notifications (`display.rs`). Only ever touches Islet's own windows. | Windows |
-| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), and the `set_hit_area` command (`hit_area.rs`). Window settings live in `tauri.conf.json`. | Windows |
+| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), and the now-playing model that decides what to show and filters out repeated updates (`media.rs`). Pure functions with unit tests. | any OS |
+| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), and the system media session on a worker thread (`media.rs`). Never hooks or injects into other processes. | Windows |
+| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), and the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`). Window settings live in `tauri.conf.json`. | Windows |
 
 Rule of thumb: if logic can be written without calling Windows, it belongs in
 `islet-core` where it is easy to test. `islet-windows` should stay a thin,
@@ -45,7 +45,25 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/spring.ts` | A small damped-spring simulation with fixed substeps. `EXPAND` and `COLLAPSE` are the two presets. |
 | `ui/src/pill.ts` | The `Pill` class: reads target shapes from CSS, drives width, height and radius with springs, and honors `prefers-reduced-motion`. |
 | `ui/src/hitArea.ts` | Watches the pill's size and reports it to Rust at most once per frame. Does nothing outside Tauri, so the UI also runs in a normal browser. |
+| `ui/src/media.ts` | Listens for media changes from Rust and merges them by revision, since the first `media_state` reply can arrive after newer events. Sends transport commands. |
+| `ui/src/nowPlaying.ts` | The media activity inside the pill: art and level meter when collapsed, art, text and buttons when expanded. |
+| `ui/src/mediaDemo.ts` | Development only: a fake media session for `http://localhost:1420/?demo`. |
 | `ui/src/main.ts` | Wires it together. For now a click toggles the pill. |
+
+## How now playing works
+
+1. `islet-windows` asks Windows for its media session manager and follows
+   the current session, the same one the system media flyout shows.
+2. Session, metadata and playback events only post a message to a worker
+   thread. The worker waits 60 ms for the rest of a burst, then reads the
+   session once. Album art is only read again when the metadata changes.
+3. `islet-core` turns the snapshot into what the island shows (nothing when
+   stopped or untitled) and reports only real changes. Artwork is checked
+   by its file signature and size before it is accepted.
+4. `islet-app` gives each change a revision and emits `media-changed`. The
+   image is only included when it changed, as a `data:` URL.
+5. Transport buttons call `media_command`, which runs on the same worker
+   thread through the documented `TryTogglePlayPauseAsync` and skip calls.
 
 ## How click-through works
 

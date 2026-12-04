@@ -2,3 +2,4 @@
 
 pub mod hit_area;
 pub mod layout;
+pub mod media;

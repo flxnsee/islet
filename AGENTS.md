@@ -98,7 +98,7 @@ Each item is one feature branch with at least one commit.
 - [x] `feat/multi-monitor-dpi`: correct positioning across monitors and DPI scales
 
 ### Milestone 2: Live activities
-- [ ] `feat/media-controls`: now-playing, album art, play/pause/next via system media transport controls
+- [x] `feat/media-controls`: now-playing, album art, play/pause/next via system media transport controls
 - [ ] `feat/battery-widget`: battery level and charging popup
 - [ ] `feat/volume-popup`: volume and brightness change popups
 - [ ] `feat/timer-widget`: timer, stopwatch, Pomodoro

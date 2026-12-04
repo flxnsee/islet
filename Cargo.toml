@@ -11,6 +11,7 @@ license = "MIT"
 
 [workspace.dependencies]
 anyhow = "1"
+base64 = "0.22"
 islet-core = { path = "crates/islet-core" }
 islet-windows = { path = "crates/islet-windows" }
 serde = { version = "1", features = ["derive"] }

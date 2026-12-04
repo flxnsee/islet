@@ -34,3 +34,195 @@ body {
   background: var(--pill-bg);
   cursor: default;
 }
+
+/* Media activity. Themes may override these. */
+:root {
+  --media-text: #fff;
+  --media-subtext: rgb(255 255 255 / 60%);
+  --media-accent: #fff;
+  --media-art-placeholder: #2a2a2e;
+  --media-button-hover: rgb(255 255 255 / 12%);
+  --media-fade: 160ms;
+}
+
+.pill {
+  position: relative;
+  overflow: hidden;
+}
+
+.media[hidden] {
+  display: none;
+}
+
+.media-compact,
+.media-full {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--media-fade) ease;
+}
+
+.pill[data-state="collapsed"] .media-compact,
+.pill[data-state="expanded"] .media-full {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Collapsed: art on the left, level meter on the right. */
+.media-compact {
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 9px 0 7px;
+}
+
+/* Expanded: laid out at the expanded size and revealed as the pill grows. */
+.media-full {
+  top: 0;
+  left: 50%;
+  width: var(--pill-expanded-width);
+  height: var(--pill-expanded-height);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px 0 12px;
+}
+
+.art {
+  flex: none;
+  overflow: hidden;
+  background: var(--media-art-placeholder);
+}
+
+.art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.art:not(.has-art) img {
+  visibility: hidden;
+}
+
+.art-small {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.art-large {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+}
+
+.media-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.media-title,
+.media-artist {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.media-title {
+  color: var(--media-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.media-artist {
+  color: var(--media-subtext);
+  font-size: 12px;
+}
+
+.media-controls {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+
+.media-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--media-text);
+  cursor: default;
+}
+
+.media-button svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.media-button:hover:not(:disabled) {
+  background: var(--media-button-hover);
+}
+
+.media-button:disabled {
+  opacity: 0.35;
+}
+
+/* Level meter: still while paused, moving only while playing. */
+.bars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+
+.bars i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--media-accent);
+  transform: scaleY(0.3);
+}
+
+.pill[data-state="collapsed"][data-media="playing"] .bars i {
+  animation: media-level 0.8s ease-in-out infinite alternate;
+}
+
+.bars i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+
+.bars i:nth-child(3) {
+  animation-delay: -0.55s;
+}
+
+.bars i:nth-child(4) {
+  animation-delay: -0.15s;
+}
+
+@keyframes media-level {
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-compact,
+  .media-full {
+    transition: none;
+  }
+
+  .pill[data-state="collapsed"][data-media="playing"] .bars i {
+    animation: none;
+    transform: scaleY(0.7);
+  }
+}
