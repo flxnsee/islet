@@ -1,0 +1,33 @@
+name: PR intake
+
+# Records which pull request changed, with no permissions and no secrets, so
+# that `pr-triage.yml` can label and greet it. GitHub blocks
+# `pull_request_target` on public repositories, and this split is the safe
+# replacement: nothing here can write to the repository, and the triage
+# workflow never runs code from the pull request.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  record:
+    name: record
+    runs-on: ubuntu-latest
+    steps:
+      - name: Save pull request number and action
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+        run: |
+          mkdir pr
+          printf '%s\n' "$NUMBER" > pr/number
+          printf '%s\n' "$ACTION" > pr/action
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pr
+          path: pr/
+          retention-days: 1
