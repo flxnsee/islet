@@ -1,5 +1,6 @@
 //! Islet desktop app: Tauri shell, window management and IPC.
 
+mod hit_area;
 mod window;
 
 use anyhow::Context as _;
@@ -15,6 +16,7 @@ pub fn run() -> anyhow::Result<()> {
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "starting islet");
 
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![hit_area::set_hit_area])
         .setup(|app| {
             window::show_island(app.handle())?;
             Ok(())

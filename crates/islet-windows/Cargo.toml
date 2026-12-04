@@ -1,0 +1,18 @@
+[package]
+name = "islet-windows"
+description = "Islet Windows integrations: documented Win32 and WinRT APIs only"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+islet-core.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_Graphics_Gdi"] }
+
+[lints]
+workspace = true

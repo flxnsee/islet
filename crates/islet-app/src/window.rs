@@ -13,7 +13,8 @@ const TOP_MARGIN: f64 = 8.0;
 /// Positions the island at the top center of the primary monitor and shows it.
 ///
 /// The window starts hidden (see `tauri.conf.json`) so it never flashes at
-/// the default position.
+/// the default position, and starts fully click-through until the UI reports
+/// where the pill is.
 ///
 /// # Errors
 ///
@@ -24,6 +25,7 @@ pub fn show_island(app: &AppHandle) -> anyhow::Result<()> {
         .ok_or_else(|| anyhow!("window `{ISLAND_LABEL}` is not declared"))?;
 
     place_top_center(&window)?;
+    crate::hit_area::clear(&window)?;
     window.show().context("failed to show the island window")?;
     Ok(())
 }

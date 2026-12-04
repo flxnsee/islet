@@ -12,3 +12,5 @@ project uses [Semantic Versioning](https://semver.org/).
   CI, and `rustfmt`/`clippy` configuration.
 - Transparent, borderless, always-on-top island window that never takes focus
   and is centered at the top of the primary monitor (`islet-core` layout).
+- Click-through: only the pill catches the mouse, everything else in the
+  island window passes clicks to the apps below (`islet-windows` region).

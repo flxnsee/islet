@@ -1,0 +1,7 @@
+//! Islet Windows integrations.
+//!
+//! Everything here uses documented Win32 and WinRT APIs on Islet's own
+//! windows only. Nothing is injected into or hooked in other processes.
+
+#[cfg(windows)]
+pub mod region;
