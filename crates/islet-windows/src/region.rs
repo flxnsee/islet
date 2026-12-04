@@ -23,7 +23,7 @@ pub enum RegionError {
 
 /// A top-level window owned by this process.
 #[derive(Debug, Clone, Copy)]
-pub struct OwnWindow(HWND);
+pub struct OwnWindow(pub(crate) HWND);
 
 impl OwnWindow {
     /// Wraps a raw window handle.
