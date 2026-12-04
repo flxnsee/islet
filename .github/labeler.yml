@@ -1,0 +1,47 @@
+# Labels added to pull requests by .github/workflows/labeler.yml.
+# Type labels follow the branch prefix, area labels follow the changed files.
+
+"type: feature":
+  - head-branch: ['^feat/']
+
+"type: bug":
+  - head-branch: ['^fix/']
+
+"type: perf":
+  - head-branch: ['^perf/']
+
+"type: refactor":
+  - head-branch: ['^refactor/']
+
+"type: docs":
+  - any:
+      - head-branch: ['^docs/']
+      - changed-files:
+          - all-globs-to-all-files: ['**/*.md']
+
+"type: chore":
+  - head-branch: ['^(chore|build|ci|test)/']
+
+"area: window":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/islet-app/src/window.rs
+          - crates/islet-app/src/hit_area.rs
+          - crates/islet-core/src/layout.rs
+          - crates/islet-core/src/hit_area.rs
+          - crates/islet-windows/src/region.rs
+          - crates/islet-windows/src/display.rs
+          - ui/src/hitArea.ts
+
+"area: themes":
+  - changed-files:
+      - any-glob-to-any-file:
+          - themes/**
+          - crates/islet-themes/**
+
+"area: build":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/islet-app/tauri.conf.json
+          - crates/islet-app/icons/**
+          - crates/islet-app/build.rs
