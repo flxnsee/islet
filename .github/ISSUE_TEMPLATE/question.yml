@@ -1,0 +1,22 @@
+name: Question or help
+description: Ask how something works, or get help setting up a development build
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        No question is too small. If it is about setting up a build, check the
+        troubleshooting table in [CONTRIBUTING.md](https://github.com/flxnsee/islet/blob/main/CONTRIBUTING.md#troubleshooting) first.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What are you trying to do, and what have you tried so far?
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Commands you ran, error messages, your Windows version, and so on.
+      render: text
