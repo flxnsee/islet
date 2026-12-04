@@ -7,11 +7,23 @@ export interface PillShape {
   radius: number;
 }
 
-export type PillState = "collapsed" | "expanded";
+/**
+ * `banner` is a wide, short shape for brief popups such as "Charging",
+ * shown in place of the current activity.
+ */
+export type PillState = "collapsed" | "expanded" | "banner";
 
 const FALLBACK: Record<PillState, PillShape> = {
   collapsed: { width: 126, height: 36, radius: 18 },
   expanded: { width: 340, height: 80, radius: 32 },
+  banner: { width: 260, height: 36, radius: 18 },
+};
+
+/** Prefix of each state's CSS custom properties. */
+const PREFIX: Record<PillState, string> = {
+  collapsed: "--pill",
+  expanded: "--pill-expanded",
+  banner: "--pill-banner",
 };
 
 /** Assumed length of the first frame, which has no previous timestamp. */
@@ -28,7 +40,7 @@ function readLength(style: CSSStyleDeclaration, name: string, fallback: number):
  */
 export function readShape(state: PillState): PillShape {
   const style = getComputedStyle(document.documentElement);
-  const prefix = state === "collapsed" ? "--pill" : "--pill-expanded";
+  const prefix = PREFIX[state];
   const fallback = FALLBACK[state];
   return {
     width: readLength(style, `${prefix}-width`, fallback.width),
@@ -83,7 +95,7 @@ export class Pill {
     this.el.dataset.state = state;
 
     const shape = readShape(state);
-    const config = state === "expanded" ? EXPAND : COLLAPSE;
+    const config = state === "collapsed" ? COLLAPSE : EXPAND;
     const springs: [Spring, number][] = [
       [this.width, shape.width],
       [this.height, shape.height],
@@ -105,6 +117,7 @@ export class Pill {
     this.start();
   }
 
+  /** Switches between collapsed and expanded; the banner counts as collapsed. */
   toggle(): void {
     this.setState(this.current === "expanded" ? "collapsed" : "expanded");
   }
