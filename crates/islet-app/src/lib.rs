@@ -2,6 +2,7 @@
 
 mod battery;
 mod hit_area;
+mod level;
 mod media;
 mod window;
 
@@ -21,6 +22,7 @@ pub fn run() -> anyhow::Result<()> {
         .manage(hit_area::LastHitArea::default())
         .manage(media::Media::default())
         .manage(battery::Battery::default())
+        .manage(level::Levels::default())
         .invoke_handler(tauri::generate_handler![
             hit_area::set_hit_area,
             media::media_state,
@@ -31,6 +33,7 @@ pub fn run() -> anyhow::Result<()> {
             window::show_island(app.handle())?;
             media::start(app.handle());
             battery::start(app.handle());
+            level::start(app.handle());
             Ok(())
         })
         .run(tauri::generate_context!())

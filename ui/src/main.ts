@@ -2,6 +2,8 @@ import { Banner } from "./banner";
 import { type BatteryAlert, type BatteryStatus, alertDuration, watchBattery } from "./battery";
 import { BatteryView } from "./batteryView";
 import { trackHitArea } from "./hitArea";
+import { LEVEL_DURATION, type Level, watchLevels } from "./level";
+import { LevelView } from "./levelView";
 import { type MediaCommand, type NowPlaying, sendMediaCommand, watchMedia } from "./media";
 import { NowPlayingView } from "./nowPlaying";
 import { Pill } from "./pill";
@@ -15,6 +17,7 @@ if (island) {
   let onCommand: (command: MediaCommand) => void = sendMediaCommand;
   const nowPlaying = new NowPlayingView(island, (command) => onCommand(command));
   const battery = new BatteryView(island);
+  const levels = new LevelView(island);
 
   // A click dismisses a popup; otherwise it is a temporary trigger until
   // more activities drive the state.
@@ -45,11 +48,19 @@ if (island) {
     }
   };
 
+  const showLevel = (level: Level): void => {
+    levels.render(level);
+    banner.show("level", LEVEL_DURATION);
+  };
+
   watchMedia(showMedia).catch((err: unknown) => {
     console.error("failed to watch media", err);
   });
   watchBattery(showBattery).catch((err: unknown) => {
     console.error("failed to watch the battery", err);
+  });
+  watchLevels(showLevel).catch((err: unknown) => {
+    console.error("failed to watch volume and brightness", err);
   });
 
   // `npm run dev`, then open http://localhost:1420/?demo to style the
@@ -60,6 +71,9 @@ if (island) {
     });
     void import("./batteryDemo").then(({ startBatteryDemo }) => {
       startBatteryDemo(showBattery);
+    });
+    void import("./levelDemo").then(({ startLevelDemo }) => {
+      startLevelDemo(showLevel);
     });
   }
 }
