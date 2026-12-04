@@ -24,3 +24,11 @@ project uses [Semantic Versioning](https://semver.org/).
   moves back to the top center when monitors are added or removed, the
   primary monitor or a resolution changes, or the scale changes. The
   click-through area is rebuilt for the new scale (`islet-windows` display).
+- Now playing: the island follows the media session Windows shows in its own
+  media flyout. The collapsed pill shows the album art and a level meter
+  that only moves while music plays; the expanded pill shows the art, title,
+  artist, and previous, play/pause and next buttons. Updates arrive as
+  system events and nothing is polled, and album art is only read and sent
+  when the track changes (`islet-windows` media, `islet-core` media).
+- `npm run dev` with `?demo` in the URL shows a fake media session, so the
+  media activity can be styled in a normal browser.

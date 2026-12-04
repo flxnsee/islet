@@ -1,6 +1,7 @@
 //! Islet desktop app: Tauri shell, window management and IPC.
 
 mod hit_area;
+mod media;
 mod window;
 
 use anyhow::Context as _;
@@ -17,9 +18,15 @@ pub fn run() -> anyhow::Result<()> {
 
     tauri::Builder::default()
         .manage(hit_area::LastHitArea::default())
-        .invoke_handler(tauri::generate_handler![hit_area::set_hit_area])
+        .manage(media::Media::default())
+        .invoke_handler(tauri::generate_handler![
+            hit_area::set_hit_area,
+            media::media_state,
+            media::media_command,
+        ])
         .setup(|app| {
             window::show_island(app.handle())?;
+            media::start(app.handle());
             Ok(())
         })
         .run(tauri::generate_context!())

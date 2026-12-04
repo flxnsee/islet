@@ -6,4 +6,6 @@
 #[cfg(windows)]
 pub mod display;
 #[cfg(windows)]
+pub mod media;
+#[cfg(windows)]
 pub mod region;
