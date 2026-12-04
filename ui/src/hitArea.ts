@@ -23,10 +23,14 @@ function measure(el: HTMLElement): HitArea {
 /**
  * Keeps the window's clickable region in sync with `el`. Everything outside
  * it lets clicks through to the windows below.
+ *
+ * Size changes are picked up automatically. The returned function schedules
+ * an update by hand, for changes a resize does not reveal, such as the
+ * corner radius.
  */
-export function trackHitArea(el: HTMLElement): void {
+export function trackHitArea(el: HTMLElement): () => void {
   if (!isTauri()) {
-    return;
+    return () => {};
   }
 
   let last = "";
@@ -56,4 +60,5 @@ export function trackHitArea(el: HTMLElement): void {
   new ResizeObserver(schedule).observe(el);
   window.addEventListener("resize", schedule);
   schedule();
+  return schedule;
 }

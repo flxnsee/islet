@@ -26,6 +26,7 @@ full project rules, roadmap and architecture are in [AGENTS.md](AGENTS.md).
 
 ```sh
 npm run build
+npm test
 cargo fmt --all
 cargo clippy --all-targets -- -D warnings
 cargo test

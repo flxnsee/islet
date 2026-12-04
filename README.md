@@ -39,6 +39,7 @@ Run these before every commit:
 
 ```sh
 npm run build                               # the Rust build embeds ui/dist
+npm test                                    # UI unit tests
 cargo fmt --all
 cargo clippy --all-targets -- -D warnings
 cargo test
