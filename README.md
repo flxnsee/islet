@@ -67,7 +67,7 @@ and tell us what you have in mind.
 | | Milestone | What's on the island |
 |---|---|---|
 | ✅ | **1 · Foundations** | Overlay window, click-through, spring animation, multi-monitor and DPI |
-| 📍 | **2 · Live activities** | ✓ media controls · ✓ battery · volume and brightness · timers · mic and camera indicator · fullscreen-aware |
+| 📍 | **2 · Live activities** | ✓ media controls · ✓ battery · ✓ volume and brightness · ✓ fullscreen-aware · timers · mic and camera indicator |
 | 🔜 | **3 · Theme engine** | `theme.json`, date scheduler, particles, winter, Halloween and spring themes |
 | 🧰 | **4 · Polish and ship** | Settings window, launch at login, tray icon, installer, notification peek |
 | 🌱 | **5 · Ecosystem** | Widget plugins, theme gallery, community packs |

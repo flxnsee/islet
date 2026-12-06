@@ -103,7 +103,7 @@ Each item is one feature branch with at least one commit.
 - [x] `feat/volume-popup`: volume and brightness change popups
 - [ ] `feat/timer-widget`: timer, stopwatch, Pomodoro
 - [ ] `feat/privacy-indicator`: mic and camera in-use indicator
-- [ ] `feat/fullscreen-aware`: auto-hide for fullscreen apps and games
+- [x] `feat/fullscreen-aware`: auto-hide for fullscreen apps and games
 
 ### Milestone 3: Theme engine
 - [ ] `feat/theme-format`: `theme.json` schema, CSS and assets loader
