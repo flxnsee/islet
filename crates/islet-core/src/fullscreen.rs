@@ -7,6 +7,8 @@
 //! hands both to [`FullscreenTracker`], which decides whether the island
 //! should be visible and reports only changes.
 
+use crate::layout::Rect;
+
 /// The window in front when the shell reports a fullscreen change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Foreground {
@@ -41,6 +43,33 @@ fn is_shell_class(class_name: &str) -> bool {
     matches!(
         class_name,
         "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"
+    )
+}
+
+/// Whether `window` covers all of `monitor`, as a fullscreen app does.
+///
+/// The shell only reports fullscreen apps as they open or close, so this is
+/// how Islet checks the window already in front when it starts.
+#[must_use]
+pub fn covers(window: Rect, monitor: Rect) -> bool {
+    let (left, top, right, bottom) = edges(window);
+    let (m_left, m_top, m_right, m_bottom) = edges(monitor);
+    monitor.size.width > 0
+        && monitor.size.height > 0
+        && left <= m_left
+        && top <= m_top
+        && right >= m_right
+        && bottom >= m_bottom
+}
+
+fn edges(rect: Rect) -> (i64, i64, i64, i64) {
+    let left = i64::from(rect.origin.x);
+    let top = i64::from(rect.origin.y);
+    (
+        left,
+        top,
+        left + i64::from(rect.size.width),
+        top + i64::from(rect.size.height),
     )
 }
 
@@ -103,6 +132,42 @@ impl FullscreenTracker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::layout::{Point, Size};
+
+    fn rect(x: i32, y: i32, width: u32, height: u32) -> Rect {
+        Rect {
+            origin: Point { x, y },
+            size: Size { width, height },
+        }
+    }
+
+    #[test]
+    fn a_window_the_size_of_the_monitor_covers_it() {
+        let monitor = rect(0, 0, 1920, 1080);
+        assert!(covers(monitor, monitor));
+        let right_monitor = rect(1920, 0, 2560, 1440);
+        assert!(covers(right_monitor, right_monitor));
+    }
+
+    #[test]
+    fn a_window_past_the_edges_covers_the_monitor() {
+        assert!(covers(rect(-8, -8, 1936, 1096), rect(0, 0, 1920, 1080)));
+    }
+
+    #[test]
+    fn a_maximized_window_above_the_taskbar_does_not_cover() {
+        assert!(!covers(rect(-8, -8, 1936, 1040), rect(0, 0, 1920, 1080)));
+    }
+
+    #[test]
+    fn a_window_on_another_monitor_does_not_cover() {
+        assert!(!covers(rect(1920, 0, 1920, 1080), rect(0, 0, 1920, 1080)));
+    }
+
+    #[test]
+    fn nothing_covers_an_empty_monitor() {
+        assert!(!covers(rect(0, 0, 100, 100), rect(0, 0, 0, 0)));
+    }
 
     #[test]
     fn classifies_shell_windows_on_any_monitor() {
