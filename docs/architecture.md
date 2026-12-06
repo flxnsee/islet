@@ -28,9 +28,9 @@ pill. The two talk through Tauri commands.
 
 | Crate | What lives there | Runs on |
 |---|---|---|
-| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), and the volume and brightness level tracker (`level.rs`). Pure functions with unit tests. | any OS |
-| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), and built-in display brightness notifications (`brightness.rs`). Never hooks or injects into other processes. | Windows |
-| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), and the `level-changed` event (`level.rs`). Window settings live in `tauri.conf.json`. | Windows |
+| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), and the fullscreen model that decides when to hide the island (`fullscreen.rs`). Pure functions with unit tests. | any OS |
+| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), built-in display brightness notifications (`brightness.rs`), and fullscreen app notifications from the shell, with showing and hiding the island without focus (`fullscreen.rs`). Never hooks or injects into other processes. | Windows |
+| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `level-changed` event (`level.rs`), and hiding the island behind fullscreen apps (`fullscreen.rs`). Window settings live in `tauri.conf.json`. | Windows |
 
 Rule of thumb: if logic can be written without calling Windows, it belongs in
 `islet-core` where it is easy to test. `islet-windows` should stay a thin,
@@ -103,6 +103,29 @@ boring layer, and `islet-app` wires the two together.
    command, since nothing shows until the next change.
 5. The UI shows the `level` banner and restarts its 1.5 second timer on
    every change, so holding a key keeps it up.
+
+## How fullscreen awareness works
+
+1. `islet-windows` registers the island window as an appbar with
+   `ABM_NEW`, the documented way to get the shell's `ABN_FULLSCREENAPP`
+   notification, which the taskbar also follows. It never calls
+   `ABM_SETPOS`, so no screen space is reserved. The notification arrives
+   at the window procedure through a subclass, like the display changes.
+2. Each report says whether a fullscreen app opened or closed, plus what
+   is in front at that moment: the desktop or taskbar, a window on another
+   monitor, or an app on the island's monitor.
+3. `islet-core`'s `FullscreenTracker` hides the island only for an app on
+   its own monitor, since the shell sometimes reports the desktop as
+   fullscreen, and reports only changes.
+4. `islet-app` hides the window with `SW_HIDE` and shows it again with
+   `SW_SHOWNOACTIVATE`, so it never takes focus from a game. Tauri's own
+   `show` would activate it.
+5. At startup the shell has not reported anything yet, so `fullscreen_now`
+   asks `SHQueryUserNotificationState` and checks whether the window in
+   front covers its monitor. The shell never reports an app closing to an
+   appbar registered after that app opened, so an island that starts hidden
+   checks again once a second until the app leaves or the shell sends its
+   first report.
 
 ## How click-through works
 

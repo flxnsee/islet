@@ -52,3 +52,10 @@ project uses [Semantic Versioning](https://semver.org/).
   monitors' brightness is not covered (`islet-windows` volume and
   brightness, `islet-core` level). In the `?demo` page, the arrow keys, `m`,
   `[` and `]` drive it, and themes can recolour it with `--level-*`.
+- Fullscreen awareness: the island hides while a fullscreen app, game or
+  video is in front on its monitor, and comes back without taking focus
+  when that app closes or loses focus. It uses the shell's own fullscreen
+  notification, the one the taskbar follows, so nothing is polled and no
+  space is reserved on screen. If Islet starts behind a fullscreen app it
+  starts hidden and checks once a second until that app leaves
+  (`islet-windows` fullscreen, `islet-core` fullscreen).
