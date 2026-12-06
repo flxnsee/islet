@@ -1,7 +1,8 @@
 //! The island overlay window: placement, first show, and following display
-//! changes.
+//! changes and fullscreen apps.
 
 use anyhow::{Context as _, anyhow};
+use islet_core::fullscreen::Visibility;
 use islet_core::layout::{self, LogicalSize, Point, Rect, Size};
 use islet_windows::display::DisplayChange;
 use islet_windows::region::OwnWindow;
@@ -14,7 +15,8 @@ pub const ISLAND_LABEL: &str = "island";
 const TOP_MARGIN: f64 = 8.0;
 
 /// Places the island at the top center of the primary monitor, shows it, and
-/// keeps it there when monitors, resolutions or DPI scales change.
+/// keeps it there when monitors, resolutions or DPI scales change. Hides it
+/// while a fullscreen app is in front of that monitor.
 ///
 /// The window starts hidden (see `tauri.conf.json`) so it never flashes at
 /// the default position, and starts fully click-through until the UI reports
@@ -29,24 +31,40 @@ pub fn show_island(app: &AppHandle) -> anyhow::Result<()> {
 
     place(&window)?;
     crate::hit_area::clear(&window)?;
-    watch_displays(app, &window)?;
-    window.show().context("failed to show the island window")?;
+    let own = own_window(&window)?;
+    watch_displays(app, own)?;
+
+    let visibility = crate::fullscreen::watch(app, own).unwrap_or_else(|err| {
+        tracing::warn!(
+            error = format!("{err:#}"),
+            "fullscreen apps are not detected, the island stays visible"
+        );
+        Visibility::Shown
+    });
+    match visibility {
+        Visibility::Shown => window.show().context("failed to show the island window")?,
+        Visibility::Hidden => tracing::info!("a fullscreen app is in front, starting hidden"),
+    }
     Ok(())
 }
 
-fn island_window(app: &AppHandle) -> anyhow::Result<WebviewWindow> {
+/// The island window declared in `tauri.conf.json`.
+pub fn island_window(app: &AppHandle) -> anyhow::Result<WebviewWindow> {
     app.get_webview_window(ISLAND_LABEL)
         .ok_or_else(|| anyhow!("window `{ISLAND_LABEL}` is not declared"))
 }
 
-fn watch_displays(app: &AppHandle, window: &WebviewWindow) -> anyhow::Result<()> {
+/// The island's native window, for the Windows integrations.
+pub fn own_window(window: &WebviewWindow) -> anyhow::Result<OwnWindow> {
     let hwnd = window
         .hwnd()
         .map_err(|err| anyhow!("failed to get the island window handle: {err}"))?;
     // SAFETY: the handle comes from a live Tauri window of this process, and
-    // the watch is removed by the system when the window is destroyed.
-    let own = unsafe { OwnWindow::from_raw(hwnd.0) };
+    // every watch on it is removed when the window is destroyed.
+    Ok(unsafe { OwnWindow::from_raw(hwnd.0) })
+}
 
+fn watch_displays(app: &AppHandle, own: OwnWindow) -> anyhow::Result<()> {
     let app = app.clone();
     own.watch_display_changes(move |change| {
         // The callback runs inside the window procedure, so moving the

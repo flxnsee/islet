@@ -1,0 +1,148 @@
+//! Fullscreen awareness: hides the island while a fullscreen app or game is
+//! in front of its monitor, and shows it again when that app leaves.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
+use std::thread;
+use std::time::Duration;
+
+use anyhow::Context as _;
+use islet_core::fullscreen::{FullscreenTracker, Visibility};
+use islet_windows::fullscreen::FullscreenReport;
+use islet_windows::region::OwnWindow;
+use tauri::{AppHandle, Manager as _};
+
+/// How often to look again while the island started hidden behind a
+/// fullscreen app and the shell has not reported anything yet.
+const STARTUP_RECHECK: Duration = Duration::from_secs(1);
+
+/// Whether the island is hidden, shared by the shell's reports and the
+/// startup recheck.
+#[derive(Debug, Default)]
+pub struct Fullscreen {
+    tracker: Mutex<FullscreenTracker>,
+    /// Set once the shell has sent a report, or the fullscreen app that
+    /// was open at startup has left. The startup recheck stops then.
+    settled: AtomicBool,
+}
+
+impl Fullscreen {
+    fn record(&self, report: FullscreenReport) -> Option<Visibility> {
+        tracing::debug!(?report, "fullscreen report");
+        self.tracker
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .update(report.fullscreen, report.foreground)
+    }
+}
+
+/// Starts following fullscreen apps and returns whether the island should
+/// be visible right now.
+///
+/// Must be called on the main thread, which owns the island window.
+///
+/// # Errors
+///
+/// Returns an error if the shell's fullscreen notifications cannot be
+/// subscribed to. The island then simply stays visible.
+pub fn watch(app: &AppHandle, own: OwnWindow) -> anyhow::Result<Visibility> {
+    let handle = app.clone();
+    own.watch_fullscreen(move |report| {
+        let state = handle.state::<Fullscreen>();
+        state.settled.store(true, Ordering::Relaxed);
+        if let Some(visibility) = state.record(report) {
+            schedule(&handle, visibility);
+        }
+    })
+    .context("failed to watch fullscreen apps")?;
+
+    let state = app.state::<Fullscreen>();
+    let _ = state.record(own.fullscreen_now());
+    let initial = state
+        .tracker
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .visibility();
+    if initial == Visibility::Hidden {
+        recheck_until_settled(app);
+    }
+    Ok(initial)
+}
+
+/// Shows or hides the island from the event loop. Doing it inside the
+/// window procedure, where the shell's reports arrive, would re-enter it.
+fn schedule(app: &AppHandle, visibility: Visibility) {
+    let handle = app.clone();
+    if let Err(err) = app.run_on_main_thread(move || apply(&handle, visibility)) {
+        tracing::warn!(error = %err, "failed to schedule island visibility");
+    }
+}
+
+/// The shell only reports a fullscreen app closing to appbars that saw it
+/// open, so an island that starts hidden behind one would never hear about
+/// it. Look again every second until the shell takes over or the app
+/// leaves. This only runs in that rare case, so idle cost stays at zero.
+fn recheck_until_settled(app: &AppHandle) {
+    let app = app.clone();
+    let spawned = thread::Builder::new()
+        .name("islet-fullscreen-startup".to_owned())
+        .spawn(move || {
+            while !app.state::<Fullscreen>().settled.load(Ordering::Relaxed) {
+                thread::sleep(STARTUP_RECHECK);
+                let handle = app.clone();
+                if app.run_on_main_thread(move || recheck(&handle)).is_err() {
+                    // The event loop is gone, so the app is exiting.
+                    return;
+                }
+            }
+        });
+    if let Err(err) = spawned {
+        tracing::warn!(error = %err, "failed to start the fullscreen recheck");
+    }
+}
+
+fn recheck(app: &AppHandle) {
+    let state = app.state::<Fullscreen>();
+    if state.settled.load(Ordering::Relaxed) {
+        return;
+    }
+    let own = match own_window(app) {
+        Ok(own) => own,
+        Err(err) => {
+            tracing::warn!(error = format!("{err:#}"), "failed to recheck fullscreen");
+            return;
+        }
+    };
+    if let Some(visibility) = state.record(own.fullscreen_now()) {
+        state.settled.store(true, Ordering::Relaxed);
+        apply(app, visibility);
+    }
+}
+
+fn apply(app: &AppHandle, visibility: Visibility) {
+    let own = match own_window(app) {
+        Ok(own) => own,
+        Err(err) => {
+            tracing::warn!(
+                error = format!("{err:#}"),
+                "failed to change island visibility"
+            );
+            return;
+        }
+    };
+    match visibility {
+        Visibility::Hidden => {
+            tracing::info!("fullscreen app in front, hiding the island");
+            own.hide();
+        }
+        Visibility::Shown => {
+            tracing::info!("fullscreen app left, showing the island");
+            own.show_without_focus();
+        }
+    }
+}
+
+/// The native handle cannot cross threads, so look the window up again.
+fn own_window(app: &AppHandle) -> anyhow::Result<OwnWindow> {
+    crate::window::island_window(app).and_then(|window| crate::window::own_window(&window))
+}

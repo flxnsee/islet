@@ -1,6 +1,7 @@
 //! Islet desktop app: Tauri shell, window management and IPC.
 
 mod battery;
+mod fullscreen;
 mod hit_area;
 mod level;
 mod media;
@@ -23,6 +24,7 @@ pub fn run() -> anyhow::Result<()> {
         .manage(media::Media::default())
         .manage(battery::Battery::default())
         .manage(level::Levels::default())
+        .manage(fullscreen::Fullscreen::default())
         .invoke_handler(tauri::generate_handler![
             hit_area::set_hit_area,
             media::media_state,
