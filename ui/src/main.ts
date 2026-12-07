@@ -7,6 +7,19 @@ import {
   keepPage,
   movePage,
 } from "./activity";
+import {
+  APPS_ALERT_DURATION,
+  type AppsCommand,
+  type AppsPayload,
+  IconCache,
+  NO_APPS,
+  anyAttention,
+  applyAppsPayload,
+  loadAppIcon,
+  sendAppsCommand,
+  watchApps,
+} from "./apps";
+import { AppsView } from "./appsView";
 import { Banner } from "./banner";
 import { type BatteryAlert, type BatteryStatus, alertDuration, watchBattery } from "./battery";
 import { BatteryView } from "./batteryView";
@@ -45,6 +58,8 @@ if (island) {
   const banner = new Banner(pill, island);
   let onMediaCommand: (command: MediaCommand) => void = sendMediaCommand;
   let onTimerCommand: (command: TimerCommand) => void = sendTimerCommand;
+  let onAppsCommand: (command: AppsCommand) => void = sendAppsCommand;
+  let loadIcon: (app: string) => Promise<string | null> = loadAppIcon;
   const nowPlaying = new NowPlayingView(island, (command) => onMediaCommand(command));
   const timerView = new TimerActivityView(island, (command) => {
     onTimerCommand(command);
@@ -53,12 +68,22 @@ if (island) {
       pill.setState("collapsed");
     }
   });
+  const appsView = new AppsView(island, {
+    onCommand: (command) => onAppsCommand(command),
+    // After picking a window the island gets out of the way, like a dock.
+    onDone: () => {
+      pill.setState("collapsed");
+      refreshActivity();
+    },
+    icons: new IconCache((app) => loadIcon(app)),
+  });
   const battery = new BatteryView(island);
   const levels = new LevelView(island);
   const privacy = new PrivacyView(island);
 
   let timerStatus = NO_TIMER;
-  let page: Activity = "timer";
+  let appsStatus = NO_APPS;
+  let page: Activity = "apps";
 
   const activities = () => ({ media: nowPlaying.active, timer: timerStatus.timer !== null });
 
@@ -82,14 +107,19 @@ if (island) {
     refreshActivity();
   });
 
-  // A click dismisses a popup, and otherwise opens or closes the pill.
+  // A click dismisses a popup, and otherwise opens or closes the pill. A
+  // click on an app asking for attention switches to it.
   island.addEventListener("click", () => {
     if (banner.active) {
+      if (banner.kind === "apps") {
+        appsView.openAlert();
+      }
       banner.dismiss();
       return;
     }
     if (pill.state !== "expanded") {
       page = defaultPage(activities());
+      appsView.showRow();
     }
     pill.toggle();
     refreshActivity();
@@ -143,6 +173,19 @@ if (island) {
     refreshActivity();
   };
 
+  const showApps = (payload: AppsPayload): void => {
+    const next = applyAppsPayload(appsStatus, payload);
+    if (next === appsStatus) {
+      return;
+    }
+    appsStatus = next;
+    appsView.render(next.apps);
+    appsView.setAttention(anyAttention(next.apps));
+    if (payload.attention !== null && appsView.setAlert(payload.attention)) {
+      banner.show("apps", APPS_ALERT_DURATION);
+    }
+  };
+
   const showBattery = (status: BatteryStatus, alert: BatteryAlert | null): void => {
     battery.setReading(status.battery);
     if (alert !== null && status.battery !== null) {
@@ -166,6 +209,9 @@ if (island) {
 
   refreshActivity();
 
+  watchApps(showApps).catch((err: unknown) => {
+    console.error("failed to watch running apps", err);
+  });
   watchMedia(showMedia).catch((err: unknown) => {
     console.error("failed to watch media", err);
   });
@@ -185,6 +231,11 @@ if (island) {
   // `npm run dev`, then open http://localhost:1420/?demo to style the
   // activities in a normal browser. Removed from production builds.
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
+    void import("./appsDemo").then(({ startAppsDemo }) => {
+      const demo = startAppsDemo(showApps);
+      onAppsCommand = demo.onCommand;
+      loadIcon = demo.loadIcon;
+    });
     void import("./mediaDemo").then(({ startDemo }) => {
       onMediaCommand = startDemo(showMedia);
     });
