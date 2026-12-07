@@ -28,9 +28,9 @@ pill. The two talk through Tauri commands.
 
 | Crate | What lives there | Runs on |
 |---|---|---|
-| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), the countdown, stopwatch and Pomodoro timer (`timer.rs`), and the privacy model that names apps using the camera or microphone and decides when to pop up (`privacy.rs`). Pure functions with unit tests. | any OS |
-| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), built-in display brightness notifications (`brightness.rs`) fullscreen app notifications from the shell, with showing and hiding the island without focus (`fullscreen.rs`), and camera and microphone use from the capability access records in the registry (`privacy.rs`). Never hooks or injects into other processes. | Windows |
-| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `level-changed` event (`level.rs`), hiding the island behind fullscreen apps (`fullscreen.rs`), the `timer-changed` event with the `timer_state` and `timer_command` commands (`timer.rs`), and the `privacy-changed` event with the `privacy_state` command (`privacy.rs`). Window settings live in `tauri.conf.json`. | Windows |
+| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), the countdown, stopwatch and Pomodoro timer (`timer.rs`), the privacy model that names apps using the camera or microphone and decides when to pop up (`privacy.rs`), the running apps model that lists windows by the taskbar's rules, groups them by app and decides what a click does (`apps.rs`), and a small PNG encoder for app icons (`icon.rs`). Pure functions with unit tests. | any OS |
+| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), built-in display brightness notifications (`brightness.rs`) fullscreen app notifications from the shell, with showing and hiding the island without focus (`fullscreen.rs`), camera and microphone use from the capability access records in the registry (`privacy.rs`), listing other apps' windows with their app, name and icon and switching to, minimizing or closing them (`apps.rs`), and following window changes through the shell hook and out-of-context window events (`apps_watch.rs`). Never hooks or injects into other processes. | Windows |
+| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `level-changed` event (`level.rs`), hiding the island behind fullscreen apps (`fullscreen.rs`), the `timer-changed` event with the `timer_state` and `timer_command` commands (`timer.rs`), the `privacy-changed` event with the `privacy_state` command (`privacy.rs`), and the `apps-changed` event with the `apps_state`, `apps_command` and `app_icon` commands (`apps.rs`). Window settings live in `tauri.conf.json`. | Windows |
 
 Rule of thumb: if logic can be written without calling Windows, it belongs in
 `islet-core` where it is easy to test. `islet-windows` should stay a thin,
@@ -61,7 +61,10 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/privacy.ts` | Listens for camera and microphone use from Rust, merges it by revision, and words the indicator and popup. |
 | `ui/src/privacyView.ts` | The privacy indicator dots and the popup naming the app that started. |
 | `ui/src/privacyDemo.ts` | Development only: in `?demo`, `m`, `v` and `n` start and stop a fake voice chat, video call and browser. |
-| `ui/src/activity.ts` | Picks what the collapsed pill shows (a timer before media) and the expanded pill's pages, plus the page dots. |
+| `ui/src/apps.ts` | Listens for running apps from Rust, merges them by revision, loads each app's icon once, and picks tooltips and window labels. Sends app commands. |
+| `ui/src/appsView.ts` | The apps page: a row of app icons with running dots, the sheet that steps through one app's windows, and the attention popup. |
+| `ui/src/appsDemo.ts` | Development only: stand-in apps for `?demo`; `w` opens a window, `a` makes the chat app ask for attention. |
+| `ui/src/activity.ts` | Picks what the collapsed pill shows (a timer before media) and the expanded pill's pages (apps, media, timer), plus the page dots. |
 | `ui/src/main.ts` | Wires it together. A click dismisses a popup, and otherwise opens or closes the pill; the wheel moves between pages. |
 
 ## How now playing works
@@ -179,6 +182,45 @@ boring layer, and `islet-app` wires the two together.
 5. The UI shows a dot per sensor in use, and on a start shows the
    `privacy` banner for 3 seconds. The dots hide while any banner is up.
 
+## How running apps work
+
+1. `islet-windows`' `WindowLister` walks the top-level windows with
+   `EnumWindows` and keeps the ones the taskbar would show: visible, not
+   cloaked (so windows on other virtual desktops and suspended store apps
+   drop out), not the desktop or a taskbar, and either marked
+   `WS_EX_APPWINDOW` or unowned, focusable and not a tool window. Those
+   rules live in `islet-core`'s `WindowTraits::is_listed`.
+2. Each window's app is its AppUserModelID when it has one (read from the
+   window's property store, or the packaged process), or else its
+   executable path. A store app's `ApplicationFrameWindow` belongs to a
+   shared host process, so its app comes from the hosted `CoreWindow`'s
+   process. Names come from the shell's Apps folder or the executable's
+   file description. Identities and names are cached, so a refresh after
+   the first takes well under a millisecond.
+3. `apps_watch.rs` runs a worker thread with a hidden window registered
+   with `RegisterShellHookWindow`, for the taskbar's own notifications
+   (window created, destroyed, activated, retitled, flashing), and
+   out-of-context `SetWinEventHook` subscriptions for foreground, minimize
+   and cloak changes. Every event only starts an 80 ms timer; when it
+   fires, the windows are listed once.
+4. `islet-core`'s `RunningApps` keeps apps in the order they appeared (the
+   system lists windows in z-order, which changes on every switch),
+   remembers which windows flashed until they are opened, and reports
+   only real changes. `islet-app` gives each change a revision and emits
+   `apps-changed`, with the app that just asked for attention.
+5. Icons are not in the event, which is sent on every title change. The
+   UI asks for each app's icon once with `app_icon`; the worker draws it
+   at 64 px through `IShellItemImageFactory` and `islet-core` encodes it
+   as a PNG.
+6. A click calls `apps_command`, a quick synchronous command, because
+   Windows only lets Islet bring a window to the front right after the
+   user's input. `RunningApps::resolve` turns a click into an action on a
+   listed window, the way a taskbar button works: switch to the app,
+   minimize it if it is in front, or move on to its next window. Switching
+   uses `SetForegroundWindow`, falling back to `SwitchToThisWindow` when
+   the input landed in the web view's own process. Minimize and close are
+   posted as `WM_SYSCOMMAND`, like the window's title bar buttons.
+
 ## How click-through works
 
 The window is bigger than the pill so the pill has room to grow. Only the
@@ -200,7 +242,8 @@ pill should catch the mouse:
 
 ## Adding a live activity
 
-Most roadmap items (battery, volume, media, timers) follow the same shape:
+Most roadmap items (battery, volume, media, timers, running apps) follow the
+same shape:
 
 1. Model the activity's state and any decisions about it in `islet-core`,
    with unit tests.

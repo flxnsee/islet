@@ -80,3 +80,19 @@ project uses [Semantic Versioning](https://semver.org/).
   polled and nothing is loaded into the apps being watched (`islet-windows`
   privacy, `islet-core` privacy). In the `?demo` page, `m`, `v` and `n`
   start and stop fake apps, and themes can recolour it with `--privacy-*`.
+- Running apps: the expanded pill's first page shows the apps with open
+  windows, grouped by app the way the taskbar groups them, with their
+  icons and a dot under each (wider for several windows, long and white
+  for the app in front, orange when it asks for attention). Click an app
+  to switch to it, click it again to minimize it, or click a group to
+  move through its windows; right-click it to step through its windows
+  and switch to, minimize, restore or close each one. When an app flashes
+  for attention, the pill pops up its name, a click on the popup opens
+  it, and a thin orange ring stays on the pill until it is opened. The
+  pill opens on this page when no timer or media is showing. Store apps,
+  windows on other virtual desktops and tool windows are handled like
+  the taskbar does. Window changes come from the shell's taskbar
+  notifications and out-of-context window events, so nothing is polled
+  (`islet-windows` apps, `islet-core` apps). In the `?demo` page, `w`
+  opens a window and `a` asks for attention, and themes can recolour the
+  page with `--apps-*`.
