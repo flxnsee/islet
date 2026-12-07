@@ -11,7 +11,7 @@
 
 **A lightweight, always-on-top island for Windows 10 and 11.**<br>
 It sits at the top of your screen as a small pill, springs open to show live
-activities (music, battery, and soon timers and volume), and dresses up for the
+activities (music, timers, battery, volume and brightness), and dresses up for the
 season all by itself.
 
 [What it does](#-what-it-does) ·
@@ -67,7 +67,7 @@ and tell us what you have in mind.
 | | Milestone | What's on the island |
 |---|---|---|
 | ✅ | **1 · Foundations** | Overlay window, click-through, spring animation, multi-monitor and DPI |
-| 📍 | **2 · Live activities** | ✓ media controls · ✓ battery · ✓ volume and brightness · ✓ fullscreen-aware · timers · mic and camera indicator |
+| 📍 | **2 · Live activities** | ✓ media controls · ✓ battery · ✓ volume and brightness · ✓ fullscreen-aware · ✓ timers · mic and camera indicator |
 | 🔜 | **3 · Theme engine** | `theme.json`, date scheduler, particles, winter, Halloween and spring themes |
 | 🧰 | **4 · Polish and ship** | Settings window, launch at login, tray icon, installer, notification peek |
 | 🌱 | **5 · Ecosystem** | Widget plugins, theme gallery, community packs |

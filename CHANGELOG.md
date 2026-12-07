@@ -59,3 +59,15 @@ project uses [Semantic Versioning](https://semver.org/).
   space is reserved on screen. If Islet starts behind a fullscreen app it
   starts hidden and checks once a second until that app leaves
   (`islet-windows` fullscreen, `islet-core` fullscreen).
+- Timers: a countdown, a stopwatch, or a Pomodoro cycle (four 25-minute
+  focus rounds with 5-minute breaks and a 15-minute break after the
+  fourth, each phase starting by itself). Open the pill and pick 5 min,
+  15 min, Pomodoro or Stopwatch; the collapsed pill then shows a progress
+  ring and the time, ahead of media. The expanded pill shows the time,
+  the phase and pause, skip and stop buttons, and a popup announces a
+  finished countdown or a new phase. When music plays as well, the
+  expanded pill has a page for each, switched with the mouse wheel or the
+  dots at the bottom. Rust only wakes when a period runs out and the UI
+  redraws once a second while a timer runs, so a paused or idle timer
+  costs nothing (`islet-core` timer). In the `?demo` page timers run at a
+  second per minute, and themes can recolour them with `--timer-*`.

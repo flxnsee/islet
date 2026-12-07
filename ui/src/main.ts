@@ -1,3 +1,12 @@
+import {
+  type Activity,
+  PageDots,
+  compactActivity,
+  defaultPage,
+  expandedPages,
+  keepPage,
+  movePage,
+} from "./activity";
 import { Banner } from "./banner";
 import { type BatteryAlert, type BatteryStatus, alertDuration, watchBattery } from "./battery";
 import { BatteryView } from "./batteryView";
@@ -7,6 +16,19 @@ import { LevelView } from "./levelView";
 import { type MediaCommand, type NowPlaying, sendMediaCommand, watchMedia } from "./media";
 import { NowPlayingView } from "./nowPlaying";
 import { Pill } from "./pill";
+import {
+  NO_TIMER,
+  TIMER_ALERT_DURATION,
+  type TimerCommand,
+  type TimerPayload,
+  applyTimerPayload,
+  sendTimerCommand,
+  watchTimer,
+} from "./timer";
+import { TimerActivityView } from "./timerView";
+
+/** Wheel events closer together than this move only one page. */
+const WHEEL_COOLDOWN = 400;
 
 const island = document.querySelector<HTMLDivElement>("#island");
 
@@ -14,30 +36,103 @@ if (island) {
   const refreshHitArea = trackHitArea(island);
   const pill = new Pill(island, refreshHitArea);
   const banner = new Banner(pill, island);
-  let onCommand: (command: MediaCommand) => void = sendMediaCommand;
-  const nowPlaying = new NowPlayingView(island, (command) => onCommand(command));
+  let onMediaCommand: (command: MediaCommand) => void = sendMediaCommand;
+  let onTimerCommand: (command: TimerCommand) => void = sendTimerCommand;
+  const nowPlaying = new NowPlayingView(island, (command) => onMediaCommand(command));
+  const timerView = new TimerActivityView(island, (command) => {
+    onTimerCommand(command);
+    // A new timer shows in the collapsed pill, like any live activity.
+    if (command.type.startsWith("start")) {
+      pill.setState("collapsed");
+    }
+  });
   const battery = new BatteryView(island);
   const levels = new LevelView(island);
 
-  // A click dismisses a popup; otherwise it is a temporary trigger until
-  // more activities drive the state.
+  let timerStatus = NO_TIMER;
+  let page: Activity = "timer";
+
+  const activities = () => ({ media: nowPlaying.active, timer: timerStatus.timer !== null });
+
+  // `data-compact` picks what the collapsed pill shows and `data-page` the
+  // expanded page; CSS reveals the matching views for the pill's state.
+  const refreshActivity = (): void => {
+    const active = activities();
+    page = keepPage(active, page);
+    const compact = compactActivity(active);
+    if (compact === null) {
+      delete island.dataset.compact;
+    } else {
+      island.dataset.compact = compact;
+    }
+    island.dataset.page = page;
+    dots.render(expandedPages(active), page);
+  };
+
+  const dots = new PageDots(island, (next) => {
+    page = next;
+    refreshActivity();
+  });
+
+  // A click dismisses a popup, and otherwise opens or closes the pill.
   island.addEventListener("click", () => {
     if (banner.active) {
       banner.dismiss();
-    } else {
-      pill.toggle();
+      return;
     }
+    if (pill.state !== "expanded") {
+      page = defaultPage(activities());
+    }
+    pill.toggle();
+    refreshActivity();
   });
 
+  // Scrolling over the open pill moves between its pages.
+  let wheelReady = 0;
+  island.addEventListener(
+    "wheel",
+    (event) => {
+      const delta = event.deltaY || event.deltaX;
+      if (pill.state !== "expanded" || delta === 0) {
+        return;
+      }
+      event.preventDefault();
+      if (event.timeStamp < wheelReady) {
+        return;
+      }
+      wheelReady = event.timeStamp + WHEEL_COOLDOWN;
+      page = movePage(activities(), page, delta);
+      refreshActivity();
+    },
+    { passive: false },
+  );
+
   const showMedia = (state: NowPlaying): void => {
+    const wasShowing = page === "media";
     nowPlaying.render(state);
-    if (!nowPlaying.active) {
+    // The page being looked at went away, so close the pill.
+    if (!nowPlaying.active && wasShowing) {
       if (banner.active) {
         banner.resumeTo("collapsed");
       } else {
         pill.setState("collapsed");
       }
     }
+    refreshActivity();
+  };
+
+  const showTimer = (payload: TimerPayload): void => {
+    const next = applyTimerPayload(timerStatus, payload, performance.now());
+    if (next === timerStatus) {
+      return;
+    }
+    timerStatus = next;
+    timerView.setStatus(next);
+    if (payload.alert !== null) {
+      timerView.setAlert(payload.alert, next.timer);
+      banner.show("timer", TIMER_ALERT_DURATION);
+    }
+    refreshActivity();
   };
 
   const showBattery = (status: BatteryStatus, alert: BatteryAlert | null): void => {
@@ -53,8 +148,13 @@ if (island) {
     banner.show("level", LEVEL_DURATION);
   };
 
+  refreshActivity();
+
   watchMedia(showMedia).catch((err: unknown) => {
     console.error("failed to watch media", err);
+  });
+  watchTimer(showTimer).catch((err: unknown) => {
+    console.error("failed to watch the timer", err);
   });
   watchBattery(showBattery).catch((err: unknown) => {
     console.error("failed to watch the battery", err);
@@ -67,7 +167,10 @@ if (island) {
   // activities in a normal browser. Removed from production builds.
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
     void import("./mediaDemo").then(({ startDemo }) => {
-      onCommand = startDemo(showMedia);
+      onMediaCommand = startDemo(showMedia);
+    });
+    void import("./timerDemo").then(({ startTimerDemo }) => {
+      onTimerCommand = startTimerDemo(showTimer);
     });
     void import("./batteryDemo").then(({ startBatteryDemo }) => {
       startBatteryDemo(showBattery);
