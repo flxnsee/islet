@@ -28,9 +28,9 @@ pill. The two talk through Tauri commands.
 
 | Crate | What lives there | Runs on |
 |---|---|---|
-| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), and the fullscreen model that decides when to hide the island (`fullscreen.rs`). Pure functions with unit tests. | any OS |
+| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), and the countdown, stopwatch and Pomodoro timer (`timer.rs`). Pure functions with unit tests. | any OS |
 | `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), built-in display brightness notifications (`brightness.rs`), and fullscreen app notifications from the shell, with showing and hiding the island without focus (`fullscreen.rs`). Never hooks or injects into other processes. | Windows |
-| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `level-changed` event (`level.rs`), and hiding the island behind fullscreen apps (`fullscreen.rs`). Window settings live in `tauri.conf.json`. | Windows |
+| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `level-changed` event (`level.rs`), hiding the island behind fullscreen apps (`fullscreen.rs`), and the `timer-changed` event with the `timer_state` and `timer_command` commands (`timer.rs`). Window settings live in `tauri.conf.json`. | Windows |
 
 Rule of thumb: if logic can be written without calling Windows, it belongs in
 `islet-core` where it is easy to test. `islet-windows` should stay a thin,
@@ -55,7 +55,11 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/level.ts` | Listens for volume and brightness changes from Rust and picks the popup's icon, bar and text. |
 | `ui/src/levelView.ts` | The volume and brightness popup: icon, level bar and percentage. |
 | `ui/src/levelDemo.ts` | Development only: in `?demo`, the arrow keys and `m` change the volume, `[` and `]` the brightness. |
-| `ui/src/main.ts` | Wires it together. A click dismisses a popup, and otherwise toggles the pill for now. |
+| `ui/src/timer.ts` | Listens for timer changes from Rust, merges them by revision, counts on locally from when each arrived, and formats the clock and labels. Sends timer commands. |
+| `ui/src/timerView.ts` | The timer activity: ring and time when collapsed; ring, time, label and controls, or the presets, when expanded; and the popup. |
+| `ui/src/timerDemo.ts` | Development only: a stand-in timer for `?demo` that runs a second per minute. |
+| `ui/src/activity.ts` | Picks what the collapsed pill shows (a timer before media) and the expanded pill's pages, plus the page dots. |
+| `ui/src/main.ts` | Wires it together. A click dismisses a popup, and otherwise opens or closes the pill; the wheel moves between pages. |
 
 ## How now playing works
 
@@ -126,6 +130,26 @@ boring layer, and `islet-app` wires the two together.
    appbar registered after that app opened, so an island that starts hidden
    checks again once a second until the app leaves or the shell sends its
    first report.
+
+## How timers work
+
+1. `islet-core`'s `Timer` holds at most one countdown, stopwatch or
+   Pomodoro cycle. It takes the time as an argument instead of reading a
+   clock, so tests run instantly, and tells the caller how long until its
+   current period runs out.
+2. `islet-app` keeps the timer behind a mutex. The `timer_command` command
+   applies a start, pause, resume, skip or stop, emits `timer-changed`,
+   and wakes the worker thread. The worker sleeps until the next deadline,
+   or with no timeout while the timer is idle, paused or a stopwatch, then
+   ends the countdown or starts the next Pomodoro phase with an alert. A
+   phase missed while the PC slept is followed by just one new phase.
+3. Rust never sends a change per second. Each payload carries the time
+   counted so far, and the UI counts on from when it arrived, redrawing
+   only when the shown second changes.
+4. The collapsed pill shows a running or paused timer ahead of media. The
+   expanded pill has a page per activity, with the timer page always
+   there so a timer can be started from its presets; the wheel or the page
+   dots switch pages. An alert shows the `timer` banner for 8 seconds.
 
 ## How click-through works
 

@@ -5,6 +5,7 @@ mod fullscreen;
 mod hit_area;
 mod level;
 mod media;
+mod timer;
 mod window;
 
 use anyhow::Context as _;
@@ -25,17 +26,21 @@ pub fn run() -> anyhow::Result<()> {
         .manage(battery::Battery::default())
         .manage(level::Levels::default())
         .manage(fullscreen::Fullscreen::default())
+        .manage(timer::Timers::default())
         .invoke_handler(tauri::generate_handler![
             hit_area::set_hit_area,
             media::media_state,
             media::media_command,
             battery::battery_state,
+            timer::timer_state,
+            timer::timer_command,
         ])
         .setup(|app| {
             window::show_island(app.handle())?;
             media::start(app.handle());
             battery::start(app.handle());
             level::start(app.handle());
+            timer::start(app.handle());
             Ok(())
         })
         .run(tauri::generate_context!())

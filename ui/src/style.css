@@ -65,8 +65,8 @@ body {
   transition: opacity var(--media-fade) ease;
 }
 
-.pill[data-state="collapsed"] .media-compact,
-.pill[data-state="expanded"] .media-full {
+.pill[data-state="collapsed"][data-compact="media"] .media-compact,
+.pill[data-state="expanded"][data-page="media"] .media-full {
   opacity: 1;
   pointer-events: auto;
 }
@@ -153,7 +153,8 @@ body {
   gap: 2px;
 }
 
-.media-button {
+.media-button,
+.timer-button {
   display: grid;
   place-items: center;
   width: 32px;
@@ -166,13 +167,15 @@ body {
   cursor: default;
 }
 
-.media-button svg {
+.media-button svg,
+.timer-button svg {
   width: 20px;
   height: 20px;
   fill: currentColor;
 }
 
-.media-button:hover:not(:disabled) {
+.media-button:hover:not(:disabled),
+.timer-button:hover {
   background: var(--media-button-hover);
 }
 
@@ -196,7 +199,7 @@ body {
   transform: scaleY(0.3);
 }
 
-.pill[data-state="collapsed"][data-media="playing"] .bars i {
+.pill[data-state="collapsed"][data-compact="media"][data-media="playing"] .bars i {
   animation: media-level 0.8s ease-in-out infinite alternate;
 }
 
@@ -408,9 +411,298 @@ body {
   color: var(--level-muted);
 }
 
+/* Timer activity. Themes may override these. */
+:root {
+  --timer-text: #fff;
+  --timer-subtext: rgb(255 255 255 / 60%);
+  --timer-countdown: #ff9f0a;
+  --timer-stopwatch: #fff;
+  --timer-focus: #ff6b4a;
+  --timer-break: #30d158;
+  --timer-track: rgb(255 255 255 / 18%);
+  --timer-preset: rgb(255 255 255 / 12%);
+  --timer-preset-hover: rgb(255 255 255 / 20%);
+}
+
+.timer {
+  --timer-tone: var(--timer-countdown);
+  color: var(--timer-text);
+}
+
+.timer[data-tone="stopwatch"] {
+  --timer-tone: var(--timer-stopwatch);
+}
+
+.timer[data-tone="focus"] {
+  --timer-tone: var(--timer-focus);
+}
+
+.timer[data-tone="break"] {
+  --timer-tone: var(--timer-break);
+}
+
+.timer-compact,
+.timer-full,
+.timer-banner {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--media-fade) ease;
+}
+
+.pill[data-state="collapsed"][data-compact="timer"] .timer-compact,
+.pill[data-state="expanded"][data-page="timer"] .timer-full {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pill[data-state="banner"][data-banner="timer"] .timer-banner {
+  opacity: 1;
+}
+
+/* Collapsed: ring on the left, time on the right. */
+.timer-compact {
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 13px 0 9px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.timer-time,
+.timer-clock,
+.timer-banner-value {
+  font-variant-numeric: tabular-nums;
+  color: var(--timer-tone);
+}
+
+.timer.is-paused .timer-time,
+.timer.is-paused .timer-clock {
+  opacity: 0.6;
+}
+
+/* Expanded: laid out at the expanded size and revealed as the pill grows. */
+.timer-full {
+  top: 0;
+  left: 50%;
+  width: var(--pill-expanded-width);
+  height: var(--pill-expanded-height);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  padding: 0 14px;
+}
+
+.timer-active,
+.timer-launcher {
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.timer[data-idle] .timer-active,
+.timer:not([data-idle]) .timer-launcher {
+  display: none;
+}
+
+.timer-active {
+  gap: 12px;
+}
+
+.timer-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.timer-clock {
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.timer-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--timer-subtext);
+  font-size: 12px;
+}
+
+.timer-controls {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+
+.timer-skip[hidden] {
+  display: none;
+}
+
+.timer-launcher {
+  justify-content: center;
+  gap: 6px;
+}
+
+.timer-preset {
+  flex: none;
+  height: 34px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 17px;
+  background: var(--timer-preset);
+  color: var(--timer-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: default;
+}
+
+.timer-preset:hover {
+  background: var(--timer-preset-hover);
+}
+
+/* Progress rings. */
+.ring {
+  flex: none;
+}
+
+.ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ring circle {
+  fill: none;
+  stroke-width: 4px;
+}
+
+.ring-track {
+  stroke: var(--timer-track);
+}
+
+.ring-fill {
+  stroke: var(--timer-tone);
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+}
+
+.ring-small {
+  width: 20px;
+  height: 20px;
+}
+
+.ring-large {
+  width: 48px;
+  height: 48px;
+}
+
+.ring-large circle {
+  stroke-width: 3px;
+}
+
+/* Popup when a countdown ends or a Pomodoro phase changes. */
+.timer-banner {
+  top: 0;
+  left: 50%;
+  width: var(--pill-banner-width);
+  height: var(--pill-banner-height);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.timer[data-alert="countdown"] .timer-banner {
+  --timer-tone: var(--timer-countdown);
+}
+
+.timer[data-alert="focus"] .timer-banner {
+  --timer-tone: var(--timer-focus);
+}
+
+.timer[data-alert="break"] .timer-banner {
+  --timer-tone: var(--timer-break);
+}
+
+.timer-bell {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--timer-tone);
+}
+
+.timer-bell svg {
+  width: 16px;
+  height: 16px;
+  fill: currentcolor;
+}
+
+.timer-banner-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Page dots at the bottom of the expanded pill. */
+.pages {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  display: flex;
+  gap: 2px;
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--media-fade) ease;
+}
+
+.pages[hidden] {
+  display: none;
+}
+
+.pill[data-state="expanded"] .pages {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.page-dot {
+  width: 12px;
+  height: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.page-dot::before {
+  content: "";
+  display: block;
+  width: 5px;
+  height: 5px;
+  margin: auto;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 30%);
+}
+
+.page-dot[aria-selected="true"]::before {
+  background: #fff;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .media-compact,
   .media-full,
+  .timer-compact,
+  .timer-full,
+  .timer-banner,
+  .pages,
   .battery,
   .battery-level,
   .level,
@@ -418,7 +710,7 @@ body {
     transition: none;
   }
 
-  .pill[data-state="collapsed"][data-media="playing"] .bars i {
+  .pill[data-state="collapsed"][data-compact="media"][data-media="playing"] .bars i {
     animation: none;
     transform: scaleY(0.7);
   }
