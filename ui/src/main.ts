@@ -17,6 +17,13 @@ import { type MediaCommand, type NowPlaying, sendMediaCommand, watchMedia } from
 import { NowPlayingView } from "./nowPlaying";
 import { Pill } from "./pill";
 import {
+  PRIVACY_ALERT_DURATION,
+  type PrivacyStatus,
+  type SensorApps,
+  watchPrivacy,
+} from "./privacy";
+import { PrivacyView } from "./privacyView";
+import {
   NO_TIMER,
   TIMER_ALERT_DURATION,
   type TimerCommand,
@@ -48,6 +55,7 @@ if (island) {
   });
   const battery = new BatteryView(island);
   const levels = new LevelView(island);
+  const privacy = new PrivacyView(island);
 
   let timerStatus = NO_TIMER;
   let page: Activity = "timer";
@@ -148,6 +156,14 @@ if (island) {
     banner.show("level", LEVEL_DURATION);
   };
 
+  const showPrivacy = (status: PrivacyStatus, started: SensorApps | null): void => {
+    privacy.setApps(status.apps);
+    if (started !== null) {
+      privacy.setStarted(started);
+      banner.show("privacy", PRIVACY_ALERT_DURATION);
+    }
+  };
+
   refreshActivity();
 
   watchMedia(showMedia).catch((err: unknown) => {
@@ -161,6 +177,9 @@ if (island) {
   });
   watchLevels(showLevel).catch((err: unknown) => {
     console.error("failed to watch volume and brightness", err);
+  });
+  watchPrivacy(showPrivacy).catch((err: unknown) => {
+    console.error("failed to watch camera and microphone use", err);
   });
 
   // `npm run dev`, then open http://localhost:1420/?demo to style the
@@ -177,6 +196,9 @@ if (island) {
     });
     void import("./levelDemo").then(({ startLevelDemo }) => {
       startLevelDemo(showLevel);
+    });
+    void import("./privacyDemo").then(({ startPrivacyDemo }) => {
+      startPrivacyDemo(showPrivacy);
     });
   }
 }
