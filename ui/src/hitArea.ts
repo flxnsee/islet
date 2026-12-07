@@ -44,7 +44,7 @@ export function trackHitArea(el: HTMLElement): () => void {
       return;
     }
     last = key;
-    invoke("set_hit_area", { area }).catch((err: unknown) => {
+    invoke("set_hit_area", { areas: [area] }).catch((err: unknown) => {
       last = "";
       console.error("set_hit_area failed", err);
     });
