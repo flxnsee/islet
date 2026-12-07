@@ -166,6 +166,9 @@ impl Pins {
     ///
     /// Returns an error if the text is not a pins file.
     pub fn from_json(text: &str) -> Result<Self, PinsError> {
+        // Editors on Windows often save UTF-8 with a byte order mark,
+        // which JSON parsers reject.
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let file: PinsFile = serde_json::from_str(text).map_err(PinsError::Parse)?;
         Ok(Self::from_list(file.pins))
     }
@@ -383,6 +386,10 @@ mod tests {
             ]
         }"#;
         assert_eq!(names(&Pins::from_json(text).expect("parse")), ["A"]);
+        assert_eq!(
+            names(&Pins::from_json(&format!("\u{feff}{text}")).expect("byte order mark")),
+            ["A"]
+        );
         assert!(Pins::from_json("{ not json").is_err());
         assert!(Pins::from_json(r#"{"version":1}"#).is_err());
     }
