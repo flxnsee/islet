@@ -179,7 +179,7 @@ if (island) {
       return;
     }
     appsStatus = next;
-    appsView.render(next.apps);
+    appsView.render(next.apps, next.pins);
     appsView.setAttention(anyAttention(next.apps));
     if (payload.attention !== null && appsView.setAlert(payload.attention)) {
       banner.show("apps", APPS_ALERT_DURATION);

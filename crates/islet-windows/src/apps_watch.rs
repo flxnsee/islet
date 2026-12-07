@@ -10,7 +10,9 @@
 //! cost one refresh and nothing runs while windows are left alone.
 //!
 //! Commands and icon requests from the app are carried out on the same
-//! thread, where COM is set up for the shell calls they need.
+//! thread, where COM is set up for the shell calls they need. The thread
+//! also owns the pinned apps: it starts them, and saves them whenever the
+//! user pins, unpins or moves one.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -18,6 +20,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
 use islet_core::apps::{AppKey, AppsCommand, RunningApp, RunningApps, WindowId};
+use islet_core::pins::{Pin, PinStore, PinnedApp, Pins};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -32,7 +35,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::w;
 
-use crate::apps::{WindowLister, app_icon, foreground_window, perform};
+use crate::apps::{AppSource, WindowLister, app_icon, foreground_window, launch, perform};
 
 /// How long to wait for more events after the first one before listing
 /// the windows again, in milliseconds.
@@ -55,6 +58,8 @@ const TIMER_ID: usize = 1;
 pub struct AppsChange {
     /// The apps with listed windows, in the order they appeared.
     pub apps: Vec<RunningApp>,
+    /// The pinned apps, in the order the user chose.
+    pub pins: Vec<PinnedApp>,
     /// The app whose window just started asking for attention, if any.
     pub attention: Option<AppKey>,
 }
@@ -94,16 +99,22 @@ impl AppsWatcher {
     /// current apps right away, then whenever what the island shows
     /// changes.
     ///
+    /// Pins are read from `store` and saved back to it when they change.
+    /// Without a store, pins last until Islet exits.
+    ///
     /// # Errors
     ///
     /// Returns an error if the thread, its window or the shell hook cannot
     /// be set up.
-    pub fn start(on_change: impl Fn(AppsChange) + Send + 'static) -> Result<Self, AppsError> {
+    pub fn start(
+        store: Option<PinStore>,
+        on_change: impl Fn(AppsChange) + Send + 'static,
+    ) -> Result<Self, AppsError> {
         let (tx, rx) = mpsc::channel();
         let (ready_tx, ready_rx) = mpsc::channel();
         thread::Builder::new()
             .name("islet-apps".to_owned())
-            .spawn(move || run(&ready_tx, &rx, on_change))
+            .spawn(move || run(&ready_tx, &rx, store, on_change))
             .map_err(AppsError::Thread)?;
         let window = ready_rx.recv().map_err(|_| AppsError::Stopped)??;
         Ok(Self { tx, window })
@@ -166,6 +177,7 @@ thread_local! {
 fn run(
     ready: &Sender<Result<usize, AppsError>>,
     rx: &Receiver<Request>,
+    store: Option<PinStore>,
     on_change: impl Fn(AppsChange),
 ) {
     // SAFETY: initializing COM for this thread, undone at the end. The
@@ -175,9 +187,12 @@ fn run(
     match setup {
         Ok(setup) => {
             let _ = ready.send(Ok(setup.window as usize));
+            let pins = store.as_ref().map_or_else(Pins::default, load_pins);
             Worker {
                 lister: WindowLister::new(),
                 apps: RunningApps::default(),
+                pins,
+                store,
                 icons: HashMap::new(),
                 on_change,
             }
@@ -268,9 +283,26 @@ impl Drop for Setup {
     }
 }
 
+/// Reads the saved pins. If they cannot be read, Islet starts without
+/// pins rather than not at all.
+fn load_pins(store: &PinStore) -> Pins {
+    match store.load() {
+        Ok(pins) => {
+            tracing::info!(pins = pins.len(), "loaded pinned apps");
+            pins
+        }
+        Err(err) => {
+            tracing::warn!(error = %err, path = %store.path().display(), "starting without pinned apps");
+            Pins::default()
+        }
+    }
+}
+
 struct Worker<F> {
     lister: WindowLister,
     apps: RunningApps,
+    pins: Pins,
+    store: Option<PinStore>,
     icons: HashMap<AppKey, Option<String>>,
     on_change: F,
 }
@@ -301,30 +333,126 @@ impl<F: Fn(AppsChange)> Worker<F> {
 
     fn handle(&mut self, request: Request) {
         match request {
-            Request::Command(command) => match self.apps.resolve(&command) {
-                Some((window, action)) => match perform(window, action) {
-                    Ok(()) => tracing::debug!(?window, ?action, "window action sent"),
-                    Err(err) => {
-                        tracing::warn!(error = %err, ?window, ?action, "window action failed")
-                    }
-                },
-                None => tracing::debug!(?command, "command for a window that is not listed"),
-            },
+            Request::Command(command) => self.command(command),
             Request::Icon(app, reply) => {
-                let lister = &self.lister;
-                let icon = self
-                    .icons
-                    .entry(app)
-                    .or_insert_with_key(|app| {
-                        lister
-                            .source(app)
-                            .and_then(|source| app_icon(source, ICON_SIZE))
-                            .map(|icon| icon.data_url())
-                    })
-                    .clone();
+                let icon = match self.icons.get(&app) {
+                    Some(icon) => icon.clone(),
+                    None => {
+                        let icon = self
+                            .source(&app)
+                            .and_then(|source| app_icon(&source, ICON_SIZE))
+                            .map(|icon| icon.data_url());
+                        self.icons.insert(app, icon.clone());
+                        icon
+                    }
+                };
                 let _ = reply.send(icon);
             }
         }
+    }
+
+    fn command(&mut self, command: AppsCommand) {
+        let changed = match command {
+            AppsCommand::Launch { app } => {
+                self.launch(&app);
+                false
+            }
+            // A pinned app that is not running starts, like a taskbar pin.
+            AppsCommand::Click { app }
+                if !self.apps.is_running(&app) && self.pins.contains(&app) =>
+            {
+                self.launch(&app);
+                false
+            }
+            AppsCommand::Pin { app, index } => match self.pin_for(&app) {
+                Some(pin) => self.pins.pin(pin, index),
+                None => {
+                    tracing::debug!(?app, "cannot pin an app that is not running");
+                    false
+                }
+            },
+            AppsCommand::Unpin { app } => self.pins.unpin(&app),
+            AppsCommand::MovePin { app, index } => self.pins.move_to(&app, index),
+            command => {
+                match self.apps.resolve(&command) {
+                    Some((window, action)) => match perform(window, action) {
+                        Ok(()) => tracing::debug!(?window, ?action, "window action sent"),
+                        Err(err) => {
+                            tracing::warn!(error = %err, ?window, ?action, "window action failed");
+                        }
+                    },
+                    None => tracing::debug!(?command, "command for a window that is not listed"),
+                }
+                false
+            }
+        };
+        if changed {
+            self.save_pins();
+            self.report(None);
+        }
+    }
+
+    /// Where the app's name and icon come from: what its windows told the
+    /// lister, or else its pin.
+    fn source(&self, app: &AppKey) -> Option<AppSource> {
+        self.lister
+            .source(app)
+            .cloned()
+            .or_else(|| self.pins.get(app).map(AppSource::from))
+    }
+
+    /// A pin for a running app, with what its windows told the lister.
+    fn pin_for(&self, app: &AppKey) -> Option<Pin> {
+        if !self.apps.is_running(app) {
+            return None;
+        }
+        let source = self.lister.source(app)?;
+        let pin = Pin {
+            name: self.lister.name(app).unwrap_or_default().to_owned(),
+            aumid: source.aumid.clone(),
+            path: source.path.clone(),
+        };
+        // The pin must stand for the same app as the windows, or the
+        // running app would show twice.
+        (pin.key().as_ref() == Some(app)).then_some(pin)
+    }
+
+    fn launch(&self, app: &AppKey) {
+        let Some(source) = self.source(app) else {
+            tracing::debug!(
+                ?app,
+                "cannot start an app that is neither pinned nor running"
+            );
+            return;
+        };
+        match launch(&source) {
+            Ok(()) => tracing::debug!(?app, "app started"),
+            Err(err) => tracing::warn!(error = %err, ?app, "failed to start app"),
+        }
+    }
+
+    fn save_pins(&self) {
+        if let Some(store) = &self.store
+            && let Err(err) = store.save(&self.pins)
+        {
+            tracing::warn!(error = %err, path = %store.path().display(), "failed to save pinned apps");
+        }
+    }
+
+    fn report(&self, attention: Option<AppKey>) {
+        let apps = self.apps.apps();
+        let pins = self.pins.list();
+        tracing::debug!(
+            apps = apps.len(),
+            pins = pins.len(),
+            ?attention,
+            "apps changed"
+        );
+        (self.on_change)(AppsChange {
+            apps,
+            pins,
+            attention,
+        });
     }
 
     /// Lists the windows again and reports what changed. The first
@@ -340,9 +468,7 @@ impl<F: Fn(AppsChange)> Worker<F> {
             }
         }
         if changed {
-            let apps = self.apps.apps();
-            tracing::debug!(apps = apps.len(), ?attention, "running apps changed");
-            (self.on_change)(AppsChange { apps, attention });
+            self.report(attention);
         }
     }
 }

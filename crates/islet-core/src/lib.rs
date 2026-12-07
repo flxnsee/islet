@@ -8,5 +8,6 @@ pub mod icon;
 pub mod layout;
 pub mod level;
 pub mod media;
+pub mod pins;
 pub mod privacy;
 pub mod timer;

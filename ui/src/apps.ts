@@ -23,10 +23,19 @@ export interface RunningApp {
   windows: AppWindow[];
 }
 
+/** A pinned app, as Rust sends it. */
+export interface PinnedApp {
+  /** The same key as the app's windows get, so a running pin is one icon. */
+  id: string;
+  name: string;
+}
+
 /** What Rust sends, as an `apps-changed` event or from `apps_state`. */
 export interface AppsPayload {
   revision: number;
   apps: RunningApp[];
+  /** In the order the user chose. */
+  pins: PinnedApp[];
   /** The app that just started asking for attention. */
   attention: string | null;
 }
@@ -35,16 +44,23 @@ export type AppsCommand =
   | { type: "click"; app: string }
   | { type: "activate"; window: number }
   | { type: "minimize"; window: number }
-  | { type: "close"; window: number };
+  | { type: "close"; window: number }
+  /** A new window of a running app, or a pinned app that is not running. */
+  | { type: "launch"; app: string }
+  /** Pins a running app at `index` among the pins, or at the end. */
+  | { type: "pin"; app: string; index?: number }
+  | { type: "unpin"; app: string }
+  | { type: "movePin"; app: string; index: number };
 
 /** What the UI knows about running apps. */
 export interface AppsStatus {
   apps: RunningApp[];
+  pins: PinnedApp[];
   /** Revision of the payload that set `apps`. */
   revision: number;
 }
 
-export const NO_APPS: AppsStatus = { apps: [], revision: -1 };
+export const NO_APPS: AppsStatus = { apps: [], pins: [], revision: -1 };
 
 /** How long the popup for an app asking for attention stays up. */
 export const APPS_ALERT_DURATION = 5000;
@@ -58,12 +74,87 @@ export function applyAppsPayload(state: AppsStatus, payload: AppsPayload): AppsS
   if (payload.revision <= state.revision) {
     return state;
   }
-  return { apps: payload.apps, revision: payload.revision };
+  return { apps: payload.apps, pins: payload.pins, revision: payload.revision };
 }
 
 /** The app with key `id`, if it is still running. */
 export function findApp(apps: readonly RunningApp[], id: string): RunningApp | undefined {
   return apps.find((app) => app.id === id);
+}
+
+/**
+ * An icon in the island's row: a pinned app, running or not, or a running
+ * app that is not pinned.
+ */
+export interface TaskbarItem {
+  id: string;
+  name: string;
+  pinned: boolean;
+  /** The app's windows, or `null` for a pinned app that is not running. */
+  app: RunningApp | null;
+}
+
+/**
+ * The row of icons, the way the taskbar lays it out: pinned apps first in
+ * the order the user chose, then running apps that are not pinned in the
+ * order they appeared.
+ */
+export function taskbarItems(
+  pins: readonly PinnedApp[],
+  apps: readonly RunningApp[],
+): TaskbarItem[] {
+  const pinned = new Set(pins.map((pin) => pin.id));
+  const items: TaskbarItem[] = pins.map((pin) => {
+    const app = findApp(apps, pin.id) ?? null;
+    return { id: pin.id, name: app?.name ?? pin.name, pinned: true, app };
+  });
+  for (const app of apps) {
+    if (!pinned.has(app.id)) {
+      items.push({ id: app.id, name: app.name, pinned: false, app });
+    }
+  }
+  return items;
+}
+
+/** The item with key `id`, if it is in the row. */
+export function findItem(items: readonly TaskbarItem[], id: string): TaskbarItem | undefined {
+  return items.find((item) => item.id === id);
+}
+
+/** The tooltip for an icon in the row. */
+export function itemTooltip(item: TaskbarItem): string {
+  return item.app === null ? item.name : appTooltip(item.app);
+}
+
+/**
+ * What dropping the icon `id` at position `to` of the row asks for, or
+ * `null` if nothing changes. Pinned apps move among the pins and never
+ * past them; a running app dropped among the pins (or right after them)
+ * is pinned there. Running apps that are not pinned keep the order they
+ * appeared in.
+ *
+ * @param to the icon's position in the row after the drop, counting
+ *   from 0 with the icon itself taken out.
+ */
+export function dropCommand(
+  items: readonly TaskbarItem[],
+  id: string,
+  to: number,
+): AppsCommand | null {
+  const from = items.findIndex((item) => item.id === id);
+  const item = items[from];
+  if (item === undefined) {
+    return null;
+  }
+  const pinCount = items.filter((i) => i.pinned).length;
+  if (item.pinned) {
+    const index = Math.min(Math.max(to, 0), pinCount - 1);
+    return index === from ? null : { type: "movePin", app: id, index };
+  }
+  if (to < from && to <= pinCount) {
+    return { type: "pin", app: id, index: Math.max(to, 0) };
+  }
+  return null;
 }
 
 /** The window of `app` that asks for attention, or its first window. */

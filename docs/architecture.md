@@ -28,9 +28,9 @@ pill. The two talk through Tauri commands.
 
 | Crate | What lives there | Runs on |
 |---|---|---|
-| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), the countdown, stopwatch and Pomodoro timer (`timer.rs`), the privacy model that names apps using the camera or microphone and decides when to pop up (`privacy.rs`), the running apps model that lists windows by the taskbar's rules, groups them by app and decides what a click does (`apps.rs`), and a small PNG encoder for app icons (`icon.rs`). Pure functions with unit tests. | any OS |
-| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), built-in display brightness notifications (`brightness.rs`) fullscreen app notifications from the shell, with showing and hiding the island without focus (`fullscreen.rs`), camera and microphone use from the capability access records in the registry (`privacy.rs`), listing other apps' windows with their app, name and icon and switching to, minimizing or closing them (`apps.rs`), and following window changes through the shell hook and out-of-context window events (`apps_watch.rs`). Never hooks or injects into other processes. | Windows |
-| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `level-changed` event (`level.rs`), hiding the island behind fullscreen apps (`fullscreen.rs`), the `timer-changed` event with the `timer_state` and `timer_command` commands (`timer.rs`), the `privacy-changed` event with the `privacy_state` command (`privacy.rs`), and the `apps-changed` event with the `apps_state`, `apps_command` and `app_icon` commands (`apps.rs`). Window settings live in `tauri.conf.json`. | Windows |
+| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), the countdown, stopwatch and Pomodoro timer (`timer.rs`), the privacy model that names apps using the camera or microphone and decides when to pop up (`privacy.rs`), the running apps model that lists windows by the taskbar's rules, groups them by app and decides what a click does (`apps.rs`), pinned apps and the pins file (`pins.rs`), and a small PNG encoder for app icons (`icon.rs`). Pure functions with unit tests. | any OS |
+| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), built-in display brightness notifications (`brightness.rs`) fullscreen app notifications from the shell, with showing and hiding the island without focus (`fullscreen.rs`), camera and microphone use from the capability access records in the registry (`privacy.rs`), listing other apps' windows with their app, name and icon, switching to, minimizing or closing them, and starting apps (`apps.rs`), and following window changes through the shell hook and out-of-context window events, with the pinned apps (`apps_watch.rs`). Never hooks or injects into other processes. | Windows |
+| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `level-changed` event (`level.rs`), hiding the island behind fullscreen apps (`fullscreen.rs`), the `timer-changed` event with the `timer_state` and `timer_command` commands (`timer.rs`), the `privacy-changed` event with the `privacy_state` command (`privacy.rs`), and the `apps-changed` event with the `apps_state`, `apps_command` and `app_icon` commands, with pins saved in the config folder (`apps.rs`). Window settings live in `tauri.conf.json`. | Windows |
 
 Rule of thumb: if logic can be written without calling Windows, it belongs in
 `islet-core` where it is easy to test. `islet-windows` should stay a thin,
@@ -61,9 +61,9 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/privacy.ts` | Listens for camera and microphone use from Rust, merges it by revision, and words the indicator and popup. |
 | `ui/src/privacyView.ts` | The privacy indicator dots and the popup naming the app that started. |
 | `ui/src/privacyDemo.ts` | Development only: in `?demo`, `m`, `v` and `n` start and stop a fake voice chat, video call and browser. |
-| `ui/src/apps.ts` | Listens for running apps from Rust, merges them by revision, loads each app's icon once, and picks tooltips and window labels. Sends app commands. |
-| `ui/src/appsView.ts` | The apps page: a row of app icons with running dots, the sheet that steps through one app's windows, and the attention popup. |
-| `ui/src/appsDemo.ts` | Development only: stand-in apps for `?demo`; `w` opens a window, `a` makes the chat app ask for attention. |
+| `ui/src/apps.ts` | Listens for running and pinned apps from Rust, merges them by revision, lays out the row (pins first), works out what a drop does, loads each app's icon once, and picks tooltips and window labels. Sends app commands. |
+| `ui/src/appsView.ts` | The apps page: a row of pinned and running app icons with running dots and drag to reorder, the sheet that steps through one app's windows and pins or unpins it, and the attention popup. |
+| `ui/src/appsDemo.ts` | Development only: stand-in apps for `?demo`, two of them pinned; `w` opens a window, `a` makes the chat app ask for attention. |
 | `ui/src/activity.ts` | Picks what the collapsed pill shows (a timer before media) and the expanded pill's pages (apps, media, timer), plus the page dots. |
 | `ui/src/main.ts` | Wires it together. A click dismisses a popup, and otherwise opens or closes the pill; the wheel moves between pages. |
 
@@ -220,6 +220,33 @@ boring layer, and `islet-app` wires the two together.
    uses `SetForegroundWindow`, falling back to `SwitchToThisWindow` when
    the input landed in the web view's own process. Minimize and close are
    posted as `WM_SYSCOMMAND`, like the window's title bar buttons.
+
+## How pinned apps work
+
+1. A pin (`islet-core`'s `Pin`) keeps the app's name, its AppUserModelID
+   and its executable path, and gets the same `AppKey` as the app's
+   windows: the AppUserModelID if it has one, or else the path. A running
+   pinned app is therefore one icon.
+2. Pinning only works on a running app, since that is where the
+   AppUserModelID and path come from. The pin is refused if its key would
+   not match the app's windows, so an app never shows twice.
+3. The worker thread in `apps_watch.rs` owns the pins. At startup it reads
+   `pins.json` from Islet's config folder (`%APPDATA%\app.islet.desktop`);
+   a missing file means no pins, and a file that cannot be read is moved
+   to `pins.json.bak` so it is never overwritten. Every pin, unpin or
+   move saves the whole file, written to a temporary file first and then
+   renamed over the old one. At most 32 apps can be pinned.
+4. Pins ride along in `apps-changed` next to the running apps. The UI
+   lays out the row the way the taskbar does: pins first, in the order the
+   user chose, then running apps that are not pinned, in the order they
+   appeared. Dragging an icon moves a pin among the pins, or pins a
+   running app dropped among them.
+5. A click on a pinned app that is not running, a middle or Shift click,
+   and the sheet's new window button start the app with `ShellExecuteEx`:
+   through `shell:AppsFolder\<AppUserModelID>` when Start lists the app
+   (the only way to start a store app), or else its executable, in its
+   own folder. Like switching windows, this runs right after the user's
+   click, so the new window may come to the front.
 
 ## How click-through works
 

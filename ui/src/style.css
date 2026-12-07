@@ -912,9 +912,46 @@ body {
   background: var(--apps-attention);
 }
 
+/* Pinned apps that are not running show no dot. */
+.app-button:not(.is-running) .app-indicator {
+  opacity: 0;
+}
+
+/* Dragging an icon: the others slide aside to make room. */
+.app-button {
+  touch-action: none;
+}
+
+.apps-row.is-dragging .app-button {
+  transition: transform 160ms ease;
+}
+
+.apps-row.is-dragging .app-button.is-dragged {
+  z-index: 1;
+  background: var(--apps-hover);
+  transition: none;
+}
+
+/* The sheet's icon opens a new window, or starts a pinned app. */
+button.sheet-art {
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: default;
+}
+
+button.sheet-art:not(.is-letter):hover {
+  background: var(--apps-hover);
+}
+
+button.sheet-art.is-letter:hover {
+  filter: brightness(1.15);
+}
+
 /* An app's windows, one at a time. */
 .apps-sheet {
-  gap: 6px;
+  gap: 4px;
 }
 
 .sheet-art {
@@ -964,6 +1001,17 @@ body {
 .sheet-controls {
   flex: none;
   display: flex;
+}
+
+/* Up to five window and pin buttons share the sheet with the title. */
+.sheet-controls .apps-control {
+  width: 27px;
+  height: 27px;
+}
+
+.sheet-controls .apps-control svg {
+  width: 17px;
+  height: 17px;
 }
 
 .apps-control {
@@ -1083,6 +1131,7 @@ body {
   .apps-full,
   .apps-banner,
   .app-indicator,
+  .apps-row.is-dragging .app-button,
   .media-compact,
   .media-full,
   .timer-compact,
