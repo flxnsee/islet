@@ -1,4 +1,4 @@
-import type { AppWindow, AppsCommand, AppsPayload, RunningApp } from "./apps";
+import type { AppWindow, AppsCommand, AppsPayload, PinnedApp, RunningApp } from "./apps";
 
 interface DemoApp {
   id: string;
@@ -36,7 +36,8 @@ function demoIcon(app: DemoApp): string {
 /**
  * Development only: stand-in running apps, so the apps page can be styled
  * in a normal browser. `w` opens a window of a random app, `a` makes the
- * chat app ask for attention.
+ * chat app ask for attention. Music and Files start pinned, and Music is
+ * not running.
  *
  * Returns the command handler and the icon loader the view should use.
  */
@@ -50,6 +51,7 @@ export function startAppsDemo(send: (payload: AppsPayload) => void): {
   let foreground: number | null = null;
   const attention = new Set<number>();
   const order: number[] = [];
+  let pins: string[] = ["demo:music", "demo:files"];
 
   const open = (app: DemoApp): number => {
     const titles = TITLES[app.id] ?? [app.name];
@@ -87,7 +89,11 @@ export function startAppsDemo(send: (payload: AppsPayload) => void): {
 
   const emit = (asking: string | null = null): void => {
     revision += 1;
-    send({ revision, apps: view(), pins: [], attention: asking });
+    const pinned: PinnedApp[] = pins
+      .map((id) => apps.find((app) => app.id === id))
+      .filter((app): app is DemoApp => app !== undefined)
+      .map((app) => ({ id: app.id, name: app.name }));
+    send({ revision, apps: view(), pins: pinned, attention: asking });
   };
 
   const find = (window: number) => {
@@ -113,8 +119,14 @@ export function startAppsDemo(send: (payload: AppsPayload) => void): {
     switch (command.type) {
       case "click": {
         const app = apps.find((a) => a.id === command.app);
-        if (app === undefined || app.windows.length === 0) {
+        if (app === undefined) {
           return;
+        }
+        if (app.windows.length === 0) {
+          if (pins.includes(app.id)) {
+            foreground = open(app);
+          }
+          break;
         }
         const front = app.windows.findIndex((w) => w.id === foreground);
         if (front !== -1 && app.windows.length === 1) {
@@ -153,6 +165,29 @@ export function startAppsDemo(send: (payload: AppsPayload) => void): {
           if (foreground === command.window) {
             foreground = null;
           }
+        }
+        break;
+      }
+      case "launch": {
+        const app = apps.find((a) => a.id === command.app);
+        if (app !== undefined) {
+          foreground = open(app);
+        }
+        break;
+      }
+      case "pin":
+        if (!pins.includes(command.app)) {
+          pins.splice(command.index ?? pins.length, 0, command.app);
+        }
+        break;
+      case "unpin":
+        pins = pins.filter((id) => id !== command.app);
+        break;
+      case "movePin": {
+        const from = pins.indexOf(command.app);
+        if (from !== -1) {
+          pins.splice(from, 1);
+          pins.splice(command.index, 0, command.app);
         }
         break;
       }
