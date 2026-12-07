@@ -16,6 +16,7 @@ use std::ffi::c_void;
 
 use islet_core::apps::{self, AppKey, WindowAction, WindowId, WindowSnapshot, WindowTraits};
 use islet_core::icon::IconPixels;
+use islet_core::pins::Pin;
 use windows::Win32::Foundation::{
     CloseHandle, ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, HANDLE, HWND, LPARAM, SIZE, WPARAM,
 };
@@ -37,17 +38,19 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::Shell::{
-    FOLDERID_AppsFolder, IShellItem, IShellItemImageFactory, KF_FLAG_DEFAULT,
-    SHCreateItemFromParsingName, SHCreateItemInKnownFolder, SIGDN_NORMALDISPLAY, SIIGBF_ICONONLY,
+    FOLDERID_AppsFolder, IShellItem, IShellItemImageFactory, KF_FLAG_DEFAULT, SEE_MASK_FLAG_NO_UI,
+    SHCreateItemFromParsingName, SHCreateItemInKnownFolder, SHELLEXECUTEINFOW, SIGDN_NORMALDISPLAY,
+    SIIGBF_ICONONLY, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumChildWindows, EnumWindows, GW_OWNER, GWL_EXSTYLE, GetClassNameW, GetForegroundWindow,
-    GetShellWindow, GetWindow, GetWindowLongW, GetWindowTextLengthW, GetWindowTextW,
-    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, PostMessageW, SC_CLOSE,
-    SC_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindowAsync, SwitchToThisWindow,
-    WM_SYSCOMMAND, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    ASFW_ANY, AllowSetForegroundWindow, EnumChildWindows, EnumWindows, GW_OWNER, GWL_EXSTYLE,
+    GetClassNameW, GetForegroundWindow, GetShellWindow, GetWindow, GetWindowLongW,
+    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow,
+    IsWindowVisible, PostMessageW, SC_CLOSE, SC_MINIMIZE, SW_RESTORE, SW_SHOWNORMAL,
+    SetForegroundWindow, ShowWindowAsync, SwitchToThisWindow, WM_SYSCOMMAND, WS_EX_APPWINDOW,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
-use windows::core::{BOOL, HSTRING, Interface as _, PCWSTR, PWSTR};
+use windows::core::{BOOL, HSTRING, Interface as _, PCWSTR, PWSTR, w};
 
 /// Longest window title kept, in UTF-16 units. Titles past this are cut.
 const MAX_TITLE: usize = 512;
@@ -139,6 +142,12 @@ impl WindowLister {
         let seen: Vec<isize> = snapshot.iter().map(|w| w.id.0 as isize).collect();
         self.identities.retain(|hwnd, _| seen.contains(hwnd));
         snapshot
+    }
+
+    /// The app's display name, for an app listed before.
+    #[must_use]
+    pub fn name(&self, app: &AppKey) -> Option<&str> {
+        self.names.get(app).map(String::as_str)
     }
 
     /// Where the app's name and icon come from, for an app listed before.
@@ -298,6 +307,77 @@ fn system_command(hwnd: HWND, command: u32) -> Result<(), WindowActionError> {
         )
     }
     .map_err(WindowActionError::Refused)
+}
+
+/// Errors from starting an app.
+#[derive(Debug, thiserror::Error)]
+pub enum LaunchError {
+    #[error("the app has nothing to start it from")]
+    NoTarget,
+    #[error("windows could not start the app")]
+    Failed(#[source] windows::core::Error),
+}
+
+impl From<&Pin> for AppSource {
+    fn from(pin: &Pin) -> Self {
+        Self {
+            aumid: pin.aumid.clone(),
+            path: pin.path.clone(),
+        }
+    }
+}
+
+/// Starts the app, the way Start or a taskbar pin would: through its entry
+/// in the shell's Apps folder when it has one, which is the only way to
+/// start a store app, or else its executable, in its own folder.
+///
+/// Must be called on a thread with COM initialized. Like `activate`, the
+/// new window only comes to the front if this runs right after the user's
+/// click.
+///
+/// # Errors
+///
+/// Returns an error if the app has neither an Apps folder entry nor a
+/// path, or the shell could not start it.
+pub fn launch(source: &AppSource) -> Result<(), LaunchError> {
+    if let Some(aumid) = source.aumid.as_deref()
+        && apps_folder_item(aumid).is_some()
+    {
+        return shell_open(&format!("shell:AppsFolder\\{aumid}"), None);
+    }
+    let path = source.path.as_deref().ok_or(LaunchError::NoTarget)?;
+    let folder = std::path::Path::new(path)
+        .parent()
+        .map(|dir| dir.to_string_lossy().into_owned());
+    shell_open(path, folder.as_deref())
+}
+
+fn shell_open(target: &str, folder: Option<&str>) -> Result<(), LaunchError> {
+    let target = HSTRING::from(target);
+    let folder = folder.map(HSTRING::from);
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: u32::try_from(size_of::<SHELLEXECUTEINFOW>()).unwrap_or_default(),
+        // No error dialogs: the island never takes focus, so failures are
+        // logged instead.
+        fMask: SEE_MASK_FLAG_NO_UI,
+        lpVerb: w!("open"),
+        lpFile: PCWSTR(target.as_ptr()),
+        lpDirectory: folder
+            .as_ref()
+            .map_or(PCWSTR::null(), |folder| PCWSTR(folder.as_ptr())),
+        nShow: SW_SHOWNORMAL.0,
+        ..SHELLEXECUTEINFOW::default()
+    };
+    // SAFETY: `info` is sized as declared, and the strings it points to
+    // live until the call returns.
+    unsafe {
+        // The click that allows a switch can land in the web view's own
+        // process. Let the new app's first window come to the front
+        // anyway, as long as Islet itself may.
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+        ShellExecuteExW(&raw mut info)
+    }
+    .map_err(LaunchError::Failed)
 }
 
 /// The app's icon at `size` pixels, or `None` if the shell has none.

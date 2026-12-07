@@ -7,18 +7,25 @@
 //! listened are lost. Every change gets a higher revision, so the UI can
 //! merge the two even when they arrive out of order.
 //!
+//! Pinned apps ride along in the same event, in the order the user chose,
+//! and are saved as `pins.json` in the app's config folder.
+//!
 //! Icons are not part of the event, which is sent on every title change.
 //! The UI asks for each app's icon once with `app_icon` and keeps it.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
 use islet_core::apps::{AppKey, AppsCommand, RunningApp};
+use islet_core::pins::{PinStore, PinnedApp};
 use islet_windows::apps_watch::{AppsChange, AppsWatcher};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, State};
 
 /// Name of the event that carries an [`AppsPayload`] to the UI.
 pub const APPS_CHANGED: &str = "apps-changed";
+
+/// Name of the pins file in the app's config folder.
+const PINS_FILE: &str = "pins.json";
 
 /// What the UI receives about running apps.
 #[derive(Debug, Clone, Serialize)]
@@ -28,6 +35,8 @@ pub struct AppsPayload {
     /// what it has.
     revision: u64,
     apps: Vec<RunningApp>,
+    /// The pinned apps, whether they run or not.
+    pins: Vec<PinnedApp>,
     /// The app whose window just started asking for attention. Never set
     /// in `apps_state`.
     attention: Option<AppKey>,
@@ -37,6 +46,7 @@ pub struct AppsPayload {
 struct Current {
     revision: u64,
     apps: Vec<RunningApp>,
+    pins: Vec<PinnedApp>,
 }
 
 /// Running apps, shared between the watcher thread and Tauri commands.
@@ -52,9 +62,11 @@ impl Apps {
         let mut current = self.current.lock().unwrap_or_else(PoisonError::into_inner);
         current.revision += 1;
         current.apps.clone_from(&change.apps);
+        current.pins.clone_from(&change.pins);
         AppsPayload {
             revision: current.revision,
             apps: change.apps,
+            pins: change.pins,
             attention: change.attention,
         }
     }
@@ -64,6 +76,7 @@ impl Apps {
         AppsPayload {
             revision: current.revision,
             apps: current.apps.clone(),
+            pins: current.pins.clone(),
             attention: None,
         }
     }
@@ -80,8 +93,15 @@ impl Apps {
 /// Starts following running apps. If that fails, the island keeps
 /// working without them.
 pub fn start(app: &AppHandle) {
+    let store = match app.path().app_config_dir() {
+        Ok(dir) => Some(PinStore::new(dir.join(PINS_FILE))),
+        Err(err) => {
+            tracing::warn!(error = %err, "no config folder: pinned apps will not be saved");
+            None
+        }
+    };
     let handle = app.clone();
-    let result = AppsWatcher::start(move |change| {
+    let result = AppsWatcher::start(store, move |change| {
         let payload = handle.state::<Apps>().record(change);
         if let Err(err) = handle.emit(APPS_CHANGED, payload) {
             tracing::warn!(error = %err, "failed to send running apps to the ui");
@@ -106,11 +126,12 @@ pub fn apps_state(apps: State<'_, Apps>) -> AppsPayload {
     apps.snapshot()
 }
 
-/// Switches to, minimizes or closes a window, or handles a click on an
-/// app's icon.
+/// Switches to, minimizes or closes a window, handles a click on an app's
+/// icon, starts an app, or pins, unpins or moves one.
 ///
 /// This is a quick, synchronous command on purpose: Windows only lets
-/// Islet bring a window to the front shortly after the user's click.
+/// Islet bring a window to the front shortly after the user's click, and
+/// the same goes for a newly started app's window.
 #[tauri::command]
 pub fn apps_command(apps: State<'_, Apps>, command: AppsCommand) -> Result<(), String> {
     apps.watcher()?.send(command).map_err(|err| {
@@ -142,6 +163,7 @@ mod tests {
         let attention = AppKey::from_path("C:\\a.exe");
         let payload = apps.record(AppsChange {
             apps: Vec::new(),
+            pins: Vec::new(),
             attention: attention.clone(),
         });
         assert_eq!(payload.revision, 1);
