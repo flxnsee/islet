@@ -149,6 +149,31 @@ pub enum AppsCommand {
     Minimize { window: WindowId },
     /// Ask the window to close, as its close button would.
     Close { window: WindowId },
+    /// Start the app: a new window of a running app, or a pinned app that
+    /// is not running.
+    Launch { app: AppKey },
+    /// Pin a running app at `index` among the pins, or at the end.
+    Pin {
+        app: AppKey,
+        #[serde(default)]
+        index: Option<usize>,
+    },
+    /// Unpin an app.
+    Unpin { app: AppKey },
+    /// Move a pinned app to `index` among the pins.
+    MovePin { app: AppKey, index: usize },
+}
+
+impl AppsCommand {
+    /// Whether the command starts an app or changes the pins, rather than
+    /// acting on a window (see [`RunningApps::resolve`]).
+    #[must_use]
+    pub fn is_app_command(&self) -> bool {
+        matches!(
+            self,
+            Self::Launch { .. } | Self::Pin { .. } | Self::Unpin { .. } | Self::MovePin { .. }
+        )
+    }
 }
 
 /// A plain action on one window, for the Windows layer to carry out.
@@ -256,9 +281,16 @@ impl RunningApps {
         apps
     }
 
+    /// Whether `app` has listed windows.
+    #[must_use]
+    pub fn is_running(&self, app: &AppKey) -> bool {
+        self.windows.iter().any(|w| &w.app == app)
+    }
+
     /// Works out which window `command` acts on and how. Returns `None` if
     /// the app or window is not listed, so the UI can only act on windows
-    /// the island shows.
+    /// the island shows, and for commands that do not act on a window
+    /// (see [`AppsCommand::is_app_command`]).
     ///
     /// A click on an app works like a click on its taskbar button: a
     /// single window in front is minimized, a group in front moves on to
@@ -272,6 +304,10 @@ impl RunningApps {
             AppsCommand::Minimize { window } => Some((listed(*window)?, WindowAction::Minimize)),
             AppsCommand::Close { window } => Some((listed(*window)?, WindowAction::Close)),
             AppsCommand::Click { app } => self.click(app),
+            AppsCommand::Launch { .. }
+            | AppsCommand::Pin { .. }
+            | AppsCommand::Unpin { .. }
+            | AppsCommand::MovePin { .. } => None,
         }
     }
 
@@ -641,6 +677,65 @@ mod tests {
             })
         );
         assert_eq!(parse(r#"{"type":"kill","window":1}"#), None);
+    }
+
+    #[test]
+    fn parses_launch_and_pin_commands() {
+        let parse = |s: &str| serde_json::from_str::<AppsCommand>(s).ok();
+        let app = r#""path:c:\\apps\\a.exe""#;
+        assert_eq!(
+            parse(&format!(r#"{{"type":"launch","app":{app}}}"#)),
+            Some(AppsCommand::Launch { app: key("A") })
+        );
+        assert_eq!(
+            parse(&format!(r#"{{"type":"pin","app":{app}}}"#)),
+            Some(AppsCommand::Pin {
+                app: key("A"),
+                index: None
+            })
+        );
+        assert_eq!(
+            parse(&format!(r#"{{"type":"pin","app":{app},"index":2}}"#)),
+            Some(AppsCommand::Pin {
+                app: key("A"),
+                index: Some(2)
+            })
+        );
+        assert_eq!(
+            parse(&format!(r#"{{"type":"unpin","app":{app}}}"#)),
+            Some(AppsCommand::Unpin { app: key("A") })
+        );
+        assert_eq!(
+            parse(&format!(r#"{{"type":"movePin","app":{app},"index":0}}"#)),
+            Some(AppsCommand::MovePin {
+                app: key("A"),
+                index: 0
+            })
+        );
+    }
+
+    #[test]
+    fn app_commands_never_resolve_to_a_window() {
+        let mut apps = RunningApps::default();
+        apps.update(vec![window(1, "A", "")], Some(WindowId(1)));
+        assert!(apps.is_running(&key("A")));
+        assert!(!apps.is_running(&key("B")));
+        for command in [
+            AppsCommand::Launch { app: key("A") },
+            AppsCommand::Pin {
+                app: key("A"),
+                index: None,
+            },
+            AppsCommand::Unpin { app: key("A") },
+            AppsCommand::MovePin {
+                app: key("A"),
+                index: 0,
+            },
+        ] {
+            assert!(command.is_app_command());
+            assert_eq!(apps.resolve(&command), None);
+        }
+        assert!(!AppsCommand::Click { app: key("A") }.is_app_command());
     }
 
     #[test]
