@@ -6,6 +6,29 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The island is redesigned as one soft, pastel line instead of a black pill
+  that expands into pages. Pinned apps, a notch and running apps sit in the
+  line like on a taskbar, live activities are capsules inside it, and only
+  small dropdowns open under it. It follows the system's light or dark mode.
+  - Media and the timer are capsules that swap to their controls on hover;
+    the timer is tinted by its kind.
+  - Volume and brightness, battery, privacy, timer alerts and apps asking
+    for attention pop up as short capsules next to the clock.
+  - A group of windows, or a right click on an app, opens a dropdown of its
+    windows with minimize, close, new window and pin.
+  - The clock shows the time with the battery and privacy dots beside it;
+    its dropdown shows the date and quick timers.
+  - Notch dividers bite two soft semicircles out of the line, joined by a
+    dotted perforation.
+  - Everything moves with real spring physics: icons and capsules spring in
+    and out, the line grows and shrinks, a highlight glides to the app in
+    front, digits roll, and one tooltip glides between icons.
+- The click-through region can now hold several shapes (the line, an open
+  dropdown and the tooltip), and the island window is 1200 by 300 logical
+  pixels to leave room for them.
+
 ### Added
 
 - Cargo workspace with the `islet-app` Tauri shell, Vite and TypeScript UI,

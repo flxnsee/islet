@@ -10,9 +10,9 @@
 [![Good first issues](https://img.shields.io/github/issues/flxnsee/islet/good%20first%20issue?label=good%20first%20issues&color=7057ff)](https://github.com/flxnsee/islet/labels/good%20first%20issue)
 
 **A lightweight island for Windows 10 and 11 that replaces the taskbar.**<br>
-It sits at the top of your screen as a small pill, springs open to show live
-activities (music, timers, battery, volume and brightness), and dresses up for the
-season all by itself.
+It sits at the top of your screen as one soft pastel line that holds your apps,
+shows live activities (music, timers, battery, volume and brightness) as little
+capsules, and dresses up for the season all by itself.
 
 [What it does](#-what-it-does) ·
 [Taskbar](#-your-taskbar-up-top) ·
@@ -37,10 +37,10 @@ season all by itself.
 
 | | |
 |---|---|
-| 🎵 **Now playing** | Follows the media session Windows shows in its own media flyout. The resting pill shows the album art and a level meter that only moves while music plays. Click it to see the title, the artist and previous, play/pause and next buttons. |
-| 🔋 **Battery popups** | The pill widens into a short banner when the charger goes in or out, when the battery is full, and at 20% and 10%. Green on the charger, red when low. PCs without a battery never see it. |
-| 🌀 **Spring physics** | Every change of shape is a real spring animation, and `prefers-reduced-motion` turns it off. |
-| 👻 **Stays out of your way** | No taskbar button, never steals keyboard focus, and only the pill catches the mouse: clicks anywhere else go straight to the apps below. |
+| 🎵 **Now playing** | Follows the media session Windows shows in its own media flyout. A peach capsule in the line shows the album art, the title and a level meter that only moves while music plays. Hover it for previous, play/pause and next. |
+| 🔋 **Battery popups** | A short capsule pops up when the charger goes in or out, when the battery is full, and at 20% and 10%. Mint on the charger, rose when low. PCs without a battery never see it. |
+| 🌀 **Spring physics** | Apps and capsules spring in and out, the line grows and shrinks, digits roll and the highlight glides, all with real spring physics. `prefers-reduced-motion` turns it off. |
+| 👻 **Stays out of your way** | No taskbar button, never steals keyboard focus, and only the line and its dropdowns catch the mouse: clicks anywhere else go straight to the apps below. |
 | 🖥️ **Any monitor, any scale** | Looks the same at 100%, 150% and 200%, and hops back to the top center when monitors, resolutions or scales change. |
 | 🪶 **Light as a feather** | Updates arrive as system events, so nothing is polled and the island is built to idle near 0% CPU. It uses only standard window flags and documented Windows APIs, and never hooks or injects into other apps. |
 
@@ -142,7 +142,7 @@ crates/
   islet-core/     platform-independent layout, state and activities
   islet-windows/  Windows API integrations (documented APIs only)
   islet-app/      Tauri app, window management, IPC
-ui/               frontend (pill, widgets, settings)
+ui/               frontend (the line, capsules, settings)
 docs/             contributor documentation
 .github/          CI, issue templates and automation
 ```
@@ -161,7 +161,7 @@ to know Rust to help:
   [good first issue](https://github.com/flxnsee/islet/labels/good%20first%20issue),
   a [help wanted](https://github.com/flxnsee/islet/labels/help%20wanted)
   issue, or the next item on the roadmap in [AGENTS.md](AGENTS.md).
-- 💅 **UI and animation:** `npm run dev` serves the pill at
+- 💅 **UI and animation:** `npm run dev` serves the island at
   <http://localhost:1420> in any browser, no Rust build needed. Add `?demo`
   to the URL for a fake media session, then press `c`, `f`, `l` or `k` to try
   the battery popups.
