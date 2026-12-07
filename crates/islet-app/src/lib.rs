@@ -1,5 +1,6 @@
 //! Islet desktop app: Tauri shell, window management and IPC.
 
+mod apps;
 mod battery;
 mod fullscreen;
 mod hit_area;
@@ -29,6 +30,7 @@ pub fn run() -> anyhow::Result<()> {
         .manage(fullscreen::Fullscreen::default())
         .manage(timer::Timers::default())
         .manage(privacy::Privacy::default())
+        .manage(apps::Apps::default())
         .invoke_handler(tauri::generate_handler![
             hit_area::set_hit_area,
             media::media_state,
@@ -37,6 +39,9 @@ pub fn run() -> anyhow::Result<()> {
             timer::timer_state,
             timer::timer_command,
             privacy::privacy_state,
+            apps::apps_state,
+            apps::apps_command,
+            apps::app_icon,
         ])
         .setup(|app| {
             window::show_island(app.handle())?;
@@ -45,6 +50,7 @@ pub fn run() -> anyhow::Result<()> {
             level::start(app.handle());
             timer::start(app.handle());
             privacy::start(app.handle());
+            apps::start(app.handle());
             Ok(())
         })
         .run(tauri::generate_context!())
