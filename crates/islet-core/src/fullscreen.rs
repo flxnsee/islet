@@ -38,8 +38,9 @@ impl Foreground {
     }
 }
 
-/// Window classes of the desktop and the taskbars.
-fn is_shell_class(class_name: &str) -> bool {
+/// Whether `class_name` is a window class of the desktop or a taskbar.
+#[must_use]
+pub fn is_shell_class(class_name: &str) -> bool {
     matches!(
         class_name,
         "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"

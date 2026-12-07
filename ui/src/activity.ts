@@ -1,14 +1,16 @@
 /**
- * Which live activity the pill shows.
+ * Which live activity or page the pill shows.
  *
  * The collapsed pill shows one activity: a running or paused timer comes
  * first, since it is what the user set up last, then media. The expanded
- * pill has a page per activity, and the timer page is always there, so a
- * timer can be started from it even while music plays.
+ * pill has a page per activity, plus the running apps and the timer
+ * launcher, which are always there. It opens on the collapsed activity,
+ * or on the running apps when there is none, as a taskbar would.
  */
-export type Activity = "media" | "timer";
 
-/** Which activities have something to show. */
+export type Activity = "apps" | "media" | "timer";
+
+/** Which live activities have something to show. */
 export interface Activities {
   media: boolean;
   timer: boolean;
@@ -24,12 +26,12 @@ export function compactActivity(active: Activities): Activity | null {
 
 /** The pages of the expanded pill, in order. */
 export function expandedPages(active: Activities): Activity[] {
-  return active.media ? ["media", "timer"] : ["timer"];
+  return active.media ? ["apps", "media", "timer"] : ["apps", "timer"];
 }
 
-/** The page the pill opens on: the collapsed activity, or the timer launcher. */
+/** The page the pill opens on: the collapsed activity, or the running apps. */
 export function defaultPage(active: Activities): Activity {
-  return compactActivity(active) ?? "timer";
+  return compactActivity(active) ?? "apps";
 }
 
 /**
@@ -50,6 +52,7 @@ export function keepPage(active: Activities, page: Activity): Activity {
 }
 
 const PAGE_LABELS: Record<Activity, string> = {
+  apps: "Apps",
   media: "Now playing",
   timer: "Timer",
 };

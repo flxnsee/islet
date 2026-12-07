@@ -769,6 +769,271 @@ body {
   color: var(--privacy-subtext);
 }
 
+/* Running apps. Themes may override these. */
+:root {
+  --apps-text: #fff;
+  --apps-subtext: rgb(255 255 255 / 60%);
+  --apps-hover: rgb(255 255 255 / 12%);
+  --apps-indicator: rgb(255 255 255 / 40%);
+  --apps-active: #fff;
+  --apps-attention: #ff9f0a;
+}
+
+/* A pill that is not open shows a thin ring while an app asks for attention. */
+.pill[data-attention]:not([data-state="expanded"]) {
+  box-shadow: inset 0 0 0 1.5px var(--apps-attention);
+}
+
+.apps-full,
+.apps-banner {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--media-fade) ease;
+  color: var(--apps-text);
+}
+
+.pill[data-state="expanded"][data-page="apps"] .apps-full {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pill[data-state="banner"][data-banner="apps"] .apps-banner {
+  opacity: 1;
+}
+
+/* Expanded: laid out at the expanded size and revealed as the pill grows. */
+.apps-full {
+  width: var(--pill-expanded-width);
+  height: var(--pill-expanded-height);
+  padding: 0 12px 6px;
+}
+
+.apps-row,
+.apps-sheet,
+.apps-empty {
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.apps-row[hidden],
+.apps-sheet[hidden],
+.apps-empty[hidden] {
+  display: none;
+}
+
+/* Icons share the row and shrink when many apps are open. */
+.apps-row {
+  justify-content: center;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.apps-empty {
+  justify-content: center;
+  color: var(--apps-subtext);
+  font-size: 13px;
+}
+
+.app-button {
+  position: relative;
+  flex: 0 1 42px;
+  min-width: 30px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: default;
+}
+
+.app-button:hover {
+  background: var(--apps-hover);
+}
+
+.app-art {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+}
+
+.app-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Until the icon arrives: the app's first letter on a colour of its own. */
+.app-art.is-letter {
+  border-radius: 8px;
+  background: hsl(var(--app-hue, 220) 45% 38%);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Running dot: wider for a group, long and bright for the app in front. */
+.app-indicator {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--apps-indicator);
+  transform: translateX(-50%);
+  transition:
+    width 160ms ease,
+    background-color 160ms ease;
+}
+
+.app-button.is-group .app-indicator {
+  width: 8px;
+}
+
+.app-button.is-active .app-indicator {
+  width: 14px;
+  background: var(--apps-active);
+}
+
+.app-button.is-attention .app-indicator {
+  width: 14px;
+  background: var(--apps-attention);
+}
+
+/* An app's windows, one at a time. */
+.apps-sheet {
+  gap: 6px;
+}
+
+.sheet-art {
+  width: 32px;
+  height: 32px;
+}
+
+.sheet-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.sheet-text:hover {
+  background: var(--apps-hover);
+}
+
+.sheet-title,
+.sheet-subtitle {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sheet-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sheet-subtitle {
+  color: var(--apps-subtext);
+  font-size: 12px;
+}
+
+.sheet-controls {
+  flex: none;
+  display: flex;
+}
+
+.apps-control {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--apps-text);
+  cursor: default;
+}
+
+.apps-control[hidden] {
+  display: none;
+}
+
+.apps-control svg {
+  width: 18px;
+  height: 18px;
+  fill: currentcolor;
+}
+
+.apps-control:hover:not(:disabled) {
+  background: var(--apps-hover);
+}
+
+.apps-control:disabled {
+  opacity: 0.35;
+}
+
+/* Popup when an app asks for attention. */
+.apps-banner {
+  width: var(--pill-banner-width);
+  height: var(--pill-banner-height);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.banner-art {
+  width: 22px;
+  height: 22px;
+}
+
+.banner-art.is-letter {
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.apps-banner-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.apps-banner-text {
+  flex: none;
+  margin-left: auto;
+  color: var(--apps-attention);
+}
+
 /* Page dots at the bottom of the expanded pill. */
 .pages {
   position: absolute;
@@ -815,6 +1080,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .apps-full,
+  .apps-banner,
+  .app-indicator,
   .media-compact,
   .media-full,
   .timer-compact,

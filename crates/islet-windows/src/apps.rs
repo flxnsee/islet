@@ -1,0 +1,649 @@
+//! Listing windows the way the taskbar does, finding out which app each
+//! one belongs to, and switching to, minimizing and closing them.
+//!
+//! Everything here asks the system about other apps' windows through
+//! documented calls (`EnumWindows`, window styles, DWM's cloaked state,
+//! the shell's property store and app folder) and acts on them with the
+//! same requests their own title bar buttons send. Nothing is loaded into
+//! another process.
+//!
+//! Store apps run inside an `ApplicationFrameWindow` owned by a shared host
+//! process, so their identity is read from the hosted `CoreWindow`'s
+//! process, or from the AppUserModelID the frame carries.
+
+use std::collections::HashMap;
+use std::ffi::c_void;
+
+use islet_core::apps::{self, AppKey, WindowAction, WindowId, WindowSnapshot, WindowTraits};
+use islet_core::icon::IconPixels;
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, HANDLE, HWND, LPARAM, SIZE, WPARAM,
+};
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::Graphics::Gdi::{
+    BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteObject, GetDC, GetDIBits,
+    GetObjectW, HBITMAP, HGDIOBJ, ReleaseDC,
+};
+use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
+use windows::Win32::Storage::FileSystem::{
+    GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
+};
+use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
+use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToStringAlloc};
+use windows::Win32::System::Threading::{
+    GetCurrentProcessId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+    QueryFullProcessImageNameW,
+};
+use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
+use windows::Win32::UI::Shell::{
+    FOLDERID_AppsFolder, IShellItem, IShellItemImageFactory, KF_FLAG_DEFAULT,
+    SHCreateItemFromParsingName, SHCreateItemInKnownFolder, SIGDN_NORMALDISPLAY, SIIGBF_ICONONLY,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumChildWindows, EnumWindows, GW_OWNER, GWL_EXSTYLE, GetClassNameW, GetForegroundWindow,
+    GetShellWindow, GetWindow, GetWindowLongW, GetWindowTextLengthW, GetWindowTextW,
+    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, PostMessageW, SC_CLOSE,
+    SC_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindowAsync, SwitchToThisWindow,
+    WM_SYSCOMMAND, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+};
+use windows::core::{BOOL, HSTRING, Interface as _, PCWSTR, PWSTR};
+
+/// Longest window title kept, in UTF-16 units. Titles past this are cut.
+const MAX_TITLE: usize = 512;
+
+/// Window class of the frame that hosts a store app.
+const FRAME_CLASS: &str = "ApplicationFrameWindow";
+
+/// Window class of a store app's own window inside its frame.
+const CORE_WINDOW_CLASS: &str = "Windows.UI.Core.CoreWindow";
+
+/// Where an app's name and icon come from.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AppSource {
+    /// The app's AppUserModelID, for store apps and apps that set one.
+    pub aumid: Option<String>,
+    /// The path of the app's executable, when it could be read.
+    pub path: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+struct Identity {
+    key: AppKey,
+    source: AppSource,
+}
+
+/// Errors from acting on a window.
+#[derive(Debug, thiserror::Error)]
+pub enum WindowActionError {
+    #[error("the window no longer exists")]
+    Gone,
+    #[error("windows did not bring the window to the front")]
+    NotActivated,
+    #[error("the window did not accept the request")]
+    Refused(#[source] windows::core::Error),
+}
+
+/// Lists the windows the taskbar would show.
+///
+/// It remembers what it learned about each window and app, so a refresh
+/// only asks the system about windows it has not seen before.
+#[derive(Debug)]
+pub struct WindowLister {
+    own_process: u32,
+    identities: HashMap<isize, Identity>,
+    names: HashMap<AppKey, String>,
+    sources: HashMap<AppKey, AppSource>,
+}
+
+impl Default for WindowLister {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl WindowLister {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            // SAFETY: plain query without arguments.
+            own_process: unsafe { GetCurrentProcessId() },
+            identities: HashMap::new(),
+            names: HashMap::new(),
+            sources: HashMap::new(),
+        }
+    }
+
+    /// Lists the windows the taskbar would show, in the system's z-order.
+    ///
+    /// Must be called on a thread with COM initialized, since app names
+    /// are read through the shell.
+    pub fn list(&mut self) -> Vec<WindowSnapshot> {
+        let mut handles: Vec<HWND> = Vec::new();
+        // SAFETY: `collect` only pushes to the vector behind `lparam`,
+        // which outlives the call.
+        let listed = unsafe { EnumWindows(Some(collect), LPARAM(&raw mut handles as isize)) };
+        if let Err(err) = listed {
+            tracing::warn!(error = %err, "failed to list windows");
+        }
+
+        // SAFETY: plain query without arguments.
+        let shell = unsafe { GetShellWindow() };
+        let mut snapshot = Vec::new();
+        for hwnd in handles {
+            if let Some(window) = self.inspect(hwnd, shell) {
+                snapshot.push(window);
+            }
+        }
+
+        let seen: Vec<isize> = snapshot.iter().map(|w| w.id.0 as isize).collect();
+        self.identities.retain(|hwnd, _| seen.contains(hwnd));
+        snapshot
+    }
+
+    /// Where the app's name and icon come from, for an app listed before.
+    #[must_use]
+    pub fn source(&self, app: &AppKey) -> Option<&AppSource> {
+        self.sources.get(app)
+    }
+
+    fn inspect(&mut self, hwnd: HWND, shell: HWND) -> Option<WindowSnapshot> {
+        // SAFETY: `hwnd` came from `EnumWindows`; every call below fails
+        // harmlessly if the window has been destroyed since.
+        if !unsafe { IsWindowVisible(hwnd) }.as_bool() {
+            return None;
+        }
+        let mut pid = 0;
+        // SAFETY: as above; `pid` outlives the call.
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&raw mut pid)) };
+        if pid == 0 || pid == self.own_process {
+            return None;
+        }
+
+        let class = class_name(hwnd);
+        // The style bits are what they are; reinterpret them as unsigned.
+        // SAFETY: as above.
+        let ex_style = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) }.cast_unsigned();
+        let traits = WindowTraits {
+            visible: true,
+            cloaked: is_cloaked(hwnd),
+            // SAFETY: as above.
+            owned: unsafe { GetWindow(hwnd, GW_OWNER) }.is_ok_and(|owner| !owner.is_invalid()),
+            tool_window: ex_style & WS_EX_TOOLWINDOW.0 != 0,
+            app_window: ex_style & WS_EX_APPWINDOW.0 != 0,
+            no_activate: ex_style & WS_EX_NOACTIVATE.0 != 0,
+            shell: hwnd == shell || apps::is_shell_class(&class),
+        };
+        if !traits.is_listed() {
+            return None;
+        }
+
+        let identity = self.identify(hwnd, pid, &class)?;
+        let app_name = self
+            .names
+            .entry(identity.key.clone())
+            .or_insert_with(|| app_name(&identity.source))
+            .clone();
+        self.sources
+            .entry(identity.key.clone())
+            .or_insert_with(|| identity.source.clone());
+
+        Some(WindowSnapshot {
+            id: window_id(hwnd),
+            app: identity.key,
+            app_name,
+            title: window_title(hwnd),
+            // SAFETY: as above.
+            minimized: unsafe { IsIconic(hwnd) }.as_bool(),
+        })
+    }
+
+    fn identify(&mut self, hwnd: HWND, pid: u32, class: &str) -> Option<Identity> {
+        if let Some(identity) = self.identities.get(&(hwnd.0 as isize)) {
+            return Some(identity.clone());
+        }
+        let frame = class == FRAME_CLASS;
+        let app_pid = if frame {
+            hosted_app_process(hwnd, pid)
+        } else {
+            Some(pid)
+        };
+        let process = app_pid.and_then(Process::open);
+        let aumid = window_aumid(hwnd).or_else(|| process.as_ref().and_then(Process::aumid));
+        let path = process.as_ref().and_then(Process::image_path);
+        if frame && aumid.is_none() {
+            // A frame whose app is not attached yet would show up as the
+            // frame host. Leave it out until the app is there.
+            return None;
+        }
+
+        let key = aumid
+            .as_deref()
+            .and_then(AppKey::from_aumid)
+            .or_else(|| path.as_deref().and_then(AppKey::from_path))?;
+        let identity = Identity {
+            key,
+            source: AppSource { aumid, path },
+        };
+        self.identities.insert(hwnd.0 as isize, identity.clone());
+        Some(identity)
+    }
+}
+
+/// The window in front, if any.
+#[must_use]
+pub fn foreground_window() -> Option<WindowId> {
+    // SAFETY: plain query without arguments.
+    let hwnd = unsafe { GetForegroundWindow() };
+    (!hwnd.is_invalid()).then(|| window_id(hwnd))
+}
+
+/// Carries out `action` on `window`.
+///
+/// Bringing a window to the front only works right after the user clicked
+/// the island, since Windows lets the app that received the last input
+/// change the foreground window. Minimize and close are posted like the
+/// window's own title bar buttons, so the app handles them as usual (it
+/// may ask to save, or refuse).
+///
+/// # Errors
+///
+/// Returns an error if the window is gone, or Windows or the app refused.
+pub fn perform(window: WindowId, action: WindowAction) -> Result<(), WindowActionError> {
+    let hwnd = to_hwnd(window);
+    // SAFETY: `IsWindow` accepts any value and only reports whether it is
+    // a window right now.
+    if !unsafe { IsWindow(Some(hwnd)) }.as_bool() {
+        return Err(WindowActionError::Gone);
+    }
+    match action {
+        WindowAction::Activate => activate(hwnd),
+        WindowAction::Minimize => system_command(hwnd, SC_MINIMIZE),
+        WindowAction::Close => system_command(hwnd, SC_CLOSE),
+    }
+}
+
+fn activate(hwnd: HWND) -> Result<(), WindowActionError> {
+    // SAFETY: `hwnd` is a window (checked by the caller); these calls fail
+    // harmlessly if it was destroyed since. `ShowWindowAsync` never waits
+    // for a hung app.
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindowAsync(hwnd, SW_RESTORE);
+        }
+        if SetForegroundWindow(hwnd).as_bool() {
+            return Ok(());
+        }
+        // The input that allows a switch can land in the web view's own
+        // process rather than Islet's. Fall back to the documented call
+        // Alt+Tab uses, which switches like a user's choice would.
+        SwitchToThisWindow(hwnd, true);
+        if GetForegroundWindow() == hwnd {
+            Ok(())
+        } else {
+            Err(WindowActionError::NotActivated)
+        }
+    }
+}
+
+fn system_command(hwnd: HWND, command: u32) -> Result<(), WindowActionError> {
+    // SAFETY: posting a standard system command; the target handles it on
+    // its own thread, and a stale handle makes the call fail.
+    unsafe {
+        PostMessageW(
+            Some(hwnd),
+            WM_SYSCOMMAND,
+            WPARAM(command as usize),
+            LPARAM(0),
+        )
+    }
+    .map_err(WindowActionError::Refused)
+}
+
+/// The app's icon at `size` pixels, or `None` if the shell has none.
+///
+/// Must be called on a thread with COM initialized.
+#[must_use]
+pub fn app_icon(source: &AppSource, size: u32) -> Option<IconPixels> {
+    let from_aumid = source.aumid.as_deref().and_then(apps_folder_item);
+    let from_path = || source.path.as_deref().and_then(file_item);
+    from_aumid
+        .and_then(|item| item_icon(&item, size))
+        .or_else(|| from_path().and_then(|item| item_icon(&item, size)))
+}
+
+fn item_icon(item: &IShellItem, size: u32) -> Option<IconPixels> {
+    let factory: IShellItemImageFactory = item.cast().ok()?;
+    let edge = i32::try_from(size).ok()?;
+    // SAFETY: `factory` is a live shell object; the bitmap it returns is
+    // ours to delete.
+    let bitmap = unsafe { factory.GetImage(SIZE { cx: edge, cy: edge }, SIIGBF_ICONONLY) }.ok()?;
+    let pixels = bitmap_pixels(bitmap);
+    // SAFETY: the bitmap is not selected into any device context.
+    unsafe {
+        let _ = DeleteObject(HGDIOBJ(bitmap.0));
+    }
+    pixels.filter(|icon| !icon.is_blank())
+}
+
+fn bitmap_pixels(bitmap: HBITMAP) -> Option<IconPixels> {
+    let mut info = BITMAP::default();
+    let size = i32::try_from(size_of::<BITMAP>()).ok()?;
+    // SAFETY: `info` is a `BITMAP` of the size passed.
+    let read = unsafe { GetObjectW(HGDIOBJ(bitmap.0), size, Some((&raw mut info).cast())) };
+    if read == 0 {
+        return None;
+    }
+    let width = u32::try_from(info.bmWidth).ok()?;
+    let height = info.bmHeight.unsigned_abs();
+    let mut bgra = vec![0u8; usize::try_from(width * height * 4).ok()?];
+
+    let mut header = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: u32::try_from(size_of::<BITMAPINFOHEADER>()).ok()?,
+            biWidth: info.bmWidth,
+            // Negative for rows from the top down.
+            biHeight: -i32::try_from(height).ok()?,
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB.0,
+            ..BITMAPINFOHEADER::default()
+        },
+        ..BITMAPINFO::default()
+    };
+    // SAFETY: the screen DC is released below; `bgra` holds exactly
+    // `height` rows of 32-bit pixels as `header` describes.
+    let lines = unsafe {
+        let dc = GetDC(None);
+        let lines = GetDIBits(
+            dc,
+            bitmap,
+            0,
+            height,
+            Some(bgra.as_mut_ptr().cast()),
+            &raw mut header,
+            DIB_RGB_COLORS,
+        );
+        ReleaseDC(None, dc);
+        lines
+    };
+    if u32::try_from(lines).ok()? != height {
+        return None;
+    }
+    IconPixels::from_bgra(width, height, &bgra)
+}
+
+/// The app's display name, such as "Notepad".
+fn app_name(source: &AppSource) -> String {
+    if let Some(aumid) = &source.aumid
+        && let Some(name) = apps_folder_item(aumid).and_then(|item| display_name(&item))
+        && !name.eq_ignore_ascii_case(aumid)
+    {
+        return name;
+    }
+    if let Some(path) = &source.path {
+        if let Some(name) = file_description(path) {
+            return name;
+        }
+        if let Some(stem) = std::path::Path::new(path).file_stem() {
+            return stem.to_string_lossy().into_owned();
+        }
+    }
+    source.aumid.clone().unwrap_or_default()
+}
+
+/// The app's entry in the shell's Apps folder, where Start lists it.
+fn apps_folder_item(aumid: &str) -> Option<IShellItem> {
+    // SAFETY: the folder id is a valid static GUID and the name a valid
+    // wide string for the duration of the call.
+    unsafe {
+        SHCreateItemInKnownFolder(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, &HSTRING::from(aumid))
+    }
+    .ok()
+}
+
+fn file_item(path: &str) -> Option<IShellItem> {
+    // SAFETY: the path is a valid wide string for the duration of the call.
+    unsafe { SHCreateItemFromParsingName(&HSTRING::from(path), None) }.ok()
+}
+
+fn display_name(item: &IShellItem) -> Option<String> {
+    // SAFETY: the returned string is ours to free with `CoTaskMemFree`.
+    unsafe {
+        let name = item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?;
+        let text = name.to_string().ok();
+        CoTaskMemFree(Some(name.0.cast_const().cast()));
+        text.filter(|text| !text.trim().is_empty())
+    }
+}
+
+/// The "File description" from the executable's version resource, which
+/// is the name Task Manager shows.
+fn file_description(path: &str) -> Option<String> {
+    let path = HSTRING::from(path);
+    // SAFETY: `path` is a valid wide string; `data` is sized as the first
+    // call reports and outlives every pointer `VerQueryValueW` returns
+    // into it.
+    unsafe {
+        let size = GetFileVersionInfoSizeW(&path, None);
+        if size == 0 {
+            return None;
+        }
+        let mut data = vec![0u8; size as usize];
+        GetFileVersionInfoW(&path, None, size, data.as_mut_ptr().cast()).ok()?;
+
+        let mut languages = vec![(0x0409_u16, 0x04B0_u16), (0x0409, 0x04E4)];
+        let mut ptr: *mut c_void = std::ptr::null_mut();
+        let mut len = 0u32;
+        if VerQueryValueW(
+            data.as_ptr().cast(),
+            &HSTRING::from("\\VarFileInfo\\Translation"),
+            &raw mut ptr,
+            &raw mut len,
+        )
+        .as_bool()
+            && len >= 4
+        {
+            let pairs = std::slice::from_raw_parts(ptr.cast::<u16>(), (len / 2) as usize);
+            let found = pairs
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&[language, codepage]| (language, codepage));
+            languages.splice(0..0, found);
+        }
+
+        for (language, codepage) in languages {
+            let query = format!("\\StringFileInfo\\{language:04x}{codepage:04x}\\FileDescription");
+            let mut ptr: *mut c_void = std::ptr::null_mut();
+            let mut len = 0u32;
+            if VerQueryValueW(
+                data.as_ptr().cast(),
+                &HSTRING::from(query),
+                &raw mut ptr,
+                &raw mut len,
+            )
+            .as_bool()
+                && len > 0
+            {
+                let text = PCWSTR(ptr.cast()).to_string().ok()?;
+                let text = text.trim();
+                if !text.is_empty() {
+                    return Some(text.to_owned());
+                }
+            }
+        }
+        None
+    }
+}
+
+/// An open process handle with only the rights to ask about it.
+struct Process(HANDLE);
+
+impl Process {
+    fn open(pid: u32) -> Option<Self> {
+        // SAFETY: asking for limited query rights, which work for most
+        // processes, including elevated ones.
+        unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }
+            .ok()
+            .map(Self)
+    }
+
+    /// The AppUserModelID of a packaged app, or `None` for other apps.
+    fn aumid(&self) -> Option<String> {
+        let mut len = 0u32;
+        // SAFETY: the first call only reports the length needed; the
+        // second fills a buffer of exactly that length.
+        unsafe {
+            if GetApplicationUserModelId(self.0, &raw mut len, None) != ERROR_INSUFFICIENT_BUFFER {
+                return None;
+            }
+            let mut buffer = vec![0u16; len as usize];
+            if GetApplicationUserModelId(self.0, &raw mut len, Some(PWSTR(buffer.as_mut_ptr())))
+                != ERROR_SUCCESS
+            {
+                return None;
+            }
+            from_wide(&buffer)
+        }
+    }
+
+    fn image_path(&self) -> Option<String> {
+        let mut buffer = vec![0u16; 1024];
+        let mut len = u32::try_from(buffer.len()).ok()?;
+        // SAFETY: `len` holds the buffer's length and receives the length
+        // written.
+        unsafe {
+            QueryFullProcessImageNameW(
+                self.0,
+                PROCESS_NAME_WIN32,
+                PWSTR(buffer.as_mut_ptr()),
+                &raw mut len,
+            )
+        }
+        .ok()?;
+        from_wide(&buffer[..len as usize])
+    }
+}
+
+impl Drop for Process {
+    fn drop(&mut self) {
+        // SAFETY: the handle came from `OpenProcess` and is closed once.
+        unsafe {
+            let _ = CloseHandle(self.0);
+        }
+    }
+}
+
+/// The AppUserModelID set on the window itself, which store app frames
+/// and some desktop apps carry.
+fn window_aumid(hwnd: HWND) -> Option<String> {
+    // SAFETY: the property store is a live shell object; the value is
+    // cleared and the string freed before returning.
+    unsafe {
+        let store: IPropertyStore = SHGetPropertyStoreForWindow(hwnd).ok()?;
+        let mut value = store.GetValue(&PKEY_AppUserModel_ID).ok()?;
+        let text = PropVariantToStringAlloc(&raw const value);
+        let _ = PropVariantClear(&raw mut value);
+        let text = text.ok()?;
+        let aumid = text.to_string().ok();
+        CoTaskMemFree(Some(text.0.cast_const().cast()));
+        aumid.filter(|aumid| !aumid.trim().is_empty())
+    }
+}
+
+struct HostSearch {
+    frame_process: u32,
+    found: Option<u32>,
+}
+
+/// The process of the store app inside `frame`, if it is attached.
+fn hosted_app_process(frame: HWND, frame_process: u32) -> Option<u32> {
+    let mut search = HostSearch {
+        frame_process,
+        found: None,
+    };
+    // SAFETY: `find_core_window` only writes to `search`, which outlives
+    // the call.
+    unsafe {
+        let _ = EnumChildWindows(
+            Some(frame),
+            Some(find_core_window),
+            LPARAM(&raw mut search as isize),
+        );
+    }
+    search.found
+}
+
+unsafe extern "system" fn find_core_window(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    // SAFETY: `lparam` points to the `HostSearch` in `hosted_app_process`.
+    let search = unsafe { &mut *(lparam.0 as *mut HostSearch) };
+    if class_name(hwnd) == CORE_WINDOW_CLASS {
+        let mut pid = 0;
+        // SAFETY: `hwnd` came from the system; `pid` outlives the call.
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&raw mut pid)) };
+        if pid != 0 && pid != search.frame_process {
+            search.found = Some(pid);
+            return false.into();
+        }
+    }
+    true.into()
+}
+
+unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    // SAFETY: `lparam` points to the vector in `WindowLister::list`.
+    let handles = unsafe { &mut *(lparam.0 as *mut Vec<HWND>) };
+    handles.push(hwnd);
+    true.into()
+}
+
+fn is_cloaked(hwnd: HWND) -> bool {
+    let mut cloaked = 0u32;
+    // SAFETY: `cloaked` is a `u32` of the size passed.
+    unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED,
+            (&raw mut cloaked).cast(),
+            u32::try_from(size_of::<u32>()).unwrap_or(4),
+        )
+    }
+    .is_ok_and(|()| cloaked != 0)
+}
+
+fn class_name(hwnd: HWND) -> String {
+    let mut buffer = [0u16; 128];
+    // SAFETY: a stale handle makes the call fail and return 0.
+    let len = unsafe { GetClassNameW(hwnd, &mut buffer) };
+    String::from_utf16_lossy(&buffer[..usize::try_from(len).unwrap_or(0)])
+}
+
+fn window_title(hwnd: HWND) -> String {
+    // For windows of other processes these read the title the system keeps,
+    // without sending a message, so a hung app cannot block them.
+    // SAFETY: a stale handle makes the calls fail and return 0.
+    let len = unsafe { GetWindowTextLengthW(hwnd) };
+    let len = usize::try_from(len).unwrap_or(0).min(MAX_TITLE);
+    if len == 0 {
+        return String::new();
+    }
+    let mut buffer = vec![0u16; len + 1];
+    // SAFETY: as above.
+    let copied = unsafe { GetWindowTextW(hwnd, &mut buffer) };
+    String::from_utf16_lossy(&buffer[..usize::try_from(copied).unwrap_or(0)])
+}
+
+fn from_wide(buffer: &[u16]) -> Option<String> {
+    let end = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
+    let text = String::from_utf16_lossy(&buffer[..end]);
+    (!text.trim().is_empty()).then_some(text)
+}
+
+/// The id of a window. Handles only use their low 32 bits, sign-extended.
+fn window_id(hwnd: HWND) -> WindowId {
+    WindowId(hwnd.0 as isize as i64)
+}
+
+fn to_hwnd(window: WindowId) -> HWND {
+    HWND(window.0 as isize as *mut c_void)
+}

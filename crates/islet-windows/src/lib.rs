@@ -1,8 +1,14 @@
 //! Islet Windows integrations.
 //!
-//! Everything here uses documented Win32 and WinRT APIs on Islet's own
-//! windows only. Nothing is injected into or hooked in other processes.
+//! Everything here uses documented Win32 and WinRT APIs. Other apps'
+//! windows are only listed and sent the same requests their own title
+//! bar buttons send. Nothing is injected into or hooked in other
+//! processes.
 
+#[cfg(windows)]
+pub mod apps;
+#[cfg(windows)]
+pub mod apps_watch;
 #[cfg(windows)]
 pub mod battery;
 #[cfg(windows)]
