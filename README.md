@@ -9,12 +9,13 @@
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 [![Good first issues](https://img.shields.io/github/issues/flxnsee/islet/good%20first%20issue?label=good%20first%20issues&color=7057ff)](https://github.com/flxnsee/islet/labels/good%20first%20issue)
 
-**A lightweight, always-on-top island for Windows 10 and 11.**<br>
+**A lightweight island for Windows 10 and 11 that replaces the taskbar.**<br>
 It sits at the top of your screen as a small pill, springs open to show live
 activities (music, timers, battery, volume and brightness), and dresses up for the
 season all by itself.
 
 [What it does](#-what-it-does) ·
+[Taskbar](#-your-taskbar-up-top) ·
 [Seasonal themes](#-seasonal-themes) ·
 [Roadmap](#-roadmap) ·
 [Quick start](#-quick-start) ·
@@ -45,6 +46,26 @@ season all by itself.
 
 <img src="docs/readme/divider.svg" width="100%" alt="">
 
+## 🧭 Your taskbar, up top
+
+Islet is built to take over from the Windows taskbar, so the strip at the
+bottom of your screen can get out of the way. This is the next milestone.
+From the island you will be able to:
+
+- 🪟 **Switch apps:** see what's running, grouped by app, and switch to,
+  minimize or close any window, with live previews.
+- 📌 **Launch apps:** keep your favourites pinned, open the Start menu, or
+  search your installed apps from Islet's own launcher.
+- 🕒 **Glance at status:** the date and time, network, sound and battery,
+  with shortcuts to quick settings and the notification center.
+
+While Islet runs, the native taskbar is set to auto-hide, not removed, so it
+still slides in from the edge when you need another app's tray icon. Islet
+puts back your previous taskbar setting when it exits, and on the next launch
+after a crash. You can turn the takeover off at any time.
+
+<img src="docs/readme/divider.svg" width="100%" alt="">
+
 ## 🎨 Seasonal themes
 
 <img src="docs/readme/seasons.svg" width="100%" alt="Three islands in seasonal costumes: winter with a snow cap and a string of coloured lights, Halloween with a pumpkin and bats, and spring with daisies and falling petals. Coming soon.">
@@ -62,15 +83,16 @@ and tell us what you have in mind.
 
 ## 🧭 Roadmap
 
-<img src="docs/readme/roadmap.svg" width="100%" alt="A treasure map of the roadmap. 1 Foundations is done. 2 Live activities is in progress: media and battery have landed. Next come 3 Theme engine, 4 Polish and ship, and 5 Ecosystem.">
+<img src="docs/readme/roadmap.svg" width="100%" alt="A treasure map of the roadmap. 1 Foundations is done. 2 Live activities is in progress and most of it has landed. Next come 3 Taskbar, 4 Theme engine, 5 Polish and ship, and 6 Ecosystem.">
 
 | | Milestone | What's on the island |
 |---|---|---|
 | ✅ | **1 · Foundations** | Overlay window, click-through, spring animation, multi-monitor and DPI |
 | 📍 | **2 · Live activities** | ✓ media controls · ✓ battery · ✓ volume and brightness · ✓ fullscreen-aware · ✓ timers · mic and camera indicator |
-| 🔜 | **3 · Theme engine** | `theme.json`, date scheduler, particles, winter, Halloween and spring themes |
-| 🧰 | **4 · Polish and ship** | Settings window, launch at login, tray icon, installer, notification peek |
-| 🌱 | **5 · Ecosystem** | Widget plugins, theme gallery, community packs |
+| 🔜 | **3 · Taskbar** | Running apps, pinned apps, Start and app search, clock and status, window previews, taking over from the native taskbar |
+| 🎨 | **4 · Theme engine** | `theme.json`, date scheduler, particles, winter, Halloween and spring themes |
+| 🧰 | **5 · Polish and ship** | Settings window, launch at login, tray icon, installer, notification peek |
+| 🌱 | **6 · Ecosystem** | Widget plugins, theme gallery, community packs |
 
 The full, always-current checklist is in [AGENTS.md](AGENTS.md#3-features-and-roadmap).
 
