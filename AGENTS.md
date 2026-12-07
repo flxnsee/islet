@@ -120,7 +120,7 @@ Each item is one feature branch with at least one commit.
 ### Milestone 3: Taskbar
 Islet takes over the native taskbar's job. `feat/taskbar-takeover` comes last on purpose, so the native taskbar is only hidden once Islet can do its work.
 - [x] `feat/running-apps`: list open windows the way the taskbar does (grouped by app, with icons, attention flash), switch to, minimize, restore, and close them
-- [ ] `feat/pinned-apps`: pin, unpin, and reorder apps and launch them from the island
+- [x] `feat/pinned-apps`: pin, unpin, and reorder apps and launch them from the island
 - [ ] `feat/app-launcher`: Start button that opens the Start menu, plus a built-in launcher with search over installed apps
 - [ ] `feat/clock-status`: date and time, network, sound, and battery status, with quick settings and notification center shortcuts
 - [ ] `feat/window-previews`: live window thumbnails for running apps

@@ -96,3 +96,13 @@ project uses [Semantic Versioning](https://semver.org/).
   (`islet-windows` apps, `islet-core` apps). In the `?demo` page, `w`
   opens a window and `a` asks for attention, and themes can recolour the
   page with `--apps-*`.
+- Pinned apps: pin a running app from its right-click sheet, or drag it
+  in among the pins. Pinned apps lead the row in the order you choose,
+  with no dot until they run. Click a pin to start its app, middle-click
+  or Shift-click any app to open a new window, drag pins to reorder them,
+  and unpin from the sheet, which also opens for pins that are not
+  running. Apps start through their Apps folder entry, which store apps
+  need, or else their executable. Pins are saved to `pins.json` in
+  Islet's config folder (`%APPDATA%\app.islet.desktop`); a file that
+  cannot be read is kept as `pins.json.bak` (`islet-core` pins,
+  `islet-windows` apps). The `?demo` page starts with two pins.
