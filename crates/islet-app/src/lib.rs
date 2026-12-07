@@ -5,6 +5,7 @@ mod fullscreen;
 mod hit_area;
 mod level;
 mod media;
+mod privacy;
 mod timer;
 mod window;
 
@@ -27,6 +28,7 @@ pub fn run() -> anyhow::Result<()> {
         .manage(level::Levels::default())
         .manage(fullscreen::Fullscreen::default())
         .manage(timer::Timers::default())
+        .manage(privacy::Privacy::default())
         .invoke_handler(tauri::generate_handler![
             hit_area::set_hit_area,
             media::media_state,
@@ -34,6 +36,7 @@ pub fn run() -> anyhow::Result<()> {
             battery::battery_state,
             timer::timer_state,
             timer::timer_command,
+            privacy::privacy_state,
         ])
         .setup(|app| {
             window::show_island(app.handle())?;
@@ -41,6 +44,7 @@ pub fn run() -> anyhow::Result<()> {
             battery::start(app.handle());
             level::start(app.handle());
             timer::start(app.handle());
+            privacy::start(app.handle());
             Ok(())
         })
         .run(tauri::generate_context!())
