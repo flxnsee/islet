@@ -28,9 +28,9 @@ pill. The two talk through Tauri commands.
 
 | Crate | What lives there | Runs on |
 |---|---|---|
-| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), and the countdown, stopwatch and Pomodoro timer (`timer.rs`). Pure functions with unit tests. | any OS |
-| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), built-in display brightness notifications (`brightness.rs`), and fullscreen app notifications from the shell, with showing and hiding the island without focus (`fullscreen.rs`). Never hooks or injects into other processes. | Windows |
-| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `level-changed` event (`level.rs`), hiding the island behind fullscreen apps (`fullscreen.rs`), and the `timer-changed` event with the `timer_state` and `timer_command` commands (`timer.rs`). Window settings live in `tauri.conf.json`. | Windows |
+| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), the countdown, stopwatch and Pomodoro timer (`timer.rs`), and the privacy model that names apps using the camera or microphone and decides when to pop up (`privacy.rs`). Pure functions with unit tests. | any OS |
+| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), built-in display brightness notifications (`brightness.rs`) fullscreen app notifications from the shell, with showing and hiding the island without focus (`fullscreen.rs`), and camera and microphone use from the capability access records in the registry (`privacy.rs`). Never hooks or injects into other processes. | Windows |
+| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `level-changed` event (`level.rs`), hiding the island behind fullscreen apps (`fullscreen.rs`), the `timer-changed` event with the `timer_state` and `timer_command` commands (`timer.rs`), and the `privacy-changed` event with the `privacy_state` command (`privacy.rs`). Window settings live in `tauri.conf.json`. | Windows |
 
 Rule of thumb: if logic can be written without calling Windows, it belongs in
 `islet-core` where it is easy to test. `islet-windows` should stay a thin,
@@ -58,6 +58,9 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/timer.ts` | Listens for timer changes from Rust, merges them by revision, counts on locally from when each arrived, and formats the clock and labels. Sends timer commands. |
 | `ui/src/timerView.ts` | The timer activity: ring and time when collapsed; ring, time, label and controls, or the presets, when expanded; and the popup. |
 | `ui/src/timerDemo.ts` | Development only: a stand-in timer for `?demo` that runs a second per minute. |
+| `ui/src/privacy.ts` | Listens for camera and microphone use from Rust, merges it by revision, and words the indicator and popup. |
+| `ui/src/privacyView.ts` | The privacy indicator dots and the popup naming the app that started. |
+| `ui/src/privacyDemo.ts` | Development only: in `?demo`, `m`, `v` and `n` start and stop a fake voice chat, video call and browser. |
 | `ui/src/activity.ts` | Picks what the collapsed pill shows (a timer before media) and the expanded pill's pages, plus the page dots. |
 | `ui/src/main.ts` | Wires it together. A click dismisses a popup, and otherwise opens or closes the pill; the wheel moves between pages. |
 
@@ -150,6 +153,31 @@ boring layer, and `islet-app` wires the two together.
    expanded pill has a page per activity, with the timer page always
    there so a timer can be started from its presets; the wheel or the page
    dots switch pages. An alert shows the `timer` banner for 8 seconds.
+
+## How the privacy indicator works
+
+1. For every app that uses the camera or microphone, Windows records the
+   start and stop time of its last use under
+   `Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore`,
+   in a `webcam` or `microphone` key: packaged apps by package family,
+   desktop apps under `NonPackaged` by executable path with `#` for `\`.
+   `HKCU` holds the user's apps and `HKLM` system services. An app is
+   using the sensor while its stop time is 0. The registry functions are
+   documented; this layout is not formally documented, but it is what the
+   Windows privacy settings page reads and has been stable since Windows
+   10 version 1903.
+2. `islet-windows` opens those keys on one worker thread and asks
+   `RegNotifyChangeKeyValue` to signal an event on any change below them,
+   then sleeps in `WaitForMultipleObjects`. After a change it waits 100 ms
+   for the rest of the burst, arms the notification again, and reads every
+   record once. Desktop apps are named from the `FileDescription` in their
+   version info, programs under the Windows folder as "Windows", and the
+   rest from their file or package name.
+3. `islet-core`'s `PrivacyState` reports only real changes, with the apps
+   that just started. The first reading never pops up.
+4. `islet-app` gives each change a revision and emits `privacy-changed`.
+5. The UI shows a dot per sensor in use, and on a start shows the
+   `privacy` banner for 3 seconds. The dots hide while any banner is up.
 
 ## How click-through works
 

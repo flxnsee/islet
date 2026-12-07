@@ -83,7 +83,8 @@
   </g>
   <text class="hand" x="317" y="88" font-size="17" fill="#e03131" transform="rotate(-6 317 88)">you are here!</text>
   <text class="hand label" x="255" y="212">2 · live activities</text>
-  <text class="hand note" x="255" y="234" fill="#e03131">most of it landed</text>
+  <text class="hand note" x="255" y="234" fill="#2f9e44">all done!</text>
+  <path d="M197,228 l7,7 l13,-15" class="ink" stroke="#2f9e44" stroke-width="3.5"/>
 
   <!-- island 3: taskbar -->
   <g transform="translate(410 246)" filter="url(#rough)">

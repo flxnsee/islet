@@ -651,6 +651,124 @@ body {
   text-overflow: ellipsis;
 }
 
+/* Privacy indicator. Themes may override these. */
+:root {
+  --privacy-camera: #30d158;
+  --privacy-microphone: #ff9f0a;
+  --privacy-text: #fff;
+  --privacy-subtext: rgb(255 255 255 / 60%);
+}
+
+/*
+ * A dot per sensor in use, centred in the collapsed pill, where the
+ * compact activities leave room, and at the top of the expanded one.
+ * Banners carry their own text, so the dots step aside for them.
+ */
+.privacy-dots {
+  position: absolute;
+  top: calc(50% - 3px);
+  left: 50%;
+  display: flex;
+  gap: 4px;
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--media-fade) ease,
+    top var(--media-fade) ease;
+}
+
+.privacy-dots[hidden] {
+  display: none;
+}
+
+.pill[data-state="collapsed"] .privacy-dots,
+.pill[data-state="expanded"] .privacy-dots {
+  opacity: 1;
+}
+
+.pill[data-state="expanded"] .privacy-dots {
+  top: 7px;
+}
+
+.privacy-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--privacy-tone);
+  box-shadow: 0 0 6px var(--privacy-tone);
+}
+
+.privacy-dots i[data-sensor="camera"],
+.privacy-banner[data-sensor="camera"] {
+  --privacy-tone: var(--privacy-camera);
+}
+
+.privacy-dots i[data-sensor="microphone"],
+.privacy-banner[data-sensor="microphone"] {
+  --privacy-tone: var(--privacy-microphone);
+}
+
+/* Popup naming the app that just started, laid out at the banner size. */
+.privacy-banner {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--pill-banner-width);
+  height: var(--pill-banner-height);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px 0 14px;
+  color: var(--privacy-text);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--media-fade) ease;
+}
+
+.pill[data-state="banner"][data-banner="privacy"] .privacy-banner {
+  opacity: 1;
+}
+
+.privacy-banner-left {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--privacy-tone);
+}
+
+.privacy-icon {
+  display: grid;
+  place-items: center;
+}
+
+.privacy-icon svg {
+  width: 16px;
+  height: 16px;
+  fill: currentcolor;
+}
+
+.privacy-icon .stroke {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6px;
+  stroke-linecap: round;
+}
+
+.privacy-apps {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--privacy-subtext);
+}
+
 /* Page dots at the bottom of the expanded pill. */
 .pages {
   position: absolute;
@@ -706,7 +824,9 @@ body {
   .battery,
   .battery-level,
   .level,
-  .level-fill {
+  .level-fill,
+  .privacy-dots,
+  .privacy-banner {
     transition: none;
   }
 

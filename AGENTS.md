@@ -114,7 +114,7 @@ Each item is one feature branch with at least one commit.
 - [x] `feat/battery-widget`: battery level and charging popup
 - [x] `feat/volume-popup`: volume and brightness change popups
 - [x] `feat/timer-widget`: timer, stopwatch, Pomodoro
-- [ ] `feat/privacy-indicator`: mic and camera in-use indicator
+- [x] `feat/privacy-indicator`: mic and camera in-use indicator
 - [x] `feat/fullscreen-aware`: auto-hide for fullscreen apps and games
 
 ### Milestone 3: Taskbar
