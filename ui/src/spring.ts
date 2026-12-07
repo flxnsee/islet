@@ -8,11 +8,11 @@ export interface SpringConfig {
   mass: number;
 }
 
-/** Snappy with a small, visible overshoot (damping ratio 0.75). */
-export const EXPAND: SpringConfig = { stiffness: 400, damping: 30, mass: 1 };
+/** Settles with a whisper of overshoot: the line growing, things moving. */
+export const SOFT: SpringConfig = { stiffness: 230, damping: 23, mass: 1 };
 
-/** Quick and nearly without bounce (damping ratio about 0.9). */
-export const COLLAPSE: SpringConfig = { stiffness: 500, damping: 40, mass: 1 };
+/** A little bounce: icons, buttons and small things popping in. */
+export const POP: SpringConfig = { stiffness: 420, damping: 19, mass: 1 };
 
 /** Fixed integration step. Small enough to stay stable for stiff springs. */
 const SUBSTEP = 1 / 240;
@@ -103,4 +103,55 @@ export class Spring {
     }
     return this.atRest;
   }
+}
+
+/** A spring's motion from 0 to 1, as a CSS easing, and how long it takes. */
+export interface SpringEasing {
+  /** A CSS `linear()` easing that traces the spring, overshoot included. */
+  easing: string;
+  /** Milliseconds until the spring has settled. */
+  duration: number;
+}
+
+/**
+ * The easing is simulated over this distance, so the rest thresholds of
+ * {@link Spring} are tiny compared with the motion.
+ */
+const EASING_DISTANCE = 1000;
+
+/** Closer than this to the end, and slower than {@link EASING_REST_SPEED}, counts as settled. */
+const EASING_REST_DISTANCE = 1.5;
+const EASING_REST_SPEED = 20;
+
+/** Points in the `linear()` curve: enough to trace an overshoot smoothly. */
+const EASING_POINTS = 60;
+
+/** Longest easing produced, in seconds, for springs that barely settle. */
+const EASING_LIMIT = 3;
+
+/**
+ * Turns a spring into a CSS easing, so CSS transitions and Web Animations
+ * move with the same physics as {@link Spring} without a frame loop.
+ */
+export function springEasing(config: SpringConfig): SpringEasing {
+  const spring = new Spring(0, config);
+  spring.setTarget(EASING_DISTANCE);
+  const samples = [0];
+  let time = 0;
+  while (time < EASING_LIMIT) {
+    spring.step(SUBSTEP);
+    time += SUBSTEP;
+    samples.push(spring.value / EASING_DISTANCE);
+    const left = Math.abs(spring.value - EASING_DISTANCE);
+    if (left < EASING_REST_DISTANCE && Math.abs(spring.velocity) < EASING_REST_SPEED) {
+      break;
+    }
+  }
+  const points: number[] = [];
+  for (let i = 0; i <= EASING_POINTS; i++) {
+    const at = Math.round((i / EASING_POINTS) * (samples.length - 1));
+    const value = i === EASING_POINTS ? 1 : (samples[at] ?? 1);
+    points.push(Math.round(value * 10_000) / 10_000);
+  }
+  return { easing: `linear(${points.join(", ")})`, duration: Math.round(time * 1000) };
 }

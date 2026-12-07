@@ -20,7 +20,7 @@ const TOP_MARGIN: f64 = 8.0;
 ///
 /// The window starts hidden (see `tauri.conf.json`) so it never flashes at
 /// the default position, and starts fully click-through until the UI reports
-/// where the pill is.
+/// where the island is.
 ///
 /// # Errors
 ///
@@ -81,8 +81,8 @@ fn follow_display_change(app: &AppHandle, change: DisplayChange) {
     tracing::debug!(?change, "displays changed");
     let result = island_window(app).and_then(|window| {
         place(&window)?;
-        // The pill's CSS bounds stay the same when the scale changes, so the
-        // UI does not report them again. Convert them for the new scale here.
+        // The island's CSS bounds stay the same when the scale changes, so
+        // the UI does not report them again. Convert them for the new scale.
         crate::hit_area::reapply(&window)
     });
     if let Err(err) = result {

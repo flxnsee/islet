@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { COLLAPSE, EXPAND, Spring, type SpringConfig } from "./spring";
+import { POP, SOFT, Spring, type SpringConfig, springEasing } from "./spring";
+
+/** Snappy with a small, visible overshoot (damping ratio 0.75). */
+const EXPAND: SpringConfig = { stiffness: 400, damping: 30, mass: 1 };
+
+/** Quick and nearly without bounce (damping ratio about 0.9). */
+const COLLAPSE: SpringConfig = { stiffness: 500, damping: 40, mass: 1 };
 
 const FRAME = 1 / 60;
 
@@ -114,5 +120,47 @@ describe("Spring", () => {
       expect(() => new Spring(0, config)).toThrow(RangeError);
       expect(() => new Spring(0, EXPAND).setTarget(1, config)).toThrow(RangeError);
     }
+  });
+});
+
+describe("springEasing", () => {
+  const points = (easing: string): number[] =>
+    easing
+      .replace(/^linear\(|\)$/g, "")
+      .split(",")
+      .map(Number);
+
+  it("runs from 0 to 1 as a CSS linear() curve", () => {
+    const { easing } = springEasing(SOFT);
+    expect(easing.startsWith("linear(")).toBe(true);
+    const values = points(easing);
+    expect(values[0]).toBe(0);
+    expect(values.at(-1)).toBe(1);
+    expect(values.every(Number.isFinite)).toBe(true);
+  });
+
+  it("overshoots a little for a soft spring and more for a bouncy one", () => {
+    const soft = Math.max(...points(springEasing(SOFT).easing));
+    const pop = Math.max(...points(springEasing(POP).easing));
+    expect(soft).toBeGreaterThan(1);
+    expect(soft).toBeLessThan(1.05);
+    expect(pop).toBeGreaterThan(soft);
+  });
+
+  it("never overshoots a critically damped spring", () => {
+    const critical = { stiffness: 400, damping: 40, mass: 1 };
+    expect(Math.max(...points(springEasing(critical).easing))).toBeLessThanOrEqual(1);
+  });
+
+  it("lasts as long as the spring takes to settle", () => {
+    const soft = springEasing(SOFT).duration;
+    expect(soft).toBeGreaterThan(400);
+    expect(soft).toBeLessThan(1000);
+    const slow = springEasing({ stiffness: 60, damping: 8, mass: 1 }).duration;
+    expect(slow).toBeGreaterThan(soft);
+  });
+
+  it("stops at a limit for a spring that barely settles", () => {
+    expect(springEasing({ stiffness: 100, damping: 0, mass: 1 }).duration).toBe(3000);
   });
 });

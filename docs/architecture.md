@@ -8,12 +8,14 @@ something. The planned architecture and the theme format draft are in
 
 Islet is a [Tauri 2](https://tauri.app/) app: a Rust process owns a single
 transparent, always-on-top window, and a web UI inside that window draws the
-pill. The two talk through Tauri commands.
+island: one soft line at the top of the screen. The two talk through Tauri
+commands.
 
 ```
 ┌──────────────────────── island window (WebView2) ────────────────────────┐
 │  ui/  TypeScript + CSS                                                   │
-│    main.ts ── Pill (pill.ts) ── Spring (spring.ts)                       │
+│    main.ts ── line views (appsView.ts, clock.ts, capsules, popups)       │
+│       ├──── motion.ts ── springEasing (spring.ts)                        │
 │       └──── trackHitArea (hitArea.ts) ──┐                                │
 └─────────────────────────────────────────┼────────────────────────────────┘
                                           │ invoke("set_hit_area", …)
@@ -28,7 +30,7 @@ pill. The two talk through Tauri commands.
 
 | Crate | What lives there | Runs on |
 |---|---|---|
-| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the pill's bounds into a physical-pixel hit area (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), the countdown, stopwatch and Pomodoro timer (`timer.rs`), the privacy model that names apps using the camera or microphone and decides when to pop up (`privacy.rs`), the running apps model that lists windows by the taskbar's rules, groups them by app and decides what a click does (`apps.rs`), pinned apps and the pins file (`pins.rs`), and a small PNG encoder for app icons (`icon.rs`). Pure functions with unit tests. | any OS |
+| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the bounds of the island's shapes into physical-pixel hit areas (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), the countdown, stopwatch and Pomodoro timer (`timer.rs`), the privacy model that names apps using the camera or microphone and decides when to pop up (`privacy.rs`), the running apps model that lists windows by the taskbar's rules, groups them by app and decides what a click does (`apps.rs`), pinned apps and the pins file (`pins.rs`), and a small PNG encoder for app icons (`icon.rs`). Pure functions with unit tests. | any OS |
 | `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), built-in display brightness notifications (`brightness.rs`) fullscreen app notifications from the shell, with showing and hiding the island without focus (`fullscreen.rs`), camera and microphone use from the capability access records in the registry (`privacy.rs`), listing other apps' windows with their app, name and icon, switching to, minimizing or closing them, and starting apps (`apps.rs`), and following window changes through the shell hook and out-of-context window events, with the pinned apps (`apps_watch.rs`). Never hooks or injects into other processes. | Windows |
 | `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `level-changed` event (`level.rs`), hiding the island behind fullscreen apps (`fullscreen.rs`), the `timer-changed` event with the `timer_state` and `timer_command` commands (`timer.rs`), the `privacy-changed` event with the `privacy_state` command (`privacy.rs`), and the `apps-changed` event with the `apps_state`, `apps_command` and `app_icon` commands, with pins saved in the config folder (`apps.rs`). Window settings live in `tauri.conf.json`. | Windows |
 
@@ -40,32 +42,41 @@ boring layer, and `islet-app` wires the two together.
 
 | File | Role |
 |---|---|
-| `ui/index.html` | The single `#island` element. |
-| `ui/src/style.css` | Pill look and sizes as CSS custom properties, so themes can override them. |
-| `ui/src/spring.ts` | A small damped-spring simulation with fixed substeps. `EXPAND` and `COLLAPSE` are the two presets. |
-| `ui/src/pill.ts` | The `Pill` class: reads target shapes from CSS, drives width, height and radius with springs, and honors `prefers-reduced-motion`. |
-| `ui/src/hitArea.ts` | Watches the pill's size and reports it to Rust at most once per frame. Does nothing outside Tauri, so the UI also runs in a normal browser. |
+| `ui/index.html` | The line (`#line`) with its app row, slots for the media, timer and popup capsules and the clock, plus the dropdown and tooltip. |
+| `ui/src/style.css` | The look: pastel tints, the line, notches, capsules and dropdowns, with colours and easings as CSS custom properties so themes can override them. Follows the system's light or dark mode. |
+| `ui/src/spring.ts` | A small damped-spring simulation with fixed substeps, `SOFT` and `POP` presets, and `springEasing`, which turns a spring into a CSS `linear()` easing. |
+| `ui/src/motion.ts` | Shared motion: easings published as CSS properties, keyed rows whose items spring in and out (`reconcile`), slots that swap content while springing to the new width (`morph`), rolling digits, icon swaps, and a frame loop that only runs while something moves. Honors `prefers-reduced-motion`. |
+| `ui/src/notch.ts` | The notch dividers: a mask that bites two semicircles out of the line at each `.sep` and follows them as they move. |
+| `ui/src/tooltip.ts` | One tooltip bubble for everything marked `data-tip`, gliding from item to item. |
+| `ui/src/dropdown.ts` | The dropdown under the line: grows out of the item that opened it, closes on a click elsewhere in the island or when the pointer has left the island for a moment. |
+| `ui/src/popup.ts` | The popup slot: a tinted capsule that springs in for a few seconds; a new one crossfades over the last, the same one updates in place. |
+| `ui/src/icons.ts` | The island's own stroke icons, plus the volume and battery glyphs. |
+| `ui/src/hitArea.ts` | Reports the line, an open dropdown and the tooltip, each with room for its shadow, to Rust at most once per frame. Does nothing outside Tauri, so the UI also runs in a normal browser. |
+| `ui/src/clock.ts` | The clock at the end of the line, redrawn on the minute, with status marks beside it; its dropdown shows the date and quick timers. |
 | `ui/src/media.ts` | Listens for media changes from Rust and merges them by revision, since the first `media_state` reply can arrive after newer events. Sends transport commands. |
-| `ui/src/nowPlaying.ts` | The media activity inside the pill: art and level meter when collapsed, art, text and buttons when expanded. |
+| `ui/src/nowPlaying.ts` | The media capsule: art, title and level meter, swapping to previous, play/pause and next on hover. |
 | `ui/src/mediaDemo.ts` | Development only: a fake media session for `http://localhost:1420/?demo`. |
-| `ui/src/banner.ts` | The `Banner` class: shows a short popup in the pill's `banner` shape, then returns to the shape the pill had before. |
 | `ui/src/battery.ts` | Listens for battery changes from Rust, merges them by revision, and picks the popup's label, colour and duration. |
-| `ui/src/batteryView.ts` | The battery popup: status label, charge and battery icon. |
+| `ui/src/batteryView.ts` | The battery mark beside the clock and the battery popup: icon, status and charge. |
 | `ui/src/batteryDemo.ts` | Development only: in `?demo`, `c` toggles the charger, `f` finishes charging, `l` and `k` drop to low and critical. |
 | `ui/src/level.ts` | Listens for volume and brightness changes from Rust and picks the popup's icon, bar and text. |
-| `ui/src/levelView.ts` | The volume and brightness popup: icon, level bar and percentage. |
+| `ui/src/levelView.ts` | The volume and brightness popup: icon, a bar that springs to the level, and a rolling number. |
 | `ui/src/levelDemo.ts` | Development only: in `?demo`, the arrow keys and `m` change the volume, `[` and `]` the brightness. |
 | `ui/src/timer.ts` | Listens for timer changes from Rust, merges them by revision, counts on locally from when each arrived, and formats the clock and labels. Sends timer commands. |
-| `ui/src/timerView.ts` | The timer activity: ring and time when collapsed; ring, time, label and controls, or the presets, when expanded; and the popup. |
+| `ui/src/timerView.ts` | The timer capsule: ring and rolling time, tinted by the kind of timer, swapping to pause, next phase and stop on hover; and the alert popup. |
 | `ui/src/timerDemo.ts` | Development only: a stand-in timer for `?demo` that runs a second per minute. |
 | `ui/src/privacy.ts` | Listens for camera and microphone use from Rust, merges it by revision, and words the indicator and popup. |
-| `ui/src/privacyView.ts` | The privacy indicator dots and the popup naming the app that started. |
+| `ui/src/privacyView.ts` | The privacy dots beside the clock and the popup naming the app that started. |
 | `ui/src/privacyDemo.ts` | Development only: in `?demo`, `m`, `v` and `n` start and stop a fake voice chat, video call and browser. |
 | `ui/src/apps.ts` | Listens for running and pinned apps from Rust, merges them by revision, lays out the row (pins first), works out what a drop does, loads each app's icon once, and picks tooltips and window labels. Sends app commands. |
-| `ui/src/appsView.ts` | The apps page: a row of pinned and running app icons with running dots and drag to reorder, the sheet that steps through one app's windows and pins or unpins it, and the attention popup. |
+| `ui/src/appsView.ts` | The app row in the line: pinned and running icons that spring in and out, a highlight that glides to the app in front, drag to reorder, the dropdown of an app's windows with minimize, close, new window and pin, and the attention popup. |
 | `ui/src/appsDemo.ts` | Development only: stand-in apps for `?demo`, two of them pinned; `w` opens a window, `a` makes the chat app ask for attention. |
-| `ui/src/activity.ts` | Picks what the collapsed pill shows (a timer before media) and the expanded pill's pages (apps, media, timer), plus the page dots. |
-| `ui/src/main.ts` | Wires it together. A click dismisses a popup, and otherwise opens or closes the pill; the wheel moves between pages. |
+| `ui/src/main.ts` | Wires it together, keeps the notches and the hit area on the moving line, and routes alerts to the popup slot. |
+
+`docs/design/islet-redesign.html` is the interactive prototype the line was
+designed in. Open it through `npm run dev` at
+`http://localhost:1420/@fs/<path to the repo>/docs/design/islet-redesign.html`
+to try every state; its search field is a preview of the app launcher.
 
 ## How now playing works
 
@@ -94,8 +105,8 @@ boring layer, and `islet-app` wires the two together.
    power. Low warnings show once per discharge and re-arm after charging or
    climbing 5 points, and the first reading never alerts.
 3. `islet-app` gives each change a revision and emits `battery-changed`.
-4. On an alert the UI shows the battery banner for 3 seconds (5 for
-   warnings), then returns the pill to its previous shape.
+4. The battery mark beside the clock follows every change. On an alert the
+   UI pops up the battery capsule for 3 seconds (5 for warnings).
 
 ## How the volume and brightness popup works
 
@@ -111,8 +122,8 @@ boring layer, and `islet-app` wires the two together.
    device switch silently, and reports only whole-percent or mute changes.
 4. `islet-app` emits each change as `level-changed`. There is no state
    command, since nothing shows until the next change.
-5. The UI shows the `level` banner and restarts its 1.5 second timer on
-   every change, so holding a key keeps it up.
+5. The UI pops up the level capsule and restarts its 1.5 second timer on
+   every change, updating it in place, so holding a key keeps it up.
 
 ## How fullscreen awareness works
 
@@ -152,10 +163,9 @@ boring layer, and `islet-app` wires the two together.
 3. Rust never sends a change per second. Each payload carries the time
    counted so far, and the UI counts on from when it arrived, redrawing
    only when the shown second changes.
-4. The collapsed pill shows a running or paused timer ahead of media. The
-   expanded pill has a page per activity, with the timer page always
-   there so a timer can be started from its presets; the wheel or the page
-   dots switch pages. An alert shows the `timer` banner for 8 seconds.
+4. A running or paused timer is a capsule in the line, next to media.
+   Timers start from the presets in the clock's dropdown. An alert pops up
+   the timer capsule for 8 seconds.
 
 ## How the privacy indicator works
 
@@ -179,8 +189,8 @@ boring layer, and `islet-app` wires the two together.
 3. `islet-core`'s `PrivacyState` reports only real changes, with the apps
    that just started. The first reading never pops up.
 4. `islet-app` gives each change a revision and emits `privacy-changed`.
-5. The UI shows a dot per sensor in use, and on a start shows the
-   `privacy` banner for 3 seconds. The dots hide while any banner is up.
+5. The UI shows a dot per sensor in use beside the clock, and on a start
+   pops up the privacy capsule for 3 seconds.
 
 ## How running apps work
 
@@ -242,7 +252,7 @@ boring layer, and `islet-app` wires the two together.
    appeared. Dragging an icon moves a pin among the pins, or pins a
    running app dropped among them.
 5. A click on a pinned app that is not running, a middle or Shift click,
-   and the sheet's new window button start the app with `ShellExecuteEx`:
+   and the menu's new window button start the app with `ShellExecuteEx`:
    through `shell:AppsFolder\<AppUserModelID>` when Start lists the app
    (the only way to start a store app), or else its executable, in its
    own folder. Like switching windows, this runs right after the user's
@@ -250,17 +260,20 @@ boring layer, and `islet-app` wires the two together.
 
 ## How click-through works
 
-The window is bigger than the pill so the pill has room to grow. Only the
-pill should catch the mouse:
+The window is bigger than the line so the line has room to grow and to open
+dropdowns under it. Only what is drawn should catch the mouse:
 
 1. On startup, `window::show_island` places the window at the top center of
    the primary monitor and clears its region, so the whole window lets clicks
    through while the UI loads.
-2. When the pill appears or changes size, `trackHitArea` calls the
-   `set_hit_area` command with the pill's bounds in CSS pixels.
-3. `islet-core` converts those to a rounded rectangle in physical pixels,
+2. Whenever the line, a dropdown or the tooltip appears, moves or changes
+   size, `trackHitArea` calls the `set_hit_area` command with their
+   bounds in CSS pixels, each with a few pixels of room for its shadow,
+   since the region also clips what is drawn.
+3. `islet-core` converts each to a rounded rectangle in physical pixels,
    using the window's DPI scale.
-4. `islet-windows` applies it with `SetWindowRgn`. Windows only delivers
+4. `islet-windows` joins them into one region with `CombineRgn` and applies
+   it with `SetWindowRgn`. Windows only delivers
    mouse input inside the region, so clicks elsewhere reach the apps below.
    There is no polling and no input hook, so this costs nothing while idle.
 5. When monitors, resolutions or DPI scales change, `display.rs` reports it,

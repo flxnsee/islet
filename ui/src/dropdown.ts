@@ -1,0 +1,185 @@
+import { OUT, animate } from "./motion";
+
+/** Space between the line and a dropdown. */
+const GAP = 8;
+
+/** Space kept between a dropdown and the edges of the window. */
+const EDGE = 8;
+
+/**
+ * How long the pointer may be outside the island before an open dropdown
+ * closes. The window never takes focus, so a click on another app does
+ * not reach it; leaving is the signal instead, with time to come back.
+ */
+const LEAVE_DELAY = 700;
+
+/**
+ * A small panel that opens under an item of the line: an app's windows,
+ * or the date and timers under the clock. One is open at a time.
+ *
+ * It grows out of the item that opened it, its rows follow one after
+ * another, and it closes on a click elsewhere in the island or when the
+ * pointer has left the island for a moment.
+ */
+export class Dropdown {
+  private readonly el: HTMLElement;
+  private readonly line: HTMLElement;
+  private readonly onChange: () => void;
+  private current: string | null = null;
+  private anchor: HTMLElement | null = null;
+  private signature = "";
+  private closing: Animation | null = null;
+  private leaveTimer: ReturnType<typeof setTimeout> | undefined;
+  private touched = 0;
+
+  /**
+   * @param el the dropdown element.
+   * @param line the line it opens under.
+   * @param onChange called when it opens, changes size or closes.
+   */
+  constructor(el: HTMLElement, line: HTMLElement, onChange: () => void) {
+    this.el = el;
+    this.line = line;
+    this.onChange = onChange;
+
+    document.addEventListener("pointerdown", (event) => {
+      const target = event.target;
+      if (!(target instanceof Node)) {
+        return;
+      }
+      if (el.contains(target)) {
+        this.touched = performance.now();
+      } else if (this.anchor === null || !this.anchor.contains(target)) {
+        this.close();
+      }
+    });
+    document.addEventListener("pointerout", (event) => {
+      if (event.relatedTarget === null && this.current !== null) {
+        clearTimeout(this.leaveTimer);
+        this.leaveTimer = setTimeout(() => this.close(), LEAVE_DELAY);
+      }
+    });
+    document.addEventListener("pointerover", () => clearTimeout(this.leaveTimer));
+    new ResizeObserver(() => onChange()).observe(el);
+  }
+
+  /** What is open, as the key it was opened with, or `null`. */
+  get key(): string | null {
+    return this.current;
+  }
+
+  /** The dropdown element, while it is open. */
+  get element(): HTMLElement | null {
+    return this.current === null ? null : this.el;
+  }
+
+  /** Milliseconds since the dropdown was last clicked. */
+  sinceTouched(): number {
+    return performance.now() - this.touched;
+  }
+
+  /**
+   * Opens under `anchor`, filled by `fill`, replacing whatever was open.
+   * `signature` describes the content, so {@link refresh} can skip
+   * rebuilding it when nothing changed.
+   */
+  open(key: string, anchor: HTMLElement, signature: string, fill: (el: HTMLElement) => void): void {
+    this.closing?.cancel();
+    this.closing = null;
+    this.anchor?.classList.remove("open");
+    this.current = key;
+    this.anchor = anchor;
+    this.signature = signature;
+    anchor.classList.add("open");
+    this.el.replaceChildren();
+    fill(this.el);
+    this.el.classList.add("on");
+    this.place();
+
+    animate(this.el, [
+      { opacity: 0, transform: "translateY(-6px) scale(0.93)", filter: "blur(4px)" },
+      { opacity: 1, transform: "none", filter: "blur(0)" },
+    ]);
+    [...this.el.children].forEach((child, i) => {
+      animate(
+        child,
+        [
+          { opacity: 0, transform: "translateY(-6px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { delay: 50 + i * 35, fill: "backwards" },
+      );
+    });
+    this.onChange();
+  }
+
+  /** Rebuilds the open dropdown in place, without animating, if `signature` changed. */
+  refresh(signature: string, fill: (el: HTMLElement) => void): void {
+    if (this.current === null || signature === this.signature) {
+      return;
+    }
+    this.signature = signature;
+    this.el.replaceChildren();
+    fill(this.el);
+    this.place();
+    this.onChange();
+  }
+
+  /** Opens `key`, or closes it if it is the one open. */
+  toggle(key: string, anchor: HTMLElement, signature: string, fill: (el: HTMLElement) => void): void {
+    if (this.current === key) {
+      this.close();
+    } else {
+      this.open(key, anchor, signature, fill);
+    }
+  }
+
+  close(): void {
+    clearTimeout(this.leaveTimer);
+    if (this.current === null) {
+      return;
+    }
+    this.current = null;
+    this.anchor?.classList.remove("open");
+    this.anchor = null;
+    const fade = animate(
+      this.el,
+      [
+        { opacity: 1, transform: "none" },
+        { opacity: 0, transform: "translateY(-4px) scale(0.97)" },
+      ],
+      { ...OUT, duration: 150, fill: "forwards" },
+    );
+    const done = (): void => {
+      this.el.classList.remove("on");
+      this.el.replaceChildren();
+      this.onChange();
+    };
+    if (fade === null) {
+      done();
+      return;
+    }
+    this.closing = fade;
+    fade.onfinish = () => {
+      fade.cancel();
+      this.closing = null;
+      done();
+    };
+  }
+
+  /** Centres the dropdown under its anchor, inside the window. */
+  private place(): void {
+    const anchor = this.anchor;
+    if (anchor === null) {
+      return;
+    }
+    const rect = anchor.getBoundingClientRect();
+    const line = this.line.getBoundingClientRect();
+    const width = this.el.offsetWidth;
+    const centre = rect.left + rect.width / 2;
+    const left = Math.min(Math.max(centre - width / 2, EDGE), innerWidth - width - EDGE);
+    this.el.style.left = `${Math.round(left)}px`;
+    this.el.style.top = `${Math.round(line.bottom + GAP)}px`;
+    this.el.style.transformOrigin = `${Math.round(centre - left)}px -12px`;
+  }
+}

@@ -1,3 +1,5 @@
+import { icon } from "./icons";
+import { animate, pop } from "./motion";
 import {
   NO_SENSORS,
   type Sensor,
@@ -7,11 +9,10 @@ import {
   describeStarted,
 } from "./privacy";
 
-const ICONS: Record<Sensor, string> = {
-  camera:
-    '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="4" width="10" height="8" rx="2"/><path d="m11.5 7.2 3.5-2v5.6l-3.5-2z"/></svg>',
-  microphone:
-    '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="1" width="5" height="9" rx="2.5"/><path class="stroke" d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5"/></svg>',
+/** The popup's pastel for each sensor. */
+const TINTS: Record<Sensor, string> = {
+  camera: "mint",
+  microphone: "apricot",
 };
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -26,34 +27,41 @@ function element<K extends keyof HTMLElementTagNameMap>(
 }
 
 /**
- * The privacy indicator: a green dot while the camera is in use and an
- * orange one while the microphone is, inside the pill whatever it shows.
- * Plus a popup in the banner shape naming the app that just started.
- *
- * CSS places the dots for the pill's state and shows the popup only while
- * the pill has `data-banner="privacy"`.
+ * The privacy indicator: a green dot beside the clock while the camera is
+ * in use and an orange one while the microphone is, plus a popup naming
+ * the app that just started.
  */
 export class PrivacyView {
   private readonly dots: HTMLElement;
-  private readonly banner: HTMLElement;
-  private readonly bannerIcon: HTMLElement;
-  private readonly bannerTitle: HTMLElement;
-  private readonly bannerApps: HTMLElement;
+  private readonly root: HTMLElement;
+  private readonly icon: HTMLElement;
+  private readonly title: HTMLElement;
+  private readonly apps: HTMLElement;
   private shown = "";
+  private sensor: Sensor = "microphone";
 
-  /** @param pill the pill element; the view adds itself as a child. */
-  constructor(pill: HTMLElement) {
-    this.dots = element("div", "privacy-dots", pill);
+  /** @param status where the dots go, beside the clock. */
+  constructor(status: HTMLElement) {
+    this.dots = element("span", "privacy-dots", status);
     this.dots.setAttribute("role", "status");
     this.dots.hidden = true;
 
-    this.banner = element("div", "privacy-banner", pill);
-    this.banner.setAttribute("role", "status");
-    const left = element("div", "privacy-banner-left", this.banner);
-    this.bannerIcon = element("div", "privacy-icon", left);
-    this.bannerTitle = element("span", "privacy-title", left);
-    this.bannerApps = element("span", "privacy-apps", this.banner);
+    this.root = document.createElement("div");
+    this.root.className = "pop-face";
+    this.icon = element("span", "", this.root);
+    this.title = element("b", "", this.root);
+    this.apps = element("span", "", this.root);
     this.setApps(NO_SENSORS);
+  }
+
+  /** The popup content. */
+  get element(): HTMLElement {
+    return this.root;
+  }
+
+  /** The popup's tint for the sensor that started. */
+  get tint(): string {
+    return TINTS[this.sensor];
   }
 
   /** Shows a dot for each sensor in use. */
@@ -61,11 +69,15 @@ export class PrivacyView {
     const sensors = activeSensors(apps);
     const key = sensors.join();
     if (key !== this.shown) {
+      const before = new Set(this.shown.split(","));
       this.shown = key;
       this.dots.replaceChildren(
         ...sensors.map((sensor) => {
           const dot = document.createElement("i");
           dot.dataset.sensor = sensor;
+          if (!before.has(sensor)) {
+            animate(dot, [{ transform: "scale(0)" }, { transform: "none" }], pop());
+          }
           return dot;
         }),
       );
@@ -77,9 +89,9 @@ export class PrivacyView {
   /** Fills the popup for the apps that just started. */
   setStarted(started: SensorApps): void {
     const look = describeStarted(started);
-    this.banner.dataset.sensor = look.sensor;
-    this.bannerIcon.innerHTML = ICONS[look.sensor];
-    this.bannerTitle.textContent = look.title;
-    this.bannerApps.textContent = look.apps;
+    this.sensor = look.sensor;
+    this.icon.innerHTML = icon(look.sensor === "camera" ? "camera" : "mic");
+    this.title.textContent = look.title;
+    this.apps.textContent = look.apps;
   }
 }

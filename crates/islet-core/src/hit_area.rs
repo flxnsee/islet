@@ -1,9 +1,10 @@
 //! The interactive part of the island window.
 //!
-//! The window is larger than the pill so the pill can grow, but only the pill
-//! should catch the mouse. The UI reports the pill's bounds in logical (CSS)
-//! pixels and [`HitArea::from_logical`] turns them into a physical-pixel
-//! rounded rectangle relative to the window's client area.
+//! The window is larger than the island so the island can grow and show
+//! dropdowns, but only what is drawn should catch the mouse. The UI reports
+//! the bounds of each shape in logical (CSS) pixels and
+//! [`HitArea::from_logical`] turns each into a physical-pixel rounded
+//! rectangle relative to the window's client area.
 
 use crate::layout::{Point, Rect, Size};
 
@@ -37,7 +38,7 @@ impl HitArea {
     /// Converts logical bounds and corner radius to physical pixels for
     /// `scale_factor`, clipped to a client area of size `window`.
     ///
-    /// Edges are rounded outwards so anti-aliased pixels of the pill stay
+    /// Edges are rounded outwards so anti-aliased pixels of the shape stay
     /// inside the hit area. Returns `Ok(None)` when nothing of the area is
     /// left inside the window, so the whole window should let clicks through.
     ///

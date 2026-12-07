@@ -1,34 +1,27 @@
 import {
-  type Activity,
-  PageDots,
-  compactActivity,
-  defaultPage,
-  expandedPages,
-  keepPage,
-  movePage,
-} from "./activity";
-import {
   APPS_ALERT_DURATION,
   type AppsCommand,
   type AppsPayload,
   IconCache,
   NO_APPS,
-  anyAttention,
   applyAppsPayload,
   loadAppIcon,
   sendAppsCommand,
   watchApps,
 } from "./apps";
 import { AppsView } from "./appsView";
-import { Banner } from "./banner";
 import { type BatteryAlert, type BatteryStatus, alertDuration, watchBattery } from "./battery";
 import { BatteryView } from "./batteryView";
-import { trackHitArea } from "./hitArea";
+import { ClockView } from "./clock";
+import { Dropdown } from "./dropdown";
+import { type HitShape, layoutRect, trackHitArea, withMargin } from "./hitArea";
 import { LEVEL_DURATION, type Level, watchLevels } from "./level";
 import { LevelView } from "./levelView";
 import { type MediaCommand, type NowPlaying, sendMediaCommand, watchMedia } from "./media";
+import { animate, installEasings, kick, onMotionFrame } from "./motion";
+import { updateNotches } from "./notch";
 import { NowPlayingView } from "./nowPlaying";
-import { Pill } from "./pill";
+import { PopupSlot } from "./popup";
 import {
   PRIVACY_ALERT_DURATION,
   type PrivacyStatus,
@@ -45,133 +38,85 @@ import {
   sendTimerCommand,
   watchTimer,
 } from "./timer";
-import { TimerActivityView } from "./timerView";
+import { TimerActivityView, alertTint } from "./timerView";
+import { Tooltip } from "./tooltip";
 
-/** Wheel events closer together than this move only one page. */
-const WHEEL_COOLDOWN = 400;
+/** Room for the line's shadow in the click-through region. */
+const LINE_MARGIN = { x: 4, top: 3, bottom: 6 };
 
-const island = document.querySelector<HTMLDivElement>("#island");
+/** Room for a dropdown's shadow. */
+const DROP_MARGIN = { x: 6, top: 3, bottom: 10 };
 
-if (island) {
-  const refreshHitArea = trackHitArea(island);
-  const pill = new Pill(island, refreshHitArea);
-  const banner = new Banner(pill, island);
+const LINE_RADIUS = 22;
+const DROP_RADIUS = 16;
+const TIP_RADIUS = 8;
+
+const byId = (id: string): HTMLElement | null => document.getElementById(id);
+
+const line = byId("line");
+const row = byId("apps");
+const drop = byId("drop");
+const tip = byId("tip");
+const clockButton = byId("clock");
+const mediaSlot = byId("media");
+const timerSlot = byId("timer");
+const popupSlot = byId("popup");
+
+if (line && row && drop && tip && clockButton && mediaSlot && timerSlot && popupSlot) {
+  installEasings();
+
+  let onAppsCommand: (command: AppsCommand) => void = sendAppsCommand;
   let onMediaCommand: (command: MediaCommand) => void = sendMediaCommand;
   let onTimerCommand: (command: TimerCommand) => void = sendTimerCommand;
-  let onAppsCommand: (command: AppsCommand) => void = sendAppsCommand;
   let loadIcon: (app: string) => Promise<string | null> = loadAppIcon;
-  const nowPlaying = new NowPlayingView(island, (command) => onMediaCommand(command));
-  const timerView = new TimerActivityView(island, (command) => {
-    onTimerCommand(command);
-    // A new timer shows in the collapsed pill, like any live activity.
-    if (command.type.startsWith("start")) {
-      pill.setState("collapsed");
+
+  // Only what is drawn catches the mouse: the line, an open dropdown and
+  // the tooltip, each with room for its shadow.
+  const shapes = (): HitShape[] => {
+    const list = [withMargin(layoutRect(line), LINE_RADIUS, LINE_MARGIN)];
+    const open = dropdown.element;
+    if (open !== null) {
+      list.push(withMargin(layoutRect(open), DROP_RADIUS, DROP_MARGIN));
     }
-  });
-  const appsView = new AppsView(island, {
+    if (tooltip.visible) {
+      const rect = tooltip.element.getBoundingClientRect();
+      list.push({ x: rect.x, y: rect.y, width: rect.width, height: rect.height, radius: TIP_RADIUS });
+    }
+    return list;
+  };
+  const refreshHitArea = trackHitArea(shapes);
+  const dropdown = new Dropdown(drop, line, refreshHitArea);
+  const tooltip = new Tooltip(line, tip, refreshHitArea);
+
+  // Notches and the hit area follow the line while anything in it moves.
+  const follow = (): void => {
+    updateNotches(line);
+    refreshHitArea();
+  };
+  onMotionFrame(follow);
+  new ResizeObserver(follow).observe(line);
+
+  const apps = new AppsView(row, {
     onCommand: (command) => onAppsCommand(command),
-    // After picking a window the island gets out of the way, like a dock.
-    onDone: () => {
-      pill.setState("collapsed");
-      refreshActivity();
-    },
     icons: new IconCache((app) => loadIcon(app)),
+    dropdown,
   });
-  const battery = new BatteryView(island);
-  const levels = new LevelView(island);
-  const privacy = new PrivacyView(island);
+  const clock = new ClockView(clockButton, dropdown, (command) => onTimerCommand(command));
+  const nowPlaying = new NowPlayingView(mediaSlot, (command) => onMediaCommand(command));
+  const timerView = new TimerActivityView(timerSlot, (command) => onTimerCommand(command));
+  const privacy = new PrivacyView(clock.status);
+  const battery = new BatteryView(clock.status);
+  const levels = new LevelView();
+  // A click on a popup closes it; on an app asking for attention it also
+  // switches to that app.
+  const popup = new PopupSlot(popupSlot, (kind) => {
+    if (kind === "apps") {
+      apps.openAlert();
+    }
+  });
 
-  let timerStatus = NO_TIMER;
   let appsStatus = NO_APPS;
-  let page: Activity = "apps";
-
-  const activities = () => ({ media: nowPlaying.active, timer: timerStatus.timer !== null });
-
-  // `data-compact` picks what the collapsed pill shows and `data-page` the
-  // expanded page; CSS reveals the matching views for the pill's state.
-  const refreshActivity = (): void => {
-    const active = activities();
-    page = keepPage(active, page);
-    const compact = compactActivity(active);
-    if (compact === null) {
-      delete island.dataset.compact;
-    } else {
-      island.dataset.compact = compact;
-    }
-    island.dataset.page = page;
-    dots.render(expandedPages(active), page);
-  };
-
-  const dots = new PageDots(island, (next) => {
-    page = next;
-    refreshActivity();
-  });
-
-  // A click dismisses a popup, and otherwise opens or closes the pill. A
-  // click on an app asking for attention switches to it.
-  island.addEventListener("click", () => {
-    if (banner.active) {
-      if (banner.kind === "apps") {
-        appsView.openAlert();
-      }
-      banner.dismiss();
-      return;
-    }
-    if (pill.state !== "expanded") {
-      page = defaultPage(activities());
-      appsView.showRow();
-    }
-    pill.toggle();
-    refreshActivity();
-  });
-
-  // Scrolling over the open pill moves between its pages.
-  let wheelReady = 0;
-  island.addEventListener(
-    "wheel",
-    (event) => {
-      const delta = event.deltaY || event.deltaX;
-      if (pill.state !== "expanded" || delta === 0) {
-        return;
-      }
-      event.preventDefault();
-      if (event.timeStamp < wheelReady) {
-        return;
-      }
-      wheelReady = event.timeStamp + WHEEL_COOLDOWN;
-      page = movePage(activities(), page, delta);
-      refreshActivity();
-    },
-    { passive: false },
-  );
-
-  const showMedia = (state: NowPlaying): void => {
-    const wasShowing = page === "media";
-    nowPlaying.render(state);
-    // The page being looked at went away, so close the pill.
-    if (!nowPlaying.active && wasShowing) {
-      if (banner.active) {
-        banner.resumeTo("collapsed");
-      } else {
-        pill.setState("collapsed");
-      }
-    }
-    refreshActivity();
-  };
-
-  const showTimer = (payload: TimerPayload): void => {
-    const next = applyTimerPayload(timerStatus, payload, performance.now());
-    if (next === timerStatus) {
-      return;
-    }
-    timerStatus = next;
-    timerView.setStatus(next);
-    if (payload.alert !== null) {
-      timerView.setAlert(payload.alert, next.timer);
-      banner.show("timer", TIMER_ALERT_DURATION);
-    }
-    refreshActivity();
-  };
+  let activeApp: string | null = null;
 
   const showApps = (payload: AppsPayload): void => {
     const next = applyAppsPayload(appsStatus, payload);
@@ -179,10 +124,45 @@ if (island) {
       return;
     }
     appsStatus = next;
-    appsView.render(next.apps, next.pins);
-    appsView.setAttention(anyAttention(next.apps));
-    if (payload.attention !== null && appsView.setAlert(payload.attention)) {
-      banner.show("apps", APPS_ALERT_DURATION);
+    apps.render(next.apps, next.pins);
+    tooltip.refresh();
+    // Another app came to the front, most likely from a click outside the
+    // island, which the island never sees. Unless the click was in the
+    // dropdown itself, it is time to close it.
+    const active = next.apps.find((app) => app.active)?.id ?? null;
+    if (active !== activeApp && dropdown.sinceTouched() > 600) {
+      dropdown.close();
+    }
+    activeApp = active;
+    if (payload.attention !== null && apps.setAlert(payload.attention)) {
+      const content = apps.alertContent();
+      if (content !== null) {
+        popup.show("apps", content, "lilac", APPS_ALERT_DURATION);
+      }
+    }
+  };
+
+  const showMedia = (state: NowPlaying): void => {
+    nowPlaying.render(state);
+    tooltip.refresh();
+  };
+
+  let timerStatus = NO_TIMER;
+  const showTimer = (payload: TimerPayload): void => {
+    const next = applyTimerPayload(timerStatus, payload, performance.now());
+    if (next === timerStatus) {
+      return;
+    }
+    timerStatus = next;
+    timerView.setStatus(next);
+    tooltip.refresh();
+    if (payload.alert !== null) {
+      popup.show(
+        "timer",
+        timerView.alertContent(payload.alert, next.timer),
+        alertTint(payload.alert),
+        TIMER_ALERT_DURATION,
+      );
     }
   };
 
@@ -190,24 +170,33 @@ if (island) {
     battery.setReading(status.battery);
     if (alert !== null && status.battery !== null) {
       battery.setAlert(alert);
-      banner.show("battery", alertDuration(alert));
+      popup.show("battery", battery.element, battery.tint, alertDuration(alert));
     }
   };
 
   const showLevel = (level: Level): void => {
     levels.render(level);
-    banner.show("level", LEVEL_DURATION);
+    popup.show("level", levels.element, levels.tint, LEVEL_DURATION);
   };
 
   const showPrivacy = (status: PrivacyStatus, started: SensorApps | null): void => {
     privacy.setApps(status.apps);
     if (started !== null) {
       privacy.setStarted(started);
-      banner.show("privacy", PRIVACY_ALERT_DURATION);
+      popup.show("privacy", privacy.element, privacy.tint, PRIVACY_ALERT_DURATION);
     }
   };
 
-  refreshActivity();
+  // The line arrives softly, and its icons follow one after another.
+  animate(
+    line,
+    [
+      { opacity: 0, transform: "translateY(-12px) scale(0.9)", filter: "blur(6px)" },
+      { opacity: 1, transform: "none", filter: "blur(0)" },
+    ],
+    { delay: 60, fill: "backwards" },
+  );
+  kick(1400);
 
   watchApps(showApps).catch((err: unknown) => {
     console.error("failed to watch running apps", err);
@@ -229,8 +218,9 @@ if (island) {
   });
 
   // `npm run dev`, then open http://localhost:1420/?demo to style the
-  // activities in a normal browser. Removed from production builds.
+  // island in a normal browser. Removed from production builds.
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
+    document.body.classList.add("is-demo");
     void import("./appsDemo").then(({ startAppsDemo }) => {
       const demo = startAppsDemo(showApps);
       onAppsCommand = demo.onCommand;

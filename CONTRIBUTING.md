@@ -14,7 +14,7 @@ and a tour of the code is in [docs/architecture.md](docs/architecture.md).
 | You like... | You could... |
 |---|---|
 | Rust | Build a live activity (media, battery, volume, timers) or improve the window code in `crates/` |
-| TypeScript, CSS, animation | Polish the pill, its springs and its widgets in `ui/` |
+| TypeScript, CSS, animation | Polish the line, its springs and its capsules in `ui/` |
 | Design | Propose seasonal themes, widget layouts or icons with a [theme request](https://github.com/flxnsee/islet/issues/new?template=theme_request.yml) |
 | Testing | Try Islet on Windows 10, several monitors, high DPI, HDR or next to games, and report what breaks |
 | Writing | Improve the README, these docs or code comments |
@@ -65,7 +65,7 @@ monitor. Stop it with `Ctrl+C` in the terminal.
 ### Working without Windows, or without Rust
 
 - **UI only:** `npm run dev` serves the UI at <http://localhost:1420>. Open it
-  in any browser to see and click the pill. Changes reload instantly.
+  in any browser to see and click the island. Changes reload instantly.
 - **Core logic:** `cargo test -p islet-core` builds and tests the
   platform-independent crate on any OS.
 - **UI tests:** `npm test` runs the Vitest suite on any OS.
