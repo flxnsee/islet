@@ -8,12 +8,6 @@ export interface SpringConfig {
   mass: number;
 }
 
-/** Snappy with a small, visible overshoot (damping ratio 0.75). */
-export const EXPAND: SpringConfig = { stiffness: 400, damping: 30, mass: 1 };
-
-/** Quick and nearly without bounce (damping ratio about 0.9). */
-export const COLLAPSE: SpringConfig = { stiffness: 500, damping: 40, mass: 1 };
-
 /** Settles with a whisper of overshoot: the line growing, things moving. */
 export const SOFT: SpringConfig = { stiffness: 230, damping: 23, mass: 1 };
 

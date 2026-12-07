@@ -8,6 +8,22 @@
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <div id="island" class="pill" aria-label="Islet"></div>
+    <div class="host">
+      <div id="line" class="line" role="toolbar" aria-label="Islet">
+        <div id="apps" class="row" role="group" aria-label="Apps">
+          <span class="glide" data-static aria-hidden="true"></span>
+        </div>
+        <span id="status-sep" class="sep" aria-hidden="true"></span>
+        <div id="media" class="slot"></div>
+        <div id="timer" class="slot"></div>
+        <div id="popup" class="slot"></div>
+        <button id="clock" class="clock" type="button">
+          <b class="time roll"></b>
+          <span class="status"></span>
+        </button>
+      </div>
+    </div>
+    <div id="drop" class="drop" role="menu"></div>
+    <div id="tip" class="tip" role="tooltip"></div>
   </body>
 </html>

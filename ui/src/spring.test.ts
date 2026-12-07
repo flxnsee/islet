@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { COLLAPSE, EXPAND, POP, SOFT, Spring, type SpringConfig, springEasing } from "./spring";
+import { POP, SOFT, Spring, type SpringConfig, springEasing } from "./spring";
+
+/** Snappy with a small, visible overshoot (damping ratio 0.75). */
+const EXPAND: SpringConfig = { stiffness: 400, damping: 30, mass: 1 };
+
+/** Quick and nearly without bounce (damping ratio about 0.9). */
+const COLLAPSE: SpringConfig = { stiffness: 500, damping: 40, mass: 1 };
 
 const FRAME = 1 / 60;
 

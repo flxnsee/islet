@@ -1,1154 +1,425 @@
+/*
+ * Islet: one soft line at the top of the screen.
+ *
+ * Apps sit in the line like on a taskbar; live activities and short popups
+ * are pastel capsules inside it, and only small dropdowns open under it.
+ * Themes may override any custom property below.
+ */
+
 :root {
-  --pill-bg: #000;
-  /* Pill shapes. Themes may override these; the UI reads them at runtime. */
-  --pill-width: 126px;
-  --pill-height: 36px;
-  --pill-radius: 18px;
-  --pill-expanded-width: 340px;
-  --pill-expanded-height: 80px;
-  --pill-expanded-radius: 32px;
-  --pill-banner-width: 260px;
-  --pill-banner-height: 36px;
-  --pill-banner-radius: 18px;
-  color-scheme: dark;
-  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --surface: #fbfafe;
+  --surface-2: #f1eff8;
+  --glide: color-mix(in oklab, #e6defa 70%, #f1eff8);
+  --ink: #3a3850;
+  --ink-2: #8b88a0;
+  --ink-3: #bdbacd;
+  --accent: #9a88dc;
+  --attention: #e39ab0;
+  --line-shadow: drop-shadow(0 1px 1px rgb(70 60 120 / 10%))
+    drop-shadow(0 2px 4px rgb(70 60 120 / 12%));
+  --drop-shadow: 0 1px 2px rgb(70 60 120 / 8%), 0 6px 14px -4px rgb(70 60 120 / 18%);
+
+  /* Spring easings. The script replaces these with real spring curves. */
+  --soft: cubic-bezier(0.25, 0.8, 0.25, 1);
+  --soft-ms: 450ms;
+  --pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --pop-ms: 420ms;
+
+  color-scheme: light;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
 }
+
+/* One pastel per kind of activity; the ink is its readable partner. */
+[data-tint="peach"] { --p: #ffdcd2; --pi: #a3503d; }
+[data-tint="butter"] { --p: #fff0bf; --pi: #85640c; }
+[data-tint="mint"] { --p: #d3f1de; --pi: #2c7550; }
+[data-tint="sky"] { --p: #d8e9f8; --pi: #2f5f88; }
+[data-tint="lilac"] { --p: #e6defa; --pi: #5a4a9e; }
+[data-tint="rose"] { --p: #fbd6de; --pi: #a33a55; }
+[data-tint="apricot"] { --p: #ffe3c7; --pi: #94551a; }
+[data-tint] { --tb: var(--p); --ti: var(--pi); }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #2a2939;
+    --surface-2: #363548;
+    --glide: color-mix(in oklab, #e6defa 14%, #363548);
+    --ink: #eeebf8;
+    --ink-2: #a7a3bd;
+    --ink-3: #6f6b88;
+    --accent: #c3b6f2;
+    --line-shadow: drop-shadow(0 1px 1px rgb(0 0 0 / 30%)) drop-shadow(0 2px 4px rgb(0 0 0 / 30%));
+    --drop-shadow: 0 1px 2px rgb(0 0 0 / 25%), 0 8px 20px -6px rgb(0 0 0 / 45%);
+    color-scheme: dark;
+  }
+
+  [data-tint] {
+    --tb: color-mix(in oklab, var(--p) 18%, var(--surface));
+    --ti: var(--p);
+  }
+}
+
+* { box-sizing: border-box; }
 
 html,
 body {
   margin: 0;
   height: 100%;
-  /* The window itself is transparent; only the pill is drawn. */
+  /* The window itself is transparent; only the line and its popups are drawn. */
   background: transparent;
   overflow: hidden;
 }
 
-body {
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  user-select: none;
-}
-
-.pill {
-  width: var(--pill-width);
-  height: var(--pill-height);
-  border-radius: var(--pill-radius);
-  background: var(--pill-bg);
-  cursor: default;
-}
-
-/* Media activity. Themes may override these. */
-:root {
-  --media-text: #fff;
-  --media-subtext: rgb(255 255 255 / 60%);
-  --media-accent: #fff;
-  --media-art-placeholder: #2a2a2e;
-  --media-button-hover: rgb(255 255 255 / 12%);
-  --media-fade: 160ms;
-}
-
-.pill {
-  position: relative;
-  overflow: hidden;
-}
-
-.media[hidden] {
-  display: none;
-}
-
-.media-compact,
-.media-full {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--media-fade) ease;
-}
-
-.pill[data-state="collapsed"][data-compact="media"] .media-compact,
-.pill[data-state="expanded"][data-page="media"] .media-full {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* Collapsed: art on the left, level meter on the right. */
-.media-compact {
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 9px 0 7px;
-}
-
-/* Expanded: laid out at the expanded size and revealed as the pill grows. */
-.media-full {
-  top: 0;
-  left: 50%;
-  width: var(--pill-expanded-width);
-  height: var(--pill-expanded-height);
-  transform: translateX(-50%);
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 14px 0 12px;
-}
-
-.art {
-  flex: none;
-  overflow: hidden;
-  background: var(--media-art-placeholder);
-}
-
-.art img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.art:not(.has-art) img {
-  visibility: hidden;
-}
-
-.art-small {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-}
-
-.art-large {
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
-}
-
-.media-text {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.25;
-}
-
-.media-title,
-.media-artist {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.media-title {
-  color: var(--media-text);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.media-artist {
-  color: var(--media-subtext);
-  font-size: 12px;
-}
-
-.media-controls {
-  flex: none;
-  display: flex;
-  gap: 2px;
-}
-
-.media-button,
-.timer-button {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--media-text);
-  cursor: default;
-}
-
-.media-button svg,
-.timer-button svg {
-  width: 20px;
-  height: 20px;
-  fill: currentColor;
-}
-
-.media-button:hover:not(:disabled),
-.timer-button:hover {
-  background: var(--media-button-hover);
-}
-
-.media-button:disabled {
-  opacity: 0.35;
-}
-
-/* Level meter: still while paused, moving only while playing. */
-.bars {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 14px;
-}
-
-.bars i {
-  width: 3px;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--media-accent);
-  transform: scaleY(0.3);
-}
-
-.pill[data-state="collapsed"][data-compact="media"][data-media="playing"] .bars i {
-  animation: media-level 0.8s ease-in-out infinite alternate;
-}
-
-.bars i:nth-child(2) {
-  animation-delay: -0.3s;
-}
-
-.bars i:nth-child(3) {
-  animation-delay: -0.55s;
-}
-
-.bars i:nth-child(4) {
-  animation-delay: -0.15s;
-}
-
-@keyframes media-level {
-  to {
-    transform: scaleY(1);
-  }
-}
-
-/* Battery popup, shown in the banner shape. Themes may override these. */
-:root {
-  --battery-text: #fff;
-  --battery-normal: #fff;
-  --battery-charging: #30d158;
-  --battery-low: #ff453a;
-  --battery-outline: rgb(255 255 255 / 40%);
-}
-
-/* Laid out at the banner size and revealed as the pill grows. */
-.battery {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: var(--pill-banner-width);
-  height: var(--pill-banner-height);
-  transform: translateX(-50%);
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 14px 0 16px;
-  color: var(--battery-text);
-  font-size: 13px;
-  font-weight: 600;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--media-fade) ease;
-  --battery-tone: var(--battery-normal);
-}
-
-.pill[data-state="banner"][data-banner="battery"] .battery {
-  opacity: 1;
-}
-
-.battery[data-tone="charging"] {
-  --battery-tone: var(--battery-charging);
-}
-
-.battery[data-tone="low"] {
-  --battery-tone: var(--battery-low);
-}
-
-.battery-label {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--battery-tone);
-}
-
-.battery-right {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Battery outline with a terminal nub drawn by ::after. */
-.battery-icon {
-  position: relative;
-  width: 25px;
-  height: 12px;
-  box-sizing: border-box;
-  padding: 1.5px;
-  border: 1px solid var(--battery-outline);
-  border-radius: 4px;
-}
-
-.battery-icon::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  right: -3.5px;
-  width: 2px;
-  height: 4px;
-  border-radius: 0 1px 1px 0;
-  background: var(--battery-outline);
-}
-
-.battery-level {
-  height: 100%;
-  min-width: 2px;
-  border-radius: 2px;
-  background: var(--battery-tone);
-  transition: width 400ms ease;
-}
-
-.battery-bolt {
-  position: absolute;
-  inset: 0;
-  display: none;
-  place-items: center;
-}
-
-.battery-bolt svg {
-  width: 8px;
-  height: 11px;
-  fill: var(--battery-text);
-  stroke: var(--pill-bg);
-  stroke-width: 1.2px;
-  paint-order: stroke;
-}
-
-.battery.is-plugged .battery-bolt {
-  display: grid;
-}
-
-/* Volume and brightness popup, shown in the banner shape. Themes may override these. */
-:root {
-  --level-text: #fff;
-  --level-fill: #fff;
-  --level-track: rgb(255 255 255 / 22%);
-  --level-muted: rgb(255 255 255 / 45%);
-}
-
-/* Laid out at the banner size and revealed as the pill grows. */
-.level {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: var(--pill-banner-width);
-  height: var(--pill-banner-height);
-  transform: translateX(-50%);
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 16px;
-  color: var(--level-text);
-  font-size: 13px;
-  font-weight: 600;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--media-fade) ease;
-}
-
-.pill[data-state="banner"][data-banner="level"] .level {
-  opacity: 1;
-}
-
-.level-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 16px;
-}
-
-.level-icon svg {
-  width: 18px;
-  height: 16px;
-  fill: currentcolor;
-}
-
-.level-icon .wave {
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.6px;
-  stroke-linecap: round;
-}
-
-.level-track {
-  flex: 1;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--level-track);
-  overflow: hidden;
-}
-
-.level-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--level-fill);
-  transition: width 120ms ease-out;
-}
-
-.level-value {
-  flex: none;
-  min-width: 3ch;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.level.is-muted .level-icon,
-.level.is-muted .level-value {
-  color: var(--level-muted);
-}
-
-/* Timer activity. Themes may override these. */
-:root {
-  --timer-text: #fff;
-  --timer-subtext: rgb(255 255 255 / 60%);
-  --timer-countdown: #ff9f0a;
-  --timer-stopwatch: #fff;
-  --timer-focus: #ff6b4a;
-  --timer-break: #30d158;
-  --timer-track: rgb(255 255 255 / 18%);
-  --timer-preset: rgb(255 255 255 / 12%);
-  --timer-preset-hover: rgb(255 255 255 / 20%);
-}
-
-.timer {
-  --timer-tone: var(--timer-countdown);
-  color: var(--timer-text);
-}
-
-.timer[data-tone="stopwatch"] {
-  --timer-tone: var(--timer-stopwatch);
-}
-
-.timer[data-tone="focus"] {
-  --timer-tone: var(--timer-focus);
-}
-
-.timer[data-tone="break"] {
-  --timer-tone: var(--timer-break);
-}
-
-.timer-compact,
-.timer-full,
-.timer-banner {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--media-fade) ease;
-}
-
-.pill[data-state="collapsed"][data-compact="timer"] .timer-compact,
-.pill[data-state="expanded"][data-page="timer"] .timer-full {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.pill[data-state="banner"][data-banner="timer"] .timer-banner {
-  opacity: 1;
-}
-
-/* Collapsed: ring on the left, time on the right. */
-.timer-compact {
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 13px 0 9px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.timer-time,
-.timer-clock,
-.timer-banner-value {
-  font-variant-numeric: tabular-nums;
-  color: var(--timer-tone);
-}
-
-.timer.is-paused .timer-time,
-.timer.is-paused .timer-clock {
-  opacity: 0.6;
-}
-
-/* Expanded: laid out at the expanded size and revealed as the pill grows. */
-.timer-full {
-  top: 0;
-  left: 50%;
-  width: var(--pill-expanded-width);
-  height: var(--pill-expanded-height);
-  transform: translateX(-50%);
-  box-sizing: border-box;
-  padding: 0 14px;
-}
-
-.timer-active,
-.timer-launcher {
-  height: 100%;
-  display: flex;
-  align-items: center;
-}
-
-.timer[data-idle] .timer-active,
-.timer:not([data-idle]) .timer-launcher {
-  display: none;
-}
-
-.timer-active {
-  gap: 12px;
-}
-
-.timer-text {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.2;
-}
-
-.timer-clock {
-  font-size: 26px;
-  font-weight: 600;
-}
-
-.timer-label {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--timer-subtext);
-  font-size: 12px;
-}
-
-.timer-controls {
-  flex: none;
-  display: flex;
-  gap: 2px;
-}
-
-.timer-skip[hidden] {
-  display: none;
-}
-
-.timer-launcher {
-  justify-content: center;
-  gap: 6px;
-}
-
-.timer-preset {
-  flex: none;
-  height: 34px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 17px;
-  background: var(--timer-preset);
-  color: var(--timer-text);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: default;
-}
-
-.timer-preset:hover {
-  background: var(--timer-preset-hover);
-}
-
-/* Progress rings. */
-.ring {
-  flex: none;
-}
-
-.ring svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.ring circle {
-  fill: none;
-  stroke-width: 4px;
-}
-
-.ring-track {
-  stroke: var(--timer-track);
-}
-
-.ring-fill {
-  stroke: var(--timer-tone);
-  stroke-dasharray: 100;
-  stroke-linecap: round;
-}
-
-.ring-small {
-  width: 20px;
-  height: 20px;
-}
-
-.ring-large {
-  width: 48px;
-  height: 48px;
-}
-
-.ring-large circle {
-  stroke-width: 3px;
-}
-
-/* Popup when a countdown ends or a Pomodoro phase changes. */
-.timer-banner {
-  top: 0;
-  left: 50%;
-  width: var(--pill-banner-width);
-  height: var(--pill-banner-height);
-  transform: translateX(-50%);
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 16px 0 14px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.timer[data-alert="countdown"] .timer-banner {
-  --timer-tone: var(--timer-countdown);
-}
-
-.timer[data-alert="focus"] .timer-banner {
-  --timer-tone: var(--timer-focus);
-}
-
-.timer[data-alert="break"] .timer-banner {
-  --timer-tone: var(--timer-break);
-}
-
-.timer-bell {
-  flex: none;
-  display: grid;
-  place-items: center;
-  color: var(--timer-tone);
-}
-
-.timer-bell svg {
+body { user-select: none; cursor: default; }
+svg { display: block; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: default; }
+
+.i {
   width: 16px;
   height: 16px;
-  fill: currentcolor;
-}
-
-.timer-banner-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* Privacy indicator. Themes may override these. */
-:root {
-  --privacy-camera: #30d158;
-  --privacy-microphone: #ff9f0a;
-  --privacy-text: #fff;
-  --privacy-subtext: rgb(255 255 255 / 60%);
-}
-
-/*
- * A dot per sensor in use, centred in the collapsed pill, where the
- * compact activities leave room, and at the top of the expanded one.
- * Banners carry their own text, so the dots step aside for them.
- */
-.privacy-dots {
-  position: absolute;
-  top: calc(50% - 3px);
-  left: 50%;
-  display: flex;
-  gap: 4px;
-  transform: translateX(-50%);
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    opacity var(--media-fade) ease,
-    top var(--media-fade) ease;
-}
-
-.privacy-dots[hidden] {
-  display: none;
-}
-
-.pill[data-state="collapsed"] .privacy-dots,
-.pill[data-state="expanded"] .privacy-dots {
-  opacity: 1;
-}
-
-.pill[data-state="expanded"] .privacy-dots {
-  top: 7px;
-}
-
-.privacy-dots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--privacy-tone);
-  box-shadow: 0 0 6px var(--privacy-tone);
-}
-
-.privacy-dots i[data-sensor="camera"],
-.privacy-banner[data-sensor="camera"] {
-  --privacy-tone: var(--privacy-camera);
-}
-
-.privacy-dots i[data-sensor="microphone"],
-.privacy-banner[data-sensor="microphone"] {
-  --privacy-tone: var(--privacy-microphone);
-}
-
-/* Popup naming the app that just started, laid out at the banner size. */
-.privacy-banner {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: var(--pill-banner-width);
-  height: var(--pill-banner-height);
-  transform: translateX(-50%);
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 16px 0 14px;
-  color: var(--privacy-text);
-  font-size: 13px;
-  font-weight: 600;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--media-fade) ease;
-}
-
-.pill[data-state="banner"][data-banner="privacy"] .privacy-banner {
-  opacity: 1;
-}
-
-.privacy-banner-left {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--privacy-tone);
-}
-
-.privacy-icon {
-  display: grid;
-  place-items: center;
-}
-
-.privacy-icon svg {
-  width: 16px;
-  height: 16px;
-  fill: currentcolor;
-}
-
-.privacy-icon .stroke {
   fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.6px;
+  stroke: currentColor;
+  stroke-width: 1.7;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.privacy-apps {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--privacy-subtext);
+.leaving { pointer-events: none; }
+
+/* ---------- The line ---------- */
+
+/* The shadow is a filter on the host, so it follows the line's real
+   outline, notches included. */
+.host {
+  position: fixed;
+  inset: 2px 0 auto;
+  display: flex;
+  justify-content: center;
+  filter: var(--line-shadow);
 }
 
-/* Running apps. Themes may override these. */
-:root {
-  --apps-text: #fff;
-  --apps-subtext: rgb(255 255 255 / 60%);
-  --apps-hover: rgb(255 255 255 / 12%);
-  --apps-indicator: rgb(255 255 255 / 40%);
-  --apps-active: #fff;
-  --apps-attention: #ff9f0a;
-}
-
-/* A pill that is not open shows a thin ring while an app asks for attention. */
-.pill[data-attention]:not([data-state="expanded"]) {
-  box-shadow: inset 0 0 0 1.5px var(--apps-attention);
-}
-
-.apps-full,
-.apps-banner {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  box-sizing: border-box;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--media-fade) ease;
-  color: var(--apps-text);
-}
-
-.pill[data-state="expanded"][data-page="apps"] .apps-full {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.pill[data-state="banner"][data-banner="apps"] .apps-banner {
-  opacity: 1;
-}
-
-/* Expanded: laid out at the expanded size and revealed as the pill grows. */
-.apps-full {
-  width: var(--pill-expanded-width);
-  height: var(--pill-expanded-height);
-  padding: 0 12px 6px;
-}
-
-.apps-row,
-.apps-sheet,
-.apps-empty {
-  height: 100%;
+.line {
+  position: relative;
   display: flex;
   align-items: center;
+  height: 44px;
+  max-width: calc(100vw - 16px);
+  padding: 0 6px;
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--ink);
+  white-space: nowrap;
+  transition: background-color 0.4s ease;
 }
 
-.apps-row[hidden],
-.apps-sheet[hidden],
-.apps-empty[hidden] {
-  display: none;
-}
-
-/* Icons share the row and shrink when many apps are open. */
-.apps-row {
-  justify-content: center;
-  gap: 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.apps-empty {
-  justify-content: center;
-  color: var(--apps-subtext);
-  font-size: 13px;
-}
-
-.app-button {
+/* Slots hold capsules that come and go; they spring their width so the
+   line grows and shrinks instead of jumping. */
+.slot {
   position: relative;
-  flex: 0 1 42px;
-  min-width: 30px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  cursor: default;
-}
-
-.app-button:hover {
-  background: var(--apps-hover);
-}
-
-.app-art {
+  align-self: stretch;
+  display: flex;
   flex: none;
-  width: 28px;
+  overflow: clip;
+}
+
+.seg { display: flex; align-items: center; height: 100%; }
+.seg.gone { position: absolute; top: 0; left: 0; pointer-events: none; }
+
+/* A notch: the line is pinched by two soft bites (a mask set by script),
+   joined by a perforation, like a ticket you could tear along. */
+.sep {
+  position: relative;
+  flex: none;
+  width: 14px;
   height: 28px;
   display: grid;
   place-items: center;
+  color: var(--ink-3);
 }
 
-.app-art img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+.sep::before {
+  content: "";
+  width: 2px;
+  height: 25px;
+  background: radial-gradient(circle, currentColor 0.95px, transparent 1.4px) center top / 2px 5px repeat-y;
 }
 
-/* Until the icon arrives: the app's first letter on a colour of its own. */
+.row.is-empty + .sep { display: none; }
+
+/* ---------- Apps ---------- */
+
+.row {
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: clip;
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  transition: background-color 0.2s ease;
+}
+
+.app:hover,
+.app.open { background: color-mix(in oklab, var(--surface-2) 80%, transparent); }
+
+.app-art {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  transition: transform var(--pop-ms) var(--pop), opacity 0.25s ease, filter 0.25s ease;
+}
+
+.app-art img { width: 100%; height: 100%; object-fit: contain; }
+
+/* Until an app's icon arrives, a pastel circle with its letter. */
 .app-art.is-letter {
-  border-radius: 8px;
-  background: hsl(var(--app-hue, 220) 45% 38%);
-  color: #fff;
-  font-size: 14px;
+  border-radius: 50%;
+  background: hsl(var(--app-hue, 260) 70% 88%);
+  color: hsl(var(--app-hue, 260) 40% 34%);
+  font-size: 12px;
   font-weight: 600;
 }
 
-/* Running dot: wider for a group, long and bright for the app in front. */
-.app-indicator {
+.app:hover .app-art { transform: translateY(-1.5px) scale(1.08); }
+.app:active .app-art { transform: scale(0.86); transition-duration: 0.12s; }
+.app:not(.is-running) .app-art { opacity: 0.45; filter: grayscale(0.7); }
+.app:not(.is-running):hover .app-art { opacity: 1; filter: none; }
+
+.app.is-dragged { z-index: 2; transition: none; }
+.app.is-dragged .app-art { transform: scale(1.12); }
+.row.is-dragging .app:not(.is-dragged) { transition: transform 0.2s var(--soft), background-color 0.2s ease; }
+
+/* One soft highlight that glides to whichever app is in front. */
+.glide {
   position: absolute;
-  bottom: 3px;
+  top: 50%;
+  left: 0;
+  z-index: 0;
+  width: 36px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: 12px;
+  background: var(--glide);
+  opacity: 0;
+  scale: 0.6;
+  pointer-events: none;
+  transition: opacity 0.2s ease, scale var(--pop-ms) var(--pop), background-color 0.4s ease;
+}
+
+.glide.on { opacity: 1; scale: 1; }
+
+.run {
+  position: absolute;
+  bottom: 1px;
   left: 50%;
   width: 4px;
   height: 3px;
   border-radius: 2px;
-  background: var(--apps-indicator);
+  background: var(--ink-3);
   transform: translateX(-50%);
-  transition:
-    width 160ms ease,
-    background-color 160ms ease;
+  transition: width var(--pop-ms) var(--pop), background-color 0.3s ease, opacity 0.2s ease, scale var(--pop-ms) var(--pop);
 }
 
-.app-button.is-group .app-indicator {
-  width: 8px;
+.app:not(.is-running) .run { opacity: 0; scale: 0; }
+.app.is-group .run { width: 7px; }
+.app.is-active .run { width: 12px; background: var(--accent); }
+.app.is-attention .run { width: 12px; background: var(--attention); }
+.app.is-attention .app-art { transform-origin: 50% 100%; animation: hop 1.8s ease-in-out infinite; }
+
+@keyframes hop {
+  0%, 46%, 100% { transform: none; }
+  10% { transform: scale(1.06, 0.92); }
+  22% { transform: translateY(-4px) scale(0.95, 1.06); }
+  34% { transform: scale(1.05, 0.94); }
 }
 
-.app-button.is-active .app-indicator {
-  width: 14px;
-  background: var(--apps-active);
-}
+/* ---------- Clock and status ---------- */
 
-.app-button.is-attention .app-indicator {
-  width: 14px;
-  background: var(--apps-attention);
-}
-
-/* Pinned apps that are not running show no dot. */
-.app-button:not(.is-running) .app-indicator {
-  opacity: 0;
-}
-
-/* Dragging an icon: the others slide aside to make room. */
-.app-button {
-  touch-action: none;
-}
-
-.apps-row.is-dragging .app-button {
-  transition: transform 160ms ease;
-}
-
-.apps-row.is-dragging .app-button.is-dragged {
-  z-index: 1;
-  background: var(--apps-hover);
-  transition: none;
-}
-
-/* The sheet's icon opens a new window, or starts a pinned app. */
-button.sheet-art {
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  cursor: default;
-}
-
-button.sheet-art:not(.is-letter):hover {
-  background: var(--apps-hover);
-}
-
-button.sheet-art.is-letter:hover {
-  filter: brightness(1.15);
-}
-
-/* An app's windows, one at a time. */
-.apps-sheet {
-  gap: 4px;
-}
-
-.sheet-art {
-  width: 32px;
-  height: 32px;
-}
-
-.sheet-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: default;
-}
-
-.sheet-text:hover {
-  background: var(--apps-hover);
-}
-
-.sheet-title,
-.sheet-subtitle {
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.sheet-title {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.sheet-subtitle {
-  color: var(--apps-subtext);
-  font-size: 12px;
-}
-
-.sheet-controls {
+.clock {
   flex: none;
-  display: flex;
-}
-
-/* Up to five window and pin buttons share the sheet with the title. */
-.sheet-controls .apps-control {
-  width: 27px;
-  height: 27px;
-}
-
-.sheet-controls .apps-control svg {
-  width: 17px;
-  height: 17px;
-}
-
-.apps-control {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--apps-text);
-  cursor: default;
-}
-
-.apps-control[hidden] {
-  display: none;
-}
-
-.apps-control svg {
-  width: 18px;
-  height: 18px;
-  fill: currentcolor;
-}
-
-.apps-control:hover:not(:disabled) {
-  background: var(--apps-hover);
-}
-
-.apps-control:disabled {
-  opacity: 0.35;
-}
-
-/* Popup when an app asks for attention. */
-.apps-banner {
-  width: var(--pill-banner-width);
-  height: var(--pill-banner-height);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 16px 0 8px;
-  font-size: 13px;
-  font-weight: 600;
+  gap: 9px;
+  height: 34px;
+  margin-left: 6px;
+  padding: 0 12px;
+  border-radius: 17px;
+  transition: background-color 0.2s ease;
 }
 
-.banner-art {
-  width: 22px;
-  height: 22px;
-}
+.clock:hover,
+.clock.open { background: var(--surface-2); }
+.time { font-size: 13.5px; font-weight: 600; }
+.status { display: flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.status:empty { display: none; }
 
-.banner-art.is-letter {
-  border-radius: 6px;
-  font-size: 11px;
-}
+/* Rolling digits: each changed digit slides up and out as the new one
+   slides in, softened at the edges. */
+.roll { display: inline-flex; font-variant-numeric: tabular-nums; }
 
-.apps-banner-name {
-  flex: 0 1 auto;
-  min-width: 0;
+.rl {
+  display: inline-grid;
+  height: 1.5em;
+  line-height: 1.5em;
   overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 24%, #000 76%, transparent);
+}
+
+.rl > span { grid-area: 1 / 1; white-space: pre; }
+
+/* ---------- Tooltip: one bubble that glides between items ---------- */
+
+.tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  max-width: 320px;
+  padding: 3px 9px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 11.5px;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.apps-banner-text {
-  flex: none;
-  margin-left: auto;
-  color: var(--apps-attention);
-}
-
-/* Page dots at the bottom of the expanded pill. */
-.pages {
-  position: absolute;
-  bottom: 5px;
-  left: 50%;
-  display: flex;
-  gap: 2px;
-  transform: translateX(-50%);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--media-fade) ease;
+  transition: opacity 0.16s ease, transform var(--soft-ms) var(--soft);
 }
 
-.pages[hidden] {
+.tip.on { opacity: 1; }
+
+/* ---------- Dropdowns under the line ---------- */
+
+.drop {
+  position: fixed;
+  top: 54px;
   display: none;
+  min-width: 200px;
+  max-width: 340px;
+  max-height: calc(100vh - 64px);
+  padding: 6px;
+  overflow: hidden auto;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--drop-shadow);
+  white-space: nowrap;
 }
 
-.pill[data-state="expanded"] .pages {
-  opacity: 1;
-  pointer-events: auto;
+.drop.on { display: block; }
+
+.li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 4px 0 10px;
+  overflow: hidden;
+  border-radius: 11px;
+  text-align: left;
+  transition: background-color 0.15s ease;
 }
 
-.page-dot {
-  width: 12px;
-  height: 10px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: default;
-}
+.li:hover { background: var(--surface-2); }
+.li .app-art { width: 18px; height: 18px; flex: none; }
+.li .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.li.is-minimized .t { color: var(--ink-2); }
+.li.is-active .t { font-weight: 600; }
 
-.page-dot::before {
-  content: "";
-  display: block;
-  width: 5px;
-  height: 5px;
-  margin: auto;
+.li .x {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
-  background: rgb(255 255 255 / 30%);
+  color: var(--ink-3);
+  opacity: 0;
+  transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
-.page-dot[aria-selected="true"]::before {
-  background: #fff;
+.li:hover .x { opacity: 1; }
+.li .x:hover { color: var(--ink); background: var(--surface); }
+.li .x .i { width: 13px; height: 13px; }
+
+.date { padding: 8px 10px 10px; }
+.date b { display: block; font-size: 15px; font-weight: 600; }
+.date span { color: var(--ink-2); }
+
+.presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 0 2px 2px; }
+
+.preset {
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  text-align: center;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  transition: background-color 0.2s ease, color 0.2s ease, transform var(--pop-ms) var(--pop);
+}
+
+.preset b { display: block; color: var(--ink); font-size: 13px; font-weight: 600; }
+.preset:hover { background: var(--tb); color: var(--ti); transform: translateY(-1px); }
+.preset:hover b { color: var(--ti); }
+.preset:active { transform: scale(0.94); transition-duration: 0.1s; }
+
+.actions { display: flex; gap: 4px; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--surface-2); }
+.actions:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+
+.actions button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 11px;
+  color: var(--ink-2);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.actions button:hover { background: var(--surface-2); color: var(--ink); }
+.actions .i { width: 14px; height: 14px; }
+
+/* `?demo` in a normal browser: a soft wallpaper stands in for the desktop. */
+body.is-demo {
+  background:
+    radial-gradient(60% 55% at 80% 85%, #f6d5c6 0%, transparent 70%),
+    radial-gradient(65% 60% at 10% 75%, #c9dcef 0%, transparent 70%),
+    linear-gradient(180deg, #dfe6f0 0%, #ebe8ef 55%, #f1e6dc 100%);
+}
+
+@media (prefers-color-scheme: dark) {
+  body.is-demo {
+    background:
+      radial-gradient(60% 55% at 80% 85%, #4a3e58 0%, transparent 70%),
+      radial-gradient(65% 60% at 10% 75%, #23374d 0%, transparent 70%),
+      linear-gradient(180deg, #171b26 0%, #232637 55%, #2c2838 100%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .apps-full,
-  .apps-banner,
-  .app-indicator,
-  .apps-row.is-dragging .app-button,
-  .media-compact,
-  .media-full,
-  .timer-compact,
-  .timer-full,
-  .timer-banner,
-  .pages,
-  .battery,
-  .battery-level,
-  .level,
-  .level-fill,
-  .privacy-dots,
-  .privacy-banner {
-    transition: none;
-  }
-
-  .pill[data-state="collapsed"][data-compact="media"][data-media="playing"] .bars i {
-    animation: none;
-    transform: scaleY(0.7);
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
   }
 }
