@@ -1,13 +1,6 @@
+import { icon } from "./icons";
 import type { MediaCommand, NowPlaying } from "./media";
-
-const ICONS = {
-  previous:
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6h2v12H7zM20 6v12l-9-6z"/></svg>',
-  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
-  pause:
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
-  next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6h2v12h-2zM4 6v12l9-6z"/></svg>',
-} as const;
+import { morph, swapIcon } from "./motion";
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -20,126 +13,103 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
-function artwork(className: string, parent: HTMLElement): HTMLImageElement {
-  const frame = element("div", `art ${className}`, parent);
-  const img = element("img", "", frame);
-  img.alt = "";
-  img.decoding = "async";
-  return img;
-}
-
 /**
- * The media activity inside the pill: album art and a level meter while
- * collapsed, and art, title, artist and transport buttons while expanded.
+ * The media capsule: a peach capsule in the line with the album art, the
+ * title and a small level meter. Hovering it swaps in previous, play or
+ * pause, and next.
  *
- * Only DOM nodes whose content changed are touched, and nothing animates
- * unless media is playing in the collapsed pill.
+ * It springs in when a media session appears and away when it ends. Only
+ * DOM nodes whose content changed are touched, and nothing animates
+ * unless music is playing.
  */
 export class NowPlayingView {
-  private readonly pill: HTMLElement;
-  private readonly root: HTMLElement;
-  private readonly smallArt: HTMLImageElement;
-  private readonly largeArt: HTMLImageElement;
+  private readonly slot: HTMLElement;
+  private readonly cap: HTMLElement;
+  private readonly art: HTMLImageElement;
   private readonly title: HTMLElement;
-  private readonly artist: HTMLElement;
   private readonly buttons: Record<"previous" | "togglePlayPause" | "next", HTMLButtonElement>;
+  private shown = false;
 
   /**
-   * @param pill the pill element; the view adds itself as its first child.
+   * @param slot the line's media slot.
    * @param onCommand called when a transport button is clicked.
    */
-  constructor(pill: HTMLElement, onCommand: (command: MediaCommand) => void) {
-    this.pill = pill;
-    this.root = document.createElement("div");
-    this.root.className = "media";
-    this.root.hidden = true;
-    pill.prepend(this.root);
+  constructor(slot: HTMLElement, onCommand: (command: MediaCommand) => void) {
+    this.slot = slot;
+    this.cap = document.createElement("div");
+    this.cap.className = "cap live media";
+    this.cap.dataset.tint = "peach";
 
-    const compact = element("div", "media-compact", this.root);
-    this.smallArt = artwork("art-small", compact);
-    const bars = element("div", "bars", compact);
+    const face = element("div", "face", this.cap);
+    const cover = element("span", "cover", face);
+    this.art = element("img", "", cover);
+    this.art.alt = "";
+    this.art.decoding = "async";
+    this.art.draggable = false;
+    this.title = element("span", "title", face);
+    const bars = element("span", "bars", face);
     bars.setAttribute("aria-hidden", "true");
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       element("i", "", bars);
     }
 
-    const full = element("div", "media-full", this.root);
-    this.largeArt = artwork("art-large", full);
-    const text = element("div", "media-text", full);
-    this.title = element("div", "media-title", text);
-    this.artist = element("div", "media-artist", text);
-    const controls = element("div", "media-controls", full);
-
-    const button = (command: MediaCommand, label: string, icon: string): HTMLButtonElement => {
-      const btn = element("button", `media-button media-${command}`, controls);
+    const controls = element("div", "face alt", this.cap);
+    const button = (command: MediaCommand, label: string, svg: string): HTMLButtonElement => {
+      const btn = element("button", "cbtn", controls);
       btn.type = "button";
       btn.setAttribute("aria-label", label);
-      btn.innerHTML = icon;
-      btn.addEventListener("click", (event) => {
-        // The pill itself toggles on click; a button press must not.
-        event.stopPropagation();
-        onCommand(command);
-      });
+      btn.innerHTML = svg;
+      btn.addEventListener("click", () => onCommand(command));
       return btn;
     };
     this.buttons = {
-      previous: button("previous", "Previous track", ICONS.previous),
-      togglePlayPause: button("togglePlayPause", "Play", ICONS.play),
-      next: button("next", "Next track", ICONS.next),
+      previous: button("previous", "Previous track", icon("previous")),
+      togglePlayPause: button("togglePlayPause", "Play", icon("play")),
+      next: button("next", "Next track", icon("next")),
     };
   }
 
   /** Whether there is media to show. */
   get active(): boolean {
-    return !this.root.hidden;
+    return this.shown;
   }
 
   render(state: NowPlaying): void {
     const session = state.session;
-    this.root.hidden = session === null;
+    this.shown = session !== null;
     if (session === null) {
-      delete this.pill.dataset.media;
+      morph(this.slot, "", null);
       return;
     }
-    this.pill.dataset.media = session.status;
 
-    setText(this.title, session.title);
-    setText(this.artist, session.artist || session.album);
-    this.title.title = session.title;
-
-    for (const img of [this.smallArt, this.largeArt]) {
-      setArtwork(img, state.artwork);
+    setText(this.title, session.title || session.album || "Now playing");
+    const by = session.artist || session.album;
+    this.cap.dataset.tip = by === "" ? session.title : `${session.title} · ${by}`;
+    if (state.artwork === null) {
+      this.art.removeAttribute("src");
+      this.cap.classList.remove("has-art");
+    } else if (this.art.getAttribute("src") !== state.artwork) {
+      this.art.src = state.artwork;
+      this.cap.classList.add("has-art");
     }
 
     const playing = session.status === "playing";
+    this.cap.classList.toggle("playing", playing);
     const toggle = this.buttons.togglePlayPause;
-    const label = playing ? "Pause" : "Play";
-    if (toggle.getAttribute("aria-label") !== label) {
-      toggle.setAttribute("aria-label", label);
-      toggle.innerHTML = playing ? ICONS.pause : ICONS.play;
-    }
+    swapIcon(toggle, icon(playing ? "pause" : "play"), playing ? "Pause" : "Play");
     const { controls } = session;
     // Some apps only enable the button for the opposite state a moment late,
     // so allow the toggle while either one is enabled.
     toggle.disabled = !(controls.play || controls.pause);
     this.buttons.previous.disabled = !controls.previous;
     this.buttons.next.disabled = !controls.next;
+
+    morph(this.slot, "media", this.cap);
   }
 }
 
 function setText(el: HTMLElement, text: string): void {
   if (el.textContent !== text) {
     el.textContent = text;
-  }
-}
-
-function setArtwork(img: HTMLImageElement, src: string | null): void {
-  const frame = img.parentElement;
-  if (src === null) {
-    img.removeAttribute("src");
-    frame?.classList.remove("has-art");
-  } else if (img.getAttribute("src") !== src) {
-    img.src = src;
-    frame?.classList.add("has-art");
   }
 }

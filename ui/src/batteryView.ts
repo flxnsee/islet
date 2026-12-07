@@ -1,7 +1,18 @@
-import { type BatteryAlert, type BatteryReading, describeBattery } from "./battery";
+import {
+  type BatteryAlert,
+  type BatteryReading,
+  type BatteryTone,
+  LOW_PERCENT,
+  describeBattery,
+} from "./battery";
+import { batteryIcon, icon } from "./icons";
 
-const BOLT =
-  '<svg viewBox="0 0 10 14" aria-hidden="true"><path d="M6 0 0 8h4l-1 6 7-8H6z"/></svg>';
+/** The pastel of the popup for each state of the battery. */
+const TINTS: Record<BatteryTone, string> = {
+  charging: "mint",
+  low: "rose",
+  normal: "lilac",
+};
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -15,32 +26,40 @@ function element<K extends keyof HTMLElementTagNameMap>(
 }
 
 /**
- * The battery popup inside the pill's banner shape: a status label on the
- * left, the charge and a battery icon on the right.
- *
- * It only shows while the pill has `data-banner="battery"`; CSS handles
- * that, so updates while hidden just keep the content current.
+ * The battery: a small mark beside the clock, and a popup with the status
+ * and charge when the charger is plugged in or out, when it is full, and
+ * when it runs low. Mint on the charger, rose when low.
  */
 export class BatteryView {
   private readonly root: HTMLElement;
+  private readonly glyph: HTMLElement;
   private readonly label: HTMLElement;
   private readonly percent: HTMLElement;
-  private readonly level: HTMLElement;
+  private readonly statusMark: HTMLElement;
   private reading: BatteryReading | null = null;
   private alert: BatteryAlert | null = null;
+  private tone: BatteryTone = "normal";
 
-  /** @param pill the pill element; the view adds itself as a child. */
-  constructor(pill: HTMLElement) {
-    this.root = element("div", "battery", pill);
-    this.root.setAttribute("role", "status");
-    this.label = element("span", "battery-label", this.root);
-    const right = element("div", "battery-right", this.root);
-    this.percent = element("span", "battery-percent", right);
-    const icon = element("div", "battery-icon", right);
-    icon.setAttribute("aria-hidden", "true");
-    this.level = element("div", "battery-level", icon);
-    const bolt = element("div", "battery-bolt", icon);
-    bolt.innerHTML = BOLT;
+  /** @param status where the battery mark goes, beside the clock. */
+  constructor(status: HTMLElement) {
+    this.root = document.createElement("div");
+    this.root.className = "pop-face";
+    this.glyph = element("span", "", this.root);
+    this.label = element("b", "", this.root);
+    this.percent = element("span", "", this.root);
+
+    this.statusMark = element("span", "battery-mark", status);
+    this.statusMark.hidden = true;
+  }
+
+  /** The popup content. */
+  get element(): HTMLElement {
+    return this.root;
+  }
+
+  /** The popup's tint for the current reading. */
+  get tint(): string {
+    return TINTS[this.tone];
   }
 
   /** Updates the reading, keeping the alert the popup was opened for. */
@@ -57,15 +76,24 @@ export class BatteryView {
 
   private render(): void {
     const reading = this.reading;
+    this.statusMark.hidden = reading === null;
     if (reading === null) {
       return;
     }
     const { text, tone } = describeBattery(reading, this.alert);
+    this.tone = tone;
+    const low = !reading.pluggedIn && reading.percent <= LOW_PERCENT;
+    const mark = batteryIcon(reading.percent, reading.charging, low);
+    if (this.statusMark.innerHTML !== mark) {
+      this.statusMark.innerHTML = mark;
+    }
+    this.statusMark.setAttribute("aria-label", `Battery ${reading.percent}%`);
+    const glyph = reading.pluggedIn ? icon("bolt") : mark;
+    if (this.glyph.innerHTML !== glyph) {
+      this.glyph.innerHTML = glyph;
+    }
     setText(this.label, text);
     setText(this.percent, `${reading.percent}%`);
-    this.root.dataset.tone = tone;
-    this.root.classList.toggle("is-plugged", reading.pluggedIn);
-    this.level.style.width = `${reading.percent}%`;
   }
 }
 

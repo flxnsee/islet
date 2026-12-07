@@ -246,6 +246,156 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   34% { transform: scale(1.05, 0.94); }
 }
 
+/* ---------- Capsules: live activities and short popups ---------- */
+
+/* The faces of a capsule are stacked in one grid cell, so the capsule is as
+   wide as its widest face and hovering swaps them in place. */
+.cap {
+  position: relative;
+  flex: none;
+  display: grid;
+  height: 32px;
+  margin-left: 6px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--tb);
+  color: var(--ti);
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
+
+.cap > .face {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 8px;
+  transition: opacity 0.2s ease, transform var(--pop-ms) var(--pop), filter 0.2s ease;
+}
+
+.cap > .face.alt {
+  justify-content: center;
+  gap: 2px;
+  padding: 0 4px;
+  opacity: 0;
+  transform: translateY(10px) scale(0.9);
+  filter: blur(3px);
+  pointer-events: none;
+}
+
+.cap.live:hover > .face:not(.alt) { opacity: 0; transform: translateY(-10px) scale(0.9); filter: blur(3px); }
+.cap.live:hover > .face.alt { opacity: 1; transform: none; filter: none; pointer-events: auto; }
+
+.cbtn {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  transition: background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.cbtn:hover { background: color-mix(in oklab, currentColor 12%, transparent); }
+.cbtn:disabled { opacity: 0.35; }
+.cbtn:disabled:hover { background: none; }
+.cbtn[hidden] { display: none; }
+.cbtn .i { width: 15px; height: 15px; transition: transform var(--pop-ms) var(--pop); }
+.cbtn:active .i { transform: scale(0.8); transition-duration: 0.1s; }
+
+/* Media */
+
+.cover {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #ffd0b5, #f6a6b8 55%, #c9b6f2);
+}
+
+.cover img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.3s ease; }
+.has-art .cover img { opacity: 1; }
+.media.playing .cover { animation: spin 8s linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+
+.title {
+  min-width: 0;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.bars { display: flex; align-items: center; gap: 2px; height: 11px; }
+
+.bars i {
+  width: 2.5px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.7;
+  transform: scaleY(0.35);
+  transition: transform 0.4s ease;
+}
+
+.media.playing .bars i { animation: bar 1.1s ease-in-out infinite alternate; }
+.media.playing .bars i:nth-child(2) { animation-duration: 0.8s; animation-delay: -0.4s; }
+.media.playing .bars i:nth-child(3) { animation-duration: 1.3s; animation-delay: -0.7s; }
+@keyframes bar { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+
+/* Timer */
+
+.ring { flex: none; width: 18px; height: 18px; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke: currentColor; stroke-width: 2.6; }
+.ring .track { opacity: 0.2; }
+.ring .fill { stroke-linecap: round; transition: stroke-dashoffset 0.4s linear; }
+.digits { font-weight: 600; transition: opacity 0.3s ease; }
+.timer.paused .digits { opacity: 0.55; }
+
+/* Popups */
+
+.cap.pop { cursor: default; }
+.pop-face { display: flex; align-items: center; gap: 8px; padding: 0 13px 0 10px; }
+.pop-face b { font-weight: 600; }
+.pop-face span { opacity: 0.75; }
+.pop-face span[hidden] { display: none; }
+.pop-face .app-art { width: 18px; height: 18px; }
+.pop-face > span:first-child { display: grid; opacity: 1; }
+
+.level-track {
+  width: 110px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in oklab, currentColor 20%, transparent);
+}
+
+.level-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
+  transition: width var(--pop-ms) var(--pop);
+}
+
+.level .num { min-width: 22px; justify-content: flex-end; }
+.level.is-muted .level-track { opacity: 0.5; }
+
+/* Status marks beside the clock */
+
+.battery-glyph { width: 21px; }
+.battery-fill { fill: currentColor; }
+.is-charging .battery-fill { fill: #3fae74; }
+.is-low .battery-fill { fill: #d4576f; }
+.battery-mark { display: grid; }
+.status > [hidden] { display: none; }
+.status:not(:has(> :not([hidden]))) { display: none; }
+
+.privacy-dots { display: flex; gap: 3px; }
+.privacy-dots i { width: 7px; height: 7px; border-radius: 50%; }
+.privacy-dots [data-sensor="camera"] { background: #3fae74; }
+.privacy-dots [data-sensor="microphone"] { background: #e8954a; }
+
 /* ---------- Clock and status ---------- */
 
 .clock {
@@ -264,7 +414,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .clock.open { background: var(--surface-2); }
 .time { font-size: 13.5px; font-weight: 600; }
 .status { display: flex; align-items: center; gap: 6px; color: var(--ink-2); }
-.status:empty { display: none; }
 
 /* Rolling digits: each changed digit slides up and out as the new one
    slides in, softened at the edges. */

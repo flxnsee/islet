@@ -1,4 +1,5 @@
 import {
+  APPS_ALERT_DURATION,
   type AppsCommand,
   type AppsPayload,
   IconCache,
@@ -9,12 +10,35 @@ import {
   watchApps,
 } from "./apps";
 import { AppsView } from "./appsView";
+import { type BatteryAlert, type BatteryStatus, alertDuration, watchBattery } from "./battery";
+import { BatteryView } from "./batteryView";
 import { ClockView } from "./clock";
 import { Dropdown } from "./dropdown";
 import { type HitShape, layoutRect, trackHitArea, withMargin } from "./hitArea";
+import { LEVEL_DURATION, type Level, watchLevels } from "./level";
+import { LevelView } from "./levelView";
+import { type MediaCommand, type NowPlaying, sendMediaCommand, watchMedia } from "./media";
 import { animate, installEasings, kick, onMotionFrame } from "./motion";
 import { updateNotches } from "./notch";
-import { type TimerCommand, sendTimerCommand } from "./timer";
+import { NowPlayingView } from "./nowPlaying";
+import { PopupSlot } from "./popup";
+import {
+  PRIVACY_ALERT_DURATION,
+  type PrivacyStatus,
+  type SensorApps,
+  watchPrivacy,
+} from "./privacy";
+import { PrivacyView } from "./privacyView";
+import {
+  NO_TIMER,
+  TIMER_ALERT_DURATION,
+  type TimerCommand,
+  type TimerPayload,
+  applyTimerPayload,
+  sendTimerCommand,
+  watchTimer,
+} from "./timer";
+import { TimerActivityView, alertTint } from "./timerView";
 import { Tooltip } from "./tooltip";
 
 /** Room for the line's shadow in the click-through region. */
@@ -34,11 +58,15 @@ const row = byId("apps");
 const drop = byId("drop");
 const tip = byId("tip");
 const clockButton = byId("clock");
+const mediaSlot = byId("media");
+const timerSlot = byId("timer");
+const popupSlot = byId("popup");
 
-if (line && row && drop && tip && clockButton) {
+if (line && row && drop && tip && clockButton && mediaSlot && timerSlot && popupSlot) {
   installEasings();
 
   let onAppsCommand: (command: AppsCommand) => void = sendAppsCommand;
+  let onMediaCommand: (command: MediaCommand) => void = sendMediaCommand;
   let onTimerCommand: (command: TimerCommand) => void = sendTimerCommand;
   let loadIcon: (app: string) => Promise<string | null> = loadAppIcon;
 
@@ -73,7 +101,19 @@ if (line && row && drop && tip && clockButton) {
     icons: new IconCache((app) => loadIcon(app)),
     dropdown,
   });
-  new ClockView(clockButton, dropdown, (command) => onTimerCommand(command));
+  const clock = new ClockView(clockButton, dropdown, (command) => onTimerCommand(command));
+  const nowPlaying = new NowPlayingView(mediaSlot, (command) => onMediaCommand(command));
+  const timerView = new TimerActivityView(timerSlot, (command) => onTimerCommand(command));
+  const privacy = new PrivacyView(clock.status);
+  const battery = new BatteryView(clock.status);
+  const levels = new LevelView();
+  // A click on a popup closes it; on an app asking for attention it also
+  // switches to that app.
+  const popup = new PopupSlot(popupSlot, (kind) => {
+    if (kind === "apps") {
+      apps.openAlert();
+    }
+  });
 
   let appsStatus = NO_APPS;
   let activeApp: string | null = null;
@@ -94,6 +134,57 @@ if (line && row && drop && tip && clockButton) {
       dropdown.close();
     }
     activeApp = active;
+    if (payload.attention !== null && apps.setAlert(payload.attention)) {
+      const content = apps.alertContent();
+      if (content !== null) {
+        popup.show("apps", content, "lilac", APPS_ALERT_DURATION);
+      }
+    }
+  };
+
+  const showMedia = (state: NowPlaying): void => {
+    nowPlaying.render(state);
+    tooltip.refresh();
+  };
+
+  let timerStatus = NO_TIMER;
+  const showTimer = (payload: TimerPayload): void => {
+    const next = applyTimerPayload(timerStatus, payload, performance.now());
+    if (next === timerStatus) {
+      return;
+    }
+    timerStatus = next;
+    timerView.setStatus(next);
+    tooltip.refresh();
+    if (payload.alert !== null) {
+      popup.show(
+        "timer",
+        timerView.alertContent(payload.alert, next.timer),
+        alertTint(payload.alert),
+        TIMER_ALERT_DURATION,
+      );
+    }
+  };
+
+  const showBattery = (status: BatteryStatus, alert: BatteryAlert | null): void => {
+    battery.setReading(status.battery);
+    if (alert !== null && status.battery !== null) {
+      battery.setAlert(alert);
+      popup.show("battery", battery.element, battery.tint, alertDuration(alert));
+    }
+  };
+
+  const showLevel = (level: Level): void => {
+    levels.render(level);
+    popup.show("level", levels.element, levels.tint, LEVEL_DURATION);
+  };
+
+  const showPrivacy = (status: PrivacyStatus, started: SensorApps | null): void => {
+    privacy.setApps(status.apps);
+    if (started !== null) {
+      privacy.setStarted(started);
+      popup.show("privacy", privacy.element, privacy.tint, PRIVACY_ALERT_DURATION);
+    }
   };
 
   // The line arrives softly, and its icons follow one after another.
@@ -110,6 +201,21 @@ if (line && row && drop && tip && clockButton) {
   watchApps(showApps).catch((err: unknown) => {
     console.error("failed to watch running apps", err);
   });
+  watchMedia(showMedia).catch((err: unknown) => {
+    console.error("failed to watch media", err);
+  });
+  watchTimer(showTimer).catch((err: unknown) => {
+    console.error("failed to watch the timer", err);
+  });
+  watchBattery(showBattery).catch((err: unknown) => {
+    console.error("failed to watch the battery", err);
+  });
+  watchLevels(showLevel).catch((err: unknown) => {
+    console.error("failed to watch volume and brightness", err);
+  });
+  watchPrivacy(showPrivacy).catch((err: unknown) => {
+    console.error("failed to watch camera and microphone use", err);
+  });
 
   // `npm run dev`, then open http://localhost:1420/?demo to style the
   // island in a normal browser. Removed from production builds.
@@ -120,8 +226,20 @@ if (line && row && drop && tip && clockButton) {
       onAppsCommand = demo.onCommand;
       loadIcon = demo.loadIcon;
     });
+    void import("./mediaDemo").then(({ startDemo }) => {
+      onMediaCommand = startDemo(showMedia);
+    });
     void import("./timerDemo").then(({ startTimerDemo }) => {
-      onTimerCommand = startTimerDemo(() => {});
+      onTimerCommand = startTimerDemo(showTimer);
+    });
+    void import("./batteryDemo").then(({ startBatteryDemo }) => {
+      startBatteryDemo(showBattery);
+    });
+    void import("./levelDemo").then(({ startLevelDemo }) => {
+      startLevelDemo(showLevel);
+    });
+    void import("./privacyDemo").then(({ startPrivacyDemo }) => {
+      startPrivacyDemo(showPrivacy);
     });
   }
 }
