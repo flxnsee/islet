@@ -3,14 +3,20 @@ import {
   type AppWindow,
   IconCache,
   NO_APPS,
+  type PinnedApp,
   type RunningApp,
+  type TaskbarItem,
   anyAttention,
   appTooltip,
   applyAppsPayload,
   attentionWindow,
   clampWindow,
+  dropCommand,
+  findItem,
+  itemTooltip,
   placeholderHue,
   placeholderLetter,
+  taskbarItems,
   windowSubtitle,
   windowTitle,
 } from "./apps";
@@ -32,16 +38,16 @@ function app(name: string, windows: AppWindow[]): RunningApp {
 describe("applyAppsPayload", () => {
   it("ignores payloads older than what is known", () => {
     const apps = [app("Editor", [win(1)])];
-    const first = applyAppsPayload(NO_APPS, { revision: 2, apps, attention: null });
+    const first = applyAppsPayload(NO_APPS, { revision: 2, apps, pins: [], attention: null });
     expect(first.revision).toBe(2);
     expect(first.apps).toBe(apps);
     // The initial `apps_state` reply arriving after a newer event.
-    expect(applyAppsPayload(first, { revision: 1, apps: [], attention: null })).toBe(first);
-    expect(applyAppsPayload(first, { revision: 2, apps: [], attention: null })).toBe(first);
+    expect(applyAppsPayload(first, { revision: 1, apps: [], pins: [], attention: null })).toBe(first);
+    expect(applyAppsPayload(first, { revision: 2, apps: [], pins: [], attention: null })).toBe(first);
   });
 
   it("starts from revision zero", () => {
-    expect(applyAppsPayload(NO_APPS, { revision: 0, apps: [], attention: null }).revision).toBe(0);
+    expect(applyAppsPayload(NO_APPS, { revision: 0, apps: [], pins: [], attention: null }).revision).toBe(0);
   });
 });
 
@@ -116,5 +122,66 @@ describe("IconCache", () => {
     await new Promise<void>((resolve) => cache.request("b", () => resolve()));
     expect(cache.get("b")).toBeNull();
     spy.mockRestore();
+  });
+});
+
+function pin(name: string): PinnedApp {
+  return { id: `path:c:\\${name.toLowerCase()}.exe`, name };
+}
+
+describe("taskbarItems", () => {
+  it("puts pins first in their order, then running apps that are not pinned", () => {
+    const editor = app("Editor", [win(1)]);
+    const browser = app("Browser", [win(2)]);
+    const chat = app("Chat", [win(3)]);
+    const items = taskbarItems([pin("Mail"), pin("Browser")], [editor, browser, chat]);
+    expect(items.map((i) => [i.name, i.pinned, i.app?.windows.length ?? 0])).toEqual([
+      ["Mail", true, 0],
+      ["Browser", true, 1],
+      ["Editor", false, 1],
+      ["Chat", false, 1],
+    ]);
+    expect(findItem(items, browser.id)?.app).toBe(browser);
+    expect(findItem(items, "path:c:\\nope.exe")).toBeUndefined();
+  });
+
+  it("names a running pin after its app and an idle one after the pin", () => {
+    const items = taskbarItems(
+      [{ id: "path:c:\\code.exe", name: "Old name" }, pin("Mail")],
+      [{ ...app("Code", [win(1, "main.rs")]), name: "New name" }],
+    );
+    expect(items.map((i) => i.name)).toEqual(["New name", "Mail"]);
+    expect(itemTooltip(items[0] as TaskbarItem)).toBe("New name · main.rs");
+    expect(itemTooltip(items[1] as TaskbarItem)).toBe("Mail");
+  });
+});
+
+describe("dropCommand", () => {
+  // Pinned A, B, C; running D, E not pinned.
+  const items = taskbarItems(
+    [pin("A"), pin("B"), pin("C")],
+    [app("B", [win(1)]), app("D", [win(2)]), app("E", [win(3)])],
+  );
+  const id = (name: string) => pin(name).id;
+
+  it("moves pins among the pins only", () => {
+    expect(dropCommand(items, id("A"), 2)).toEqual({ type: "movePin", app: id("A"), index: 2 });
+    expect(dropCommand(items, id("C"), 0)).toEqual({ type: "movePin", app: id("C"), index: 0 });
+    expect(dropCommand(items, id("A"), 4)).toEqual({ type: "movePin", app: id("A"), index: 2 });
+    expect(dropCommand(items, id("B"), 1)).toBeNull();
+    expect(dropCommand(items, id("C"), 4)).toBeNull();
+  });
+
+  it("pins a running app dropped among or right after the pins", () => {
+    expect(dropCommand(items, id("D"), 1)).toEqual({ type: "pin", app: id("D"), index: 1 });
+    expect(dropCommand(items, id("E"), 3)).toEqual({ type: "pin", app: id("E"), index: 3 });
+    expect(dropCommand(items, id("E"), 0)).toEqual({ type: "pin", app: id("E"), index: 0 });
+  });
+
+  it("leaves running apps that are not pinned in their order", () => {
+    expect(dropCommand(items, id("D"), 3)).toBeNull();
+    expect(dropCommand(items, id("D"), 4)).toBeNull();
+    expect(dropCommand(items, id("E"), 4)).toBeNull();
+    expect(dropCommand(items, "path:c:\\nope.exe", 0)).toBeNull();
   });
 });

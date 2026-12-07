@@ -87,7 +87,7 @@ export function startAppsDemo(send: (payload: AppsPayload) => void): {
 
   const emit = (asking: string | null = null): void => {
     revision += 1;
-    send({ revision, apps: view(), attention: asking });
+    send({ revision, apps: view(), pins: [], attention: asking });
   };
 
   const find = (window: number) => {
