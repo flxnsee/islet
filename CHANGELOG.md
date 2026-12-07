@@ -71,3 +71,12 @@ project uses [Semantic Versioning](https://semver.org/).
   redraws once a second while a timer runs, so a paused or idle timer
   costs nothing (`islet-core` timer). In the `?demo` page timers run at a
   second per minute, and themes can recolour them with `--timer-*`.
+- Privacy indicator: a green dot in the pill while an app uses the camera
+  and an orange one while an app uses the microphone, centred in the
+  collapsed pill and at the top of the expanded one. When an app starts
+  using either, a popup names it for 3 seconds, such as "Microphone ·
+  Discord". Islet reads the records Windows keeps for its own privacy
+  settings page and sleeps on registry change notifications, so nothing is
+  polled and nothing is loaded into the apps being watched (`islet-windows`
+  privacy, `islet-core` privacy). In the `?demo` page, `m`, `v` and `n`
+  start and stop fake apps, and themes can recolour it with `--privacy-*`.
