@@ -27,7 +27,7 @@ impl SensorUse {
 }
 
 /// An app as Windows names it in its capability records.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum AppId {
     /// A packaged (Store or MSIX) app, by package family name, such as
     /// `Microsoft.WindowsCamera_8wekyb3d8bbwe`.

@@ -14,6 +14,8 @@ pub mod fullscreen;
 #[cfg(windows)]
 pub mod media;
 #[cfg(windows)]
+pub mod privacy;
+#[cfg(windows)]
 pub mod region;
 #[cfg(windows)]
 pub mod volume;
