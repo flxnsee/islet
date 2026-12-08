@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import {
+  type InstalledApp,
+  Match,
+  fold,
+  matchName,
+  moveSelection,
+  nameWords,
+  searchApps,
+} from "./launcher";
+
+function apps(...names: string[]): InstalledApp[] {
+  return names.map((name) => ({ id: `aumid:${name.toLowerCase()}`, name }));
+}
+
+function names(list: InstalledApp[]): string[] {
+  return list.map((app) => app.name);
+}
+
+describe("fold", () => {
+  it("drops case and accents", () => {
+    expect(fold("Café Ünïcode")).toBe("cafe unicode");
+  });
+});
+
+describe("nameWords", () => {
+  it("splits at spaces, punctuation and inner capitals", () => {
+    expect(nameWords("Windows PowerShell (x86)")).toEqual(["windows", "power", "shell", "x86"]);
+    expect(nameWords("7-Zip File_Manager")).toEqual(["7", "zip", "file", "manager"]);
+  });
+});
+
+describe("matchName", () => {
+  it("ranks how well a name matches", () => {
+    expect(matchName("Paint", "paint")).toBe(Match.Exact);
+    expect(matchName("Paint 3D", "pai")).toBe(Match.Prefix);
+    expect(matchName("Microsoft Edge", "edge")).toBe(Match.WordPrefix);
+    expect(matchName("Windows PowerShell", "shell")).toBe(Match.WordPrefix);
+    expect(matchName("Visual Studio Code", "code vis")).toBe(Match.WordPrefix);
+    expect(matchName("Visual Studio Code", "vsc")).toBe(Match.Initials);
+    expect(matchName("Notepad", "tepa")).toBe(Match.Contains);
+    expect(matchName("Calculator", "clc")).toBe(Match.Scattered);
+    expect(matchName("Windows Terminal", "trml")).toBe(Match.Scattered);
+  });
+
+  it("only matches scattered letters from the start of a word", () => {
+    expect(matchName("Microsoft Edge", "code")).toBeNull();
+  });
+
+  it("ignores case, accents and extra spaces", () => {
+    expect(matchName("Café", "  CAFE ")).toBe(Match.Exact);
+    expect(matchName("Visual Studio Code", "visual   studio")).toBe(Match.Prefix);
+  });
+
+  it("does not match what is not there", () => {
+    expect(matchName("Notepad", "xyz")).toBeNull();
+    expect(matchName("Notepad", "")).toBeNull();
+    expect(matchName("Notepad", "   ")).toBeNull();
+    // A single letter only matches the way a person would expect.
+    expect(matchName("Notepad", "d")).toBe(Match.Contains);
+    expect(matchName("Calculator", "z")).toBeNull();
+  });
+});
+
+describe("searchApps", () => {
+  const installed = apps(
+    "Calculator",
+    "Camera",
+    "Character Map",
+    "Code",
+    "Microsoft Edge",
+    "Notepad",
+    "Notepad++",
+    "Visual Studio Code",
+  );
+
+  it("lists every app for an empty search", () => {
+    expect(searchApps(installed, "")).toEqual(installed);
+    expect(searchApps(installed, "  ")).toEqual(installed);
+  });
+
+  it("puts better matches first, then shorter names", () => {
+    expect(names(searchApps(installed, "code"))).toEqual(["Code", "Visual Studio Code"]);
+    expect(names(searchApps(installed, "note"))).toEqual(["Notepad", "Notepad++"]);
+    expect(names(searchApps(installed, "ca"))).toEqual(["Camera", "Calculator", "Character Map"]);
+    expect(names(searchApps(installed, "edge"))).toEqual(["Microsoft Edge"]);
+  });
+
+  it("keeps to the limit", () => {
+    expect(searchApps(installed, "c", 2)).toHaveLength(2);
+  });
+
+  it("finds nothing when nothing matches", () => {
+    expect(searchApps(installed, "qqq")).toEqual([]);
+  });
+});
+
+describe("moveSelection", () => {
+  it("wraps around the results", () => {
+    expect(moveSelection(0, 1, 3)).toBe(1);
+    expect(moveSelection(2, 1, 3)).toBe(0);
+    expect(moveSelection(0, -1, 3)).toBe(2);
+  });
+
+  it("has nothing to select without results", () => {
+    expect(moveSelection(0, 1, 0)).toBe(-1);
+  });
+});

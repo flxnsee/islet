@@ -1,4 +1,5 @@
 import type { AppWindow, AppsCommand, AppsPayload, PinnedApp, RunningApp } from "./apps";
+import type { InstalledApp } from "./launcher";
 
 interface DemoApp {
   id: string;
@@ -13,6 +14,23 @@ const APPS: DemoApp[] = [
   { id: "demo:chat", name: "Chat", colour: "#7d5cf0", windows: [] },
   { id: "demo:editor", name: "Editor", colour: "#2fa36b", windows: [] },
   { id: "demo:music", name: "Music", colour: "#f2555a", windows: [] },
+];
+
+/** Installed apps besides the ones above, for the launcher. */
+const MORE_INSTALLED = [
+  "Calculator",
+  "Calendar",
+  "Camera",
+  "Clock",
+  "Mail",
+  "Maps",
+  "Notepad",
+  "Paint",
+  "Photos",
+  "Settings",
+  "Terminal",
+  "Visual Studio Code",
+  "Weather",
 ];
 
 const TITLES: Record<string, string[]> = {
@@ -39,11 +57,13 @@ function demoIcon(app: DemoApp): string {
  * chat app ask for attention. Music and Files start pinned, and Music is
  * not running.
  *
- * Returns the command handler and the icon loader the view should use.
+ * Returns the command handler, the icon loader and the installed apps
+ * loader the views should use.
  */
 export function startAppsDemo(send: (payload: AppsPayload) => void): {
   onCommand: (command: AppsCommand) => void;
   loadIcon: (app: string) => Promise<string | null>;
+  loadInstalled: () => Promise<InstalledApp[]>;
 } {
   const apps = APPS.map((app) => ({ ...app, windows: [...app.windows] }));
   let nextId = 100;
@@ -223,5 +243,13 @@ export function startAppsDemo(send: (payload: AppsPayload) => void): {
     });
   };
 
-  return { onCommand, loadIcon };
+  const installed: InstalledApp[] = [
+    ...APPS.map(({ id, name }) => ({ id, name })),
+    ...MORE_INSTALLED.map((name) => ({ id: `demo:installed:${name.toLowerCase()}`, name })),
+  ].sort((a, b) => a.name.localeCompare(b.name));
+  // Reading the real list takes a moment; so does this.
+  const loadInstalled = (): Promise<InstalledApp[]> =>
+    new Promise((resolve) => setTimeout(() => resolve(installed), 120));
+
+  return { onCommand, loadIcon, loadInstalled };
 }

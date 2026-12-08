@@ -1,0 +1,292 @@
+import type { IconCache } from "./apps";
+import { fillAppArt } from "./appsView";
+import type { Dropdown } from "./dropdown";
+import { icon } from "./icons";
+import { type InstalledApp, moveSelection, searchApps } from "./launcher";
+
+/** Key the launcher opens the dropdown with. */
+export const LAUNCHER = "launcher";
+
+/** What the launcher needs from the rest of the island. */
+export interface LauncherOptions {
+  dropdown: Dropdown;
+  icons: IconCache;
+  /** Reads the installed apps, sorted by name. */
+  loadApps: () => Promise<InstalledApp[]>;
+  /** Starts an app. */
+  onLaunch: (app: string) => void;
+  /**
+   * Takes the keyboard (`focus`), or gives it back; with `restore`, to the
+   * window that had it before.
+   */
+  onFocus: (focus: boolean, restore: boolean) => Promise<void>;
+  /** Opens the real Start menu. */
+  onStartMenu: () => void;
+}
+
+function element<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  parent?: HTMLElement,
+): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  el.className = className;
+  parent?.append(el);
+  return el;
+}
+
+/**
+ * The Start button at the head of the line, and the launcher it opens: a
+ * search over the installed apps, with a way to the real Start menu.
+ *
+ * The launcher is the one part of the island that takes the keyboard, so
+ * you can type right away. Arrow keys move through the results, Enter
+ * starts one, and Escape closes the launcher and gives the keyboard back
+ * to the window that had it.
+ *
+ * The installed apps are read again each time it opens, so new apps show
+ * up, while the list from last time is searched in the meantime.
+ */
+export class LauncherView {
+  private readonly button: HTMLElement;
+  private readonly options: LauncherOptions;
+  private apps: InstalledApp[] = [];
+  private loaded = false;
+  private results: InstalledApp[] = [];
+  private selected = 0;
+  private input: HTMLInputElement | null = null;
+  private list: HTMLElement | null = null;
+  private observer: IntersectionObserver | null = null;
+  /** Set when an app or Start takes the keyboard, so it is not given back. */
+  private handedOff = false;
+
+  /** @param button the Start button. */
+  constructor(button: HTMLElement, options: LauncherOptions) {
+    this.button = button;
+    this.options = options;
+    button.dataset.tip = "Search apps";
+    button.setAttribute("aria-label", "Search apps");
+    button.setAttribute("aria-haspopup", "dialog");
+    button.innerHTML = icon("start");
+    button.addEventListener("click", () => this.toggle());
+    // Another window took the keyboard, from a click outside the island.
+    window.addEventListener("blur", () => {
+      if (this.isOpen) {
+        this.options.dropdown.close();
+      }
+    });
+  }
+
+  /** Whether the launcher is open. */
+  get isOpen(): boolean {
+    return this.options.dropdown.key === LAUNCHER;
+  }
+
+  /** Opens the launcher, or closes it if it is open. */
+  toggle(): void {
+    const dropdown = this.options.dropdown;
+    if (this.isOpen) {
+      dropdown.close();
+      return;
+    }
+    this.handedOff = false;
+    dropdown.open(LAUNCHER, this.button, LAUNCHER, (el) => this.fill(el), {
+      stayOnLeave: true,
+      onClose: () => this.closed(),
+    });
+    this.options
+      .onFocus(true, false)
+      .catch((err: unknown) => console.error("launcher_focus failed", err))
+      .finally(() => this.input?.focus());
+    this.input?.focus();
+    this.options
+      .loadApps()
+      .then((apps) => {
+        this.apps = apps;
+        this.loaded = true;
+        if (this.isOpen) {
+          this.search(false);
+        }
+      })
+      .catch((err: unknown) => {
+        console.error("launcher_apps failed", err);
+        this.loaded = true;
+        if (this.isOpen) {
+          this.search(false);
+        }
+      });
+  }
+
+  private closed(): void {
+    this.observer?.disconnect();
+    this.observer = null;
+    this.input = null;
+    this.list = null;
+    // Give the keyboard back unless an app or Start took it, or another
+    // window already has it.
+    const restore = !this.handedOff && document.hasFocus();
+    this.options
+      .onFocus(false, restore)
+      .catch((err: unknown) => console.error("launcher_focus failed", err));
+  }
+
+  private fill(el: HTMLElement): void {
+    const search = element("label", "search", el);
+    search.innerHTML = icon("search");
+    const input = element("input", "", search);
+    input.type = "text";
+    input.placeholder = "Search apps";
+    input.spellcheck = false;
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", "Search apps");
+    input.setAttribute("aria-controls", "launcher-results");
+    input.addEventListener("input", () => this.search(true));
+    input.addEventListener("keydown", (event) => this.key(event));
+    this.input = input;
+
+    const list = element("div", "results", el);
+    list.id = "launcher-results";
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", "Apps");
+    this.list = list;
+    // Icons are drawn by the shell one at a time, so only ask for the
+    // ones scrolled into view.
+    this.observer = new IntersectionObserver((entries) => this.reveal(entries), { root: list });
+
+    const actions = element("div", "actions", el);
+    const start = element("button", "", actions);
+    start.type = "button";
+    start.innerHTML = `${icon("start")}<span>Start menu</span>`;
+    start.addEventListener("click", () => {
+      this.handedOff = true;
+      this.options.dropdown.close();
+      this.options.onStartMenu();
+    });
+
+    this.search(false);
+  }
+
+  /** Runs the search in the box and redraws the results. */
+  private search(fromTyping: boolean): void {
+    const query = this.input?.value ?? "";
+    this.results = searchApps(this.apps, query);
+    if (fromTyping || this.selected >= this.results.length) {
+      this.selected = 0;
+    }
+    this.renderResults(query);
+    if (fromTyping && this.list !== null) {
+      this.list.scrollTop = 0;
+    }
+  }
+
+  private renderResults(query: string): void {
+    const list = this.list;
+    if (list === null) {
+      return;
+    }
+    this.observer?.disconnect();
+    list.replaceChildren();
+    if (this.results.length === 0) {
+      const empty = element("div", "empty", list);
+      empty.textContent = !this.loaded
+        ? "Finding your apps…"
+        : query.trim() === ""
+          ? "No apps found"
+          : `No apps match “${query.trim()}”`;
+      this.input?.removeAttribute("aria-activedescendant");
+      return;
+    }
+    this.results.forEach((app, i) => {
+      const row = element("button", "li", list);
+      row.type = "button";
+      row.id = `launcher-${i}`;
+      row.tabIndex = -1;
+      row.dataset.app = app.id;
+      row.setAttribute("role", "option");
+      const art = element("div", "app-art is-letter", row);
+      art.textContent = app.name.trim().charAt(0).toUpperCase();
+      element("span", "t", row).textContent = app.name;
+      row.addEventListener("pointermove", () => {
+        if (this.selected !== i) {
+          this.select(i, false);
+        }
+      });
+      row.addEventListener("click", () => this.launch(app));
+      this.observer?.observe(row);
+    });
+    this.select(this.selected, true);
+  }
+
+  /** Draws the icons of rows that scrolled into view. */
+  private reveal(entries: IntersectionObserverEntry[]): void {
+    for (const entry of entries) {
+      if (!entry.isIntersecting || !(entry.target instanceof HTMLElement)) {
+        continue;
+      }
+      const row = entry.target;
+      this.observer?.unobserve(row);
+      const art = row.querySelector<HTMLElement>(".app-art");
+      const app = this.results.find((a) => a.id === row.dataset.app);
+      if (art !== null && app !== undefined) {
+        fillAppArt(art, app, this.options.icons, (id) => this.iconLoaded(id));
+      }
+    }
+  }
+
+  private iconLoaded(id: string): void {
+    const row = this.list?.querySelector<HTMLElement>(`.li[data-app="${CSS.escape(id)}"]`);
+    const art = row?.querySelector<HTMLElement>(".app-art");
+    const app = this.results.find((a) => a.id === id);
+    if (art != null && app !== undefined) {
+      fillAppArt(art, app, this.options.icons, () => {});
+    }
+  }
+
+  private select(index: number, scroll: boolean): void {
+    const rows = this.list?.querySelectorAll<HTMLElement>(":scope > .li") ?? [];
+    this.selected = index;
+    rows.forEach((row, i) => {
+      const on = i === index;
+      row.classList.toggle("is-selected", on);
+      row.setAttribute("aria-selected", String(on));
+      if (on) {
+        this.input?.setAttribute("aria-activedescendant", row.id);
+        if (scroll) {
+          row.scrollIntoView({ block: "nearest" });
+        }
+      }
+    });
+  }
+
+  private key(event: KeyboardEvent): void {
+    switch (event.key) {
+      case "ArrowDown":
+      case "ArrowUp": {
+        event.preventDefault();
+        const delta = event.key === "ArrowDown" ? 1 : -1;
+        this.select(moveSelection(this.selected, delta, this.results.length), true);
+        break;
+      }
+      case "Enter": {
+        event.preventDefault();
+        const app = this.results[this.selected];
+        if (app !== undefined) {
+          this.launch(app);
+        }
+        break;
+      }
+      case "Escape":
+        event.preventDefault();
+        this.options.dropdown.close();
+        break;
+      default:
+        break;
+    }
+  }
+
+  private launch(app: InstalledApp): void {
+    this.handedOff = true;
+    this.options.onLaunch(app.id);
+    this.options.dropdown.close();
+  }
+}

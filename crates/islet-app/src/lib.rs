@@ -4,6 +4,7 @@ mod apps;
 mod battery;
 mod fullscreen;
 mod hit_area;
+mod launcher;
 mod level;
 mod media;
 mod privacy;
@@ -31,6 +32,7 @@ pub fn run() -> anyhow::Result<()> {
         .manage(timer::Timers::default())
         .manage(privacy::Privacy::default())
         .manage(apps::Apps::default())
+        .manage(launcher::Launcher::default())
         .invoke_handler(tauri::generate_handler![
             hit_area::set_hit_area,
             media::media_state,
@@ -42,6 +44,9 @@ pub fn run() -> anyhow::Result<()> {
             apps::apps_state,
             apps::apps_command,
             apps::app_icon,
+            launcher::launcher_apps,
+            launcher::launcher_focus,
+            launcher::open_start_menu,
         ])
         .setup(|app| {
             window::show_island(app.handle())?;

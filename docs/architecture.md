@@ -30,9 +30,9 @@ commands.
 
 | Crate | What lives there | Runs on |
 |---|---|---|
-| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the bounds of the island's shapes into physical-pixel hit areas (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), the countdown, stopwatch and Pomodoro timer (`timer.rs`), the privacy model that names apps using the camera or microphone and decides when to pop up (`privacy.rs`), the running apps model that lists windows by the taskbar's rules, groups them by app and decides what a click does (`apps.rs`), pinned apps and the pins file (`pins.rs`), and a small PNG encoder for app icons (`icon.rs`). Pure functions with unit tests. | any OS |
-| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), built-in display brightness notifications (`brightness.rs`) fullscreen app notifications from the shell, with showing and hiding the island without focus (`fullscreen.rs`), camera and microphone use from the capability access records in the registry (`privacy.rs`), listing other apps' windows with their app, name and icon, switching to, minimizing or closing them, and starting apps (`apps.rs`), and following window changes through the shell hook and out-of-context window events, with the pinned apps (`apps_watch.rs`). Never hooks or injects into other processes. | Windows |
-| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `level-changed` event (`level.rs`), hiding the island behind fullscreen apps (`fullscreen.rs`), the `timer-changed` event with the `timer_state` and `timer_command` commands (`timer.rs`), the `privacy-changed` event with the `privacy_state` command (`privacy.rs`), and the `apps-changed` event with the `apps_state`, `apps_command` and `app_icon` commands, with pins saved in the config folder (`apps.rs`). Window settings live in `tauri.conf.json`. | Windows |
+| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the bounds of the island's shapes into physical-pixel hit areas (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), the countdown, stopwatch and Pomodoro timer (`timer.rs`), the privacy model that names apps using the camera or microphone and decides when to pop up (`privacy.rs`), the running apps model that lists windows by the taskbar's rules, groups them by app and decides what a click does (`apps.rs`), pinned apps and the pins file (`pins.rs`), the launcher's catalog of installed apps without documents, links or uninstallers (`launcher.rs`), and a small PNG encoder for app icons (`icon.rs`). Pure functions with unit tests. | any OS |
+| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), built-in display brightness notifications (`brightness.rs`) fullscreen app notifications from the shell, with showing and hiding the island without focus (`fullscreen.rs`), camera and microphone use from the capability access records in the registry (`privacy.rs`), listing other apps' windows with their app, name and icon, switching to, minimizing or closing them, and starting apps (`apps.rs`), and following window changes through the shell hook and out-of-context window events, with the pinned apps and the launcher's installed apps (`apps_watch.rs`), and reading the shell's Apps folder and opening the Start menu (`launcher.rs`). Never hooks or injects into other processes. | Windows |
+| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `level-changed` event (`level.rs`), hiding the island behind fullscreen apps (`fullscreen.rs`), the `timer-changed` event with the `timer_state` and `timer_command` commands (`timer.rs`), the `privacy-changed` event with the `privacy_state` command (`privacy.rs`), the `apps-changed` event with the `apps_state`, `apps_command` and `app_icon` commands, with pins saved in the config folder (`apps.rs`), and the `launcher_apps`, `launcher_focus` and `open_start_menu` commands (`launcher.rs`). Window settings live in `tauri.conf.json`. | Windows |
 
 Rule of thumb: if logic can be written without calling Windows, it belongs in
 `islet-core` where it is easy to test. `islet-windows` should stay a thin,
@@ -48,7 +48,7 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/motion.ts` | Shared motion: easings published as CSS properties, keyed rows whose items spring in and out (`reconcile`), slots that swap content while springing to the new width (`morph`), rolling digits, icon swaps, and a frame loop that only runs while something moves. Honors `prefers-reduced-motion`. |
 | `ui/src/notch.ts` | The notch dividers: a mask that bites two semicircles out of the line at each `.sep` and follows them as they move. |
 | `ui/src/tooltip.ts` | One tooltip bubble for everything marked `data-tip`, gliding from item to item. |
-| `ui/src/dropdown.ts` | The dropdown under the line: grows out of the item that opened it, closes on a click elsewhere in the island or when the pointer has left the island for a moment. |
+| `ui/src/dropdown.ts` | The dropdown under the line: grows out of the item that opened it, closes on a click elsewhere in the island or when the pointer has left the island for a moment (unless it is typed into, like the launcher), and tells its opener when it closes. |
 | `ui/src/popup.ts` | The popup slot: a tinted capsule that springs in for a few seconds; a new one crossfades over the last, the same one updates in place. |
 | `ui/src/icons.ts` | The island's own stroke icons, plus the volume and battery glyphs. |
 | `ui/src/hitArea.ts` | Reports the line, an open dropdown and the tooltip, each with room for its shadow, to Rust at most once per frame. Does nothing outside Tauri, so the UI also runs in a normal browser. |
@@ -70,7 +70,9 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/privacyDemo.ts` | Development only: in `?demo`, `m`, `v` and `n` start and stop a fake voice chat, video call and browser. |
 | `ui/src/apps.ts` | Listens for running and pinned apps from Rust, merges them by revision, lays out the row (pins first), works out what a drop does, loads each app's icon once, and picks tooltips and window labels. Sends app commands. |
 | `ui/src/appsView.ts` | The app row in the line: pinned and running icons that spring in and out, a highlight that glides to the app in front, drag to reorder, the dropdown of an app's windows with minimize, close, new window and pin, and the attention popup. |
-| `ui/src/appsDemo.ts` | Development only: stand-in apps for `?demo`, two of them pinned; `w` opens a window, `a` makes the chat app ask for attention. |
+| `ui/src/launcher.ts` | Ranks installed apps for a search (whole name, start of the name or of a word, initials, anywhere, letters in order) and moves the selection. Asks Rust for the apps, for keyboard focus and for the Start menu. |
+| `ui/src/launcherView.ts` | The Start button and the launcher it opens: the search box, results with icons drawn as they scroll into view, arrow keys, Enter and Escape, and the Start menu button. |
+| `ui/src/appsDemo.ts` | Development only: stand-in apps for `?demo`, two of them pinned, plus a list of installed apps for the launcher; `w` opens a window, `a` makes the chat app ask for attention. |
 | `ui/src/main.ts` | Wires it together, keeps the notches and the hit area on the moving line, and routes alerts to the popup slot. |
 
 `docs/design/islet-redesign.html` is the interactive prototype the line was
@@ -257,6 +259,36 @@ to try every state; its search field is a preview of the app launcher.
    (the only way to start a store app), or else its executable, in its
    own folder. Like switching windows, this runs right after the user's
    click, so the new window may come to the front.
+
+## How the launcher works
+
+1. The Start button opens the launcher in the dropdown. The UI asks
+   Rust for the installed apps with `launcher_apps` every time, and
+   searches the list from last time while the new one is on its way.
+2. The installed apps are the entries of the shell's Apps folder
+   (`shell:AppsFolder`), the list Start shows under "All apps", read on
+   the apps worker thread in `apps_watch.rs` with `IEnumShellItems`.
+   `islet-core`'s `launcher::catalog` drops help files, web links and
+   uninstallers, keeps each app once and sorts by name. The worker
+   remembers each app's Apps folder id, so starting it (`launch` in
+   `apps_command`) and drawing its icon (`app_icon`) work as for a pin.
+3. Searching happens in the UI on every keystroke, with no round trip:
+   whole name first, then the start of the name, the start of any word,
+   initials, anywhere in the name, and letters in order from the start of
+   a word; ties go to shorter names. Icons are only drawn for results
+   that scroll into view, since the shell draws them one at a time.
+4. The island window is not focusable, so it never takes the keyboard
+   from the app you work in. While the launcher is open, `launcher_focus`
+   makes the window focusable and brings it to the front, remembering
+   the window that was in front. When the launcher closes it makes the
+   window unfocusable again. If it closed without starting anything
+   (Escape, or the Start button again) while Islet still has the
+   keyboard, that window gets the keyboard back. A click on another
+   window takes the keyboard from Islet, which closes the launcher.
+5. The Start menu button sends a press of the Windows key with
+   `SendInput`, since Windows has no call to open Start. It goes through
+   the input queue like a real key, and nothing is loaded into another
+   process.
 
 ## How click-through works
 

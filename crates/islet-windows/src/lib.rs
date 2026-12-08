@@ -18,6 +18,8 @@ pub mod display;
 #[cfg(windows)]
 pub mod fullscreen;
 #[cfg(windows)]
+pub mod launcher;
+#[cfg(windows)]
 pub mod media;
 #[cfg(windows)]
 pub mod privacy;
