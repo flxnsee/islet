@@ -48,12 +48,24 @@ impl Default for TaskbarSettings {
 }
 
 /// How the island looks.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ThemeSettings {
-    /// The id of the theme to wear, from the `themes` folder next to the
-    /// settings, or `None` for the island's own look.
+    /// The id of the theme to wear whatever the date, from the `themes`
+    /// folder next to the settings, or `None` to let `auto` decide.
     pub id: Option<String>,
+    /// Without a chosen theme, whether the island wears the theme in
+    /// season. Off means the island's own look.
+    pub auto: bool,
+}
+
+impl Default for ThemeSettings {
+    fn default() -> Self {
+        Self {
+            id: None,
+            auto: true,
+        }
+    }
 }
 
 impl Settings {
@@ -190,6 +202,17 @@ mod tests {
     }
 
     #[test]
+    fn follows_the_seasons_unless_turned_off() {
+        assert!(Settings::default().theme.auto);
+        // Files from before the setting existed follow the seasons too.
+        let old = Settings::from_json(r#"{ "version": 1, "theme": { "id": null } }"#).expect("old");
+        assert!(old.theme.auto);
+        let off = Settings::from_json(r#"{ "theme": { "auto": false } }"#).expect("off");
+        assert!(!off.theme.auto);
+        assert_eq!(off.theme.id, None);
+    }
+
+    #[test]
     fn writes_every_setting() {
         let text = Settings::default().to_json().expect("json");
         assert_eq!(
@@ -197,7 +220,7 @@ mod tests {
             serde_json::json!({
                 "version": 1,
                 "taskbar": { "takeOver": true },
-                "theme": { "id": null }
+                "theme": { "id": null, "auto": true }
             })
         );
     }

@@ -72,23 +72,7 @@ impl ThemePack {
     /// valid or names another theme, or if the stylesheet points outside
     /// the pack.
     pub fn load(dir: &Path) -> Result<Self, ThemeError> {
-        let mut reader = Reader::new(dir)?;
-        let manifest_path = pack_path(MANIFEST_FILE)?;
-        let text = read_text(
-            &manifest_path,
-            reader.read(&manifest_path, MAX_MANIFEST_BYTES)?,
-        )?;
-        let manifest = Manifest::from_json(&text)?;
-
-        let folder = dir
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned());
-        if folder.as_deref() != Some(manifest.id.as_str()) {
-            return Err(ThemeError::Folder {
-                folder: folder.unwrap_or_default(),
-                id: manifest.id.to_string(),
-            });
-        }
+        let (mut reader, manifest) = open(dir)?;
 
         let styles = match &manifest.styles {
             Some(path) => {
@@ -113,6 +97,66 @@ impl ThemePack {
             assets,
         })
     }
+}
+
+/// Reads only the manifest of the theme pack in `dir`, whose name must be
+/// the theme's id, without the files it lists.
+///
+/// # Errors
+///
+/// Returns an error if the manifest is missing, cannot be read, is too
+/// large or not valid, or names another theme.
+pub fn read_manifest(dir: &Path) -> Result<Manifest, ThemeError> {
+    open(dir).map(|(_, manifest)| manifest)
+}
+
+/// Every folder in `themes` that holds a theme, with its manifest or why
+/// it cannot be read, sorted by folder name. Files and folders whose
+/// name starts with a dot are skipped.
+///
+/// # Errors
+///
+/// Returns an error if `themes` itself cannot be listed.
+pub fn read_manifests(themes: &Path) -> io::Result<Vec<(PathBuf, Result<Manifest, ThemeError>)>> {
+    let mut dirs = Vec::new();
+    for entry in fs::read_dir(themes)? {
+        let entry = entry?;
+        let hidden = entry.file_name().to_string_lossy().starts_with('.');
+        if !hidden && entry.file_type()?.is_dir() {
+            dirs.push(entry.path());
+        }
+    }
+    dirs.sort();
+    Ok(dirs
+        .into_iter()
+        .map(|dir| {
+            let manifest = read_manifest(&dir);
+            (dir, manifest)
+        })
+        .collect())
+}
+
+/// Opens the pack in `dir` and reads its manifest, checking that the
+/// folder is named after the theme.
+fn open(dir: &Path) -> Result<(Reader, Manifest), ThemeError> {
+    let mut reader = Reader::new(dir)?;
+    let manifest_path = pack_path(MANIFEST_FILE)?;
+    let text = read_text(
+        &manifest_path,
+        reader.read(&manifest_path, MAX_MANIFEST_BYTES)?,
+    )?;
+    let manifest = Manifest::from_json(&text)?;
+
+    let folder = dir
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned());
+    if folder.as_deref() != Some(manifest.id.as_str()) {
+        return Err(ThemeError::Folder {
+            folder: folder.unwrap_or_default(),
+            id: manifest.id.to_string(),
+        });
+    }
+    Ok((reader, manifest))
 }
 
 /// Reads files from inside one pack, keeping count of the bytes read.
@@ -343,6 +387,45 @@ mod tests {
             theme.assets[&path("assets/lights.json")],
             "data:application/json;base64,e30="
         );
+    }
+
+    #[test]
+    fn reads_every_manifest_in_the_themes_folder() {
+        let winter = Pack::new("manifests", "winter");
+        winter
+            .manifest(r#", "schedule": { "from": "12-01", "to": "01-06" }, "styles": "gone.css""#);
+        let themes = &winter.parent;
+        fs::create_dir_all(themes.join("autumn")).expect("dir");
+        fs::write(
+            themes.join("autumn").join(MANIFEST_FILE),
+            r#"{ "id": "autumn", "name": "Autumn", "version": "1.0.0" }"#,
+        )
+        .expect("write");
+        fs::create_dir_all(themes.join("broken")).expect("dir");
+        fs::create_dir_all(themes.join(".cache")).expect("dir");
+        fs::write(themes.join("notes.txt"), "not a theme").expect("write");
+
+        let list = read_manifests(themes).expect("list");
+        let names: Vec<_> = list
+            .iter()
+            .map(|(dir, _)| {
+                dir.file_name()
+                    .expect("name")
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        assert_eq!(names, ["autumn", "broken", "winter"]);
+        assert_eq!(
+            list[0].1.as_ref().expect("autumn").schedule,
+            None,
+            "a theme without a schedule still reads"
+        );
+        assert!(matches!(list[1].1, Err(ThemeError::Missing(_))));
+        // Only the manifest is read, so a missing stylesheet does not matter.
+        let winter = list[2].1.as_ref().expect("winter");
+        assert!(winter.schedule.is_some());
+        assert!(read_manifests(&themes.join("nowhere")).is_err());
     }
 
     #[test]

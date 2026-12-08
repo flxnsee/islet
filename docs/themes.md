@@ -10,19 +10,37 @@ images, fonts or other files.
    makes that folder the first time it starts. The folder's name must be
    the theme's id, so a theme with the id `winter` lives in
    `themes\winter\theme.json`.
-2. Set `theme.id` in `%APPDATA%\app.islet.desktop\settings.json` to the
-   theme's id:
+2. If the theme has a `schedule`, that is all: Islet wears it on the days
+   it covers. To wear a theme every day instead, set `theme.id` in
+   `%APPDATA%\app.islet.desktop\settings.json` to the theme's id:
 
    ```json
    {
      "version": 1,
      "taskbar": { "takeOver": true },
-     "theme": { "id": "winter" }
+     "theme": { "id": "winter", "auto": true }
    }
    ```
 
-3. Start Islet again. Set `theme.id` back to `null` for the island's own
-   look.
+3. Start Islet again.
+
+## Which theme is worn
+
+| `theme.id` | `theme.auto` | The island wears |
+|---|---|---|
+| a theme's id | either | that theme, whatever the date |
+| `null` | `true` (the default) | the theme in season, or its own look if none is |
+| `null` | `false` | its own look |
+
+A theme is in season on the days its `schedule` covers. When several are,
+the one with the shortest season wins, so a theme for Christmas week takes
+over from a theme for the whole winter, and gives it back afterwards.
+Themes with seasons of the same length go by id. A theme without a
+schedule is never in season; it is only worn when `theme.id` names it.
+
+Islet looks again just after midnight and when it comes back from sleep,
+so a new season starts without a restart. Changes to `settings.json` and
+new themes are read the next time Islet starts.
 
 A theme that cannot be loaded never breaks the island: Islet logs why and
 keeps its own look. Run Islet from a terminal to see the log.
@@ -71,8 +89,8 @@ Fields Islet does not know are ignored. A field it knows with a value it
 cannot use, such as a misspelled particle type, stops the theme from
 loading, so a mistake shows up in the log instead of being skipped.
 
-The schedule and particles are read and checked now; switching themes by
-date and drawing particles arrive in later releases.
+Particles are read and checked now; drawing them arrives in a later
+release.
 
 ## The stylesheet
 

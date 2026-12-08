@@ -39,6 +39,12 @@ project uses [Semantic Versioning](https://semver.org/).
   folder, nothing is loaded from the internet, and a theme that cannot be
   loaded is logged while the island keeps its own look. The format is in
   [docs/themes.md](docs/themes.md).
+- Seasonal themes: without a chosen `theme.id`, the island wears the
+  installed theme whose `schedule` covers today, and switches just after
+  midnight or on waking from sleep, without a restart. The shortest season
+  wins, so a holiday theme can sit inside a longer one. `theme.id` stays a
+  manual override, and the new `theme.auto` setting (on by default) turns
+  seasonal themes off.
 - The island gets out of the way of the window in front. When a window
   reaches under it, such as a maximized browser with its tabs at the top
   edge, the line slides up and leaves a thin sliver at the top of the
