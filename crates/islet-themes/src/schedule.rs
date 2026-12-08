@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 /// end on a leap day.
 const DAYS_IN_MONTH: [u8; 12] = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
+/// Days in a year with a leap day.
+const YEAR_DAYS: u16 = 366;
+
 /// A day of the year with no year, written `MM-DD` like `12-01`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
@@ -34,6 +37,16 @@ impl MonthDay {
     #[must_use]
     pub fn day(self) -> u8 {
         self.day
+    }
+
+    /// The day's place in a year with a leap day, from 0 for January 1
+    /// to 365 for December 31.
+    fn ordinal(self) -> u16 {
+        let before: u16 = DAYS_IN_MONTH[..usize::from(self.month - 1)]
+            .iter()
+            .map(|&days| u16::from(days))
+            .sum();
+        before + u16::from(self.day) - 1
     }
 }
 
@@ -99,6 +112,18 @@ impl Schedule {
             day >= self.from || day <= self.to
         }
     }
+
+    /// How many days the range covers, counting February 29, so from 1
+    /// for a single day to 366 for the whole year.
+    #[must_use]
+    pub fn days(&self) -> u16 {
+        let (from, to) = (self.from.ordinal(), self.to.ordinal());
+        if from <= to {
+            to - from + 1
+        } else {
+            YEAR_DAYS - (from - to) + 1
+        }
+    }
 }
 
 #[cfg(test)]
@@ -158,6 +183,21 @@ mod tests {
         assert!(halloween.contains(day("10-31")));
         assert!(!halloween.contains(day("10-30")));
         assert!(!halloween.contains(day("11-01")));
+    }
+
+    #[test]
+    fn counts_the_days_of_a_range() {
+        let range = |from: &str, to: &str| Schedule {
+            from: day(from),
+            to: day(to),
+        };
+        assert_eq!(range("10-31", "10-31").days(), 1);
+        assert_eq!(range("01-01", "01-31").days(), 31);
+        assert_eq!(range("02-01", "03-01").days(), 30);
+        assert_eq!(range("12-01", "01-06").days(), 37);
+        assert_eq!(range("12-31", "01-01").days(), 2);
+        assert_eq!(range("01-01", "12-31").days(), 366);
+        assert_eq!(range("01-02", "01-01").days(), 366);
     }
 
     #[test]
