@@ -89,7 +89,7 @@ and tell us what you have in mind.
 |---|---|---|
 | ✅ | **1 · Foundations** | Overlay window, click-through, spring animation, multi-monitor and DPI |
 | 📍 | **2 · Live activities** | ✓ media controls · ✓ battery · ✓ volume and brightness · ✓ fullscreen-aware · ✓ timers · ✓ mic and camera indicator |
-| 🔜 | **3 · Taskbar** | ✓ running apps · ✓ pinned apps · ✓ Start and app search · ✓ clock and status, window previews, taking over from the native taskbar |
+| 🔜 | **3 · Taskbar** | ✓ running apps · ✓ pinned apps · ✓ Start and app search · ✓ clock and status · ✓ window previews · taking over from the native taskbar |
 | 🎨 | **4 · Theme engine** | `theme.json`, date scheduler, particles, winter, Halloween and spring themes |
 | 🧰 | **5 · Polish and ship** | Settings window, launch at login, tray icon, installer, notification peek |
 | 🌱 | **6 · Ecosystem** | Widget plugins, theme gallery, community packs |
