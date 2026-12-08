@@ -2,6 +2,7 @@
 
 mod apps;
 mod battery;
+mod cover;
 mod fullscreen;
 mod hit_area;
 mod launcher;
@@ -33,6 +34,7 @@ pub fn run() -> anyhow::Result<()> {
         .manage(battery::Battery::default())
         .manage(level::Levels::default())
         .manage(fullscreen::Fullscreen::default())
+        .manage(cover::Cover::default())
         .manage(timer::Timers::default())
         .manage(privacy::Privacy::default())
         .manage(apps::Apps::default())
@@ -44,6 +46,7 @@ pub fn run() -> anyhow::Result<()> {
             media::media_state,
             media::media_command,
             battery::battery_state,
+            cover::cover_state,
             timer::timer_state,
             timer::timer_command,
             privacy::privacy_state,
