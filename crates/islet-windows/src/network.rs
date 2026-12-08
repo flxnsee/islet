@@ -199,7 +199,10 @@ fn reading(profile: &ConnectionProfile) -> Option<NetworkReading> {
     let bars = matches!(connection, Connection::Wifi | Connection::Cellular)
         .then(|| profile.GetSignalBars().ok()?.Value().ok())
         .flatten();
-    let name = profile.ProfileName().ok().map(|name| name.to_string());
+    let name = profile
+        .ProfileName()
+        .ok()
+        .map(|name| name.to_string_lossy());
     Some(NetworkReading::new(connection, internet, bars, name))
 }
 
