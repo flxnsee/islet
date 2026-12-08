@@ -56,6 +56,7 @@ pub fn run() -> anyhow::Result<()> {
             launcher::open_start_menu,
             status::status_state,
             status::open_panel,
+            window::quit,
         ])
         .setup(|app| {
             window::show_island(app.handle())?;

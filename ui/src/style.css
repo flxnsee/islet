@@ -664,6 +664,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 .actions button:hover { background: var(--surface-2); color: var(--ink); }
 .actions .i { width: 14px; height: 14px; }
+.actions .quit { flex: none; }
 
 /* The launcher: a search box over the installed apps. */
 
