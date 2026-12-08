@@ -1478,6 +1478,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "islet-core",
+ "islet-themes",
  "islet-windows",
  "serde",
  "tauri",
@@ -1488,6 +1489,16 @@ dependencies = [
 
 [[package]]
 name = "islet-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "islet-themes"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",

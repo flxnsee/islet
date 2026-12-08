@@ -21,6 +21,7 @@ tauri-build.workspace = true
 [dependencies]
 anyhow.workspace = true
 islet-core.workspace = true
+islet-themes.workspace = true
 islet-windows.workspace = true
 serde.workspace = true
 tauri.workspace = true

@@ -13,10 +13,12 @@ mod privacy;
 mod settings;
 mod status;
 mod taskbar;
+mod theme;
 mod timer;
 mod window;
 
 use anyhow::Context as _;
+use tauri::Manager as _;
 use tracing_subscriber::EnvFilter;
 
 /// Initializes logging and runs the Tauri application until it exits.
@@ -59,9 +61,12 @@ pub fn run() -> anyhow::Result<()> {
             launcher::open_start_menu,
             status::status_state,
             status::open_panel,
+            theme::theme_state,
             window::quit,
         ])
         .setup(|app| {
+            let config = settings::Config::load(app.handle());
+            app.manage(theme::Themes::new(&config));
             window::show_island(app.handle())?;
             media::start(app.handle());
             battery::start(app.handle());
@@ -70,7 +75,7 @@ pub fn run() -> anyhow::Result<()> {
             privacy::start(app.handle());
             apps::start(app.handle());
             status::start(app.handle());
-            taskbar::start(app.handle());
+            taskbar::start(app.handle(), &config);
             Ok(())
         })
         .build(tauri::generate_context!())

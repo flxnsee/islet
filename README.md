@@ -76,10 +76,11 @@ back.
 
 <img src="docs/readme/seasons.svg" width="100%" alt="Three islands in seasonal costumes: winter with a snow cap and a string of coloured lights, Halloween with a pumpkin and bats, and spring with daisies and falling petals. Coming soon.">
 
-Themes are on their way. Each one will be a small folder with a `theme.json`,
+Themes are on their way. Each one is a small folder with a `theme.json`,
 a stylesheet and a few assets, and Islet will switch between them by date:
 snow and twinkly lights in December, pumpkins in October, petals in spring.
-You will always be able to pick one by hand, too.
+You will always be able to pick one by hand, too. You can already write
+your own: the format is in [docs/themes.md](docs/themes.md).
 
 Want to draw one? Open a
 [theme request](https://github.com/flxnsee/islet/issues/new?template=theme_request.yml)
@@ -146,6 +147,7 @@ cargo test
 ```
 crates/
   islet-core/     platform-independent layout, state and activities
+  islet-themes/   theme packs: format, checks and loading
   islet-windows/  Windows API integrations (documented APIs only)
   islet-app/      Tauri app, window management, IPC
 ui/               frontend (the line, capsules, settings)
@@ -153,8 +155,9 @@ docs/             contributor documentation
 .github/          CI, issue templates and automation
 ```
 
-A guided tour of the code is in [docs/architecture.md](docs/architecture.md).
-The `islet-themes` crate and the `themes/` folder arrive with the theme engine.
+A guided tour of the code is in [docs/architecture.md](docs/architecture.md),
+and the theme pack format is in [docs/themes.md](docs/themes.md). The
+`themes/` folder of built-in themes arrives with the first one.
 
 <img src="docs/readme/divider.svg" width="100%" alt="">
 

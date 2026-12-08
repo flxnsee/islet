@@ -13,6 +13,7 @@ license = "MIT"
 anyhow = "1"
 base64 = "0.23"
 islet-core = { path = "crates/islet-core" }
+islet-themes = { path = "crates/islet-themes" }
 islet-windows = { path = "crates/islet-windows" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

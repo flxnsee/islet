@@ -12,7 +12,9 @@ use std::thread;
 
 use islet_core::taskbar::{self, Startup, TaskbarState, TaskbarStore};
 use islet_windows::taskbar::{self as native, TaskbarEvent};
-use tauri::{AppHandle, Manager as _};
+use tauri::AppHandle;
+
+use crate::settings::Config;
 
 /// Name of the saved taskbar state in the app's config folder.
 const TASKBAR_FILE: &str = "taskbar.json";
@@ -52,17 +54,14 @@ static CONTROL: Mutex<Control> = Mutex::new(Control {
 ///
 /// Must be called on the main thread, which owns the island window. The
 /// taskbar itself changes on a thread of its own.
-pub fn start(app: &AppHandle) {
-    let dir = match app.path().app_config_dir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            // Without a place to save the user's setting, it could not be
-            // put back after a crash.
-            tracing::warn!(error = %err, "no config folder: the taskbar is left as it is");
-            return;
-        }
+pub fn start(app: &AppHandle, config: &Config) {
+    let Some(dir) = &config.dir else {
+        // Without a place to save the user's setting, it could not be put
+        // back after a crash.
+        tracing::warn!("no config folder: the taskbar is left as it is");
+        return;
     };
-    let settings = crate::settings::load(&dir);
+    let settings = &config.settings;
     {
         let mut control = lock();
         control.store = Some(TaskbarStore::new(dir.join(TASKBAR_FILE)));
