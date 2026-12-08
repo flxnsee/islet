@@ -15,7 +15,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use islet_core::apps::{AppKey, AppsCommand, RunningApp};
+use islet_core::apps::{AppKey, AppsCommand, RunningApp, WindowId};
 use islet_core::pins::{PinStore, PinnedApp};
 use islet_windows::apps_watch::{AppsChange, AppsWatcher};
 use serde::Serialize;
@@ -79,6 +79,15 @@ impl Apps {
             pins: current.pins.clone(),
             attention: None,
         }
+    }
+
+    /// Whether `window` is one of the running apps' windows the UI was sent.
+    pub(crate) fn is_listed(&self, window: WindowId) -> bool {
+        let current = self.current.lock().unwrap_or_else(PoisonError::into_inner);
+        current
+            .apps
+            .iter()
+            .any(|app| app.windows.iter().any(|w| w.id == window))
     }
 
     pub(crate) fn watcher(&self) -> Result<Arc<AppsWatcher>, String> {
@@ -171,6 +180,34 @@ mod tests {
         let snapshot = apps.snapshot();
         assert_eq!(snapshot.revision, 1);
         assert!(snapshot.attention.is_none());
+    }
+
+    #[test]
+    fn only_windows_sent_to_the_ui_are_listed() {
+        let apps = Apps::default();
+        assert!(!apps.is_listed(WindowId(7)));
+        let Some(id) = AppKey::from_path("C:\\a.exe") else {
+            panic!("a path is a valid app key");
+        };
+        apps.record(AppsChange {
+            apps: vec![RunningApp {
+                id,
+                name: "A".to_owned(),
+                active: false,
+                attention: false,
+                windows: vec![islet_core::apps::AppWindow {
+                    id: WindowId(7),
+                    title: "A".to_owned(),
+                    minimized: false,
+                    active: false,
+                    attention: false,
+                }],
+            }],
+            pins: Vec::new(),
+            attention: None,
+        });
+        assert!(apps.is_listed(WindowId(7)));
+        assert!(!apps.is_listed(WindowId(8)));
     }
 
     #[test]
