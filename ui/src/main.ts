@@ -41,7 +41,7 @@ import {
 import { PrivacyView } from "./privacyView";
 import { type ShellPanel, type StatusPayload, openPanel, watchStatus } from "./status";
 import { StatusView } from "./statusView";
-import { ThemeView, loadTheme } from "./theme";
+import { ThemeView, loadTheme, watchDay } from "./theme";
 import {
   NO_TIMER,
   TIMER_ALERT_DURATION,
@@ -294,11 +294,21 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
   );
   kick(1400);
 
-  loadTheme()
-    .then((chosen) => theme.apply(chosen))
-    .catch((err: unknown) => {
-      console.error("failed to load the theme", err);
-    });
+  // The theme can change with the date, so ask again each new day. Only
+  // the answer for the latest day counts, and the same theme stays put.
+  let themeRequest = 0;
+  watchDay((today) => {
+    const request = ++themeRequest;
+    loadTheme(today)
+      .then((chosen) => {
+        if (request === themeRequest && chosen?.id !== theme.current?.id) {
+          theme.apply(chosen);
+        }
+      })
+      .catch((err: unknown) => {
+        console.error("failed to load the theme", err);
+      });
+  });
   watchCover((covered) => tuck.setCovered(covered)).catch((err: unknown) => {
     console.error("failed to watch windows under the island", err);
   });

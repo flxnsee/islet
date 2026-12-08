@@ -27,12 +27,59 @@ export interface ThemePayload {
 /** The order reactions are listed in, so the attribute stays stable. */
 const ACTIVITIES: readonly Activity[] = ["mediaPlaying", "timerRunning", "charging"];
 
-/** Asks Rust for the chosen theme; `null` means the island's own look. */
-export async function loadTheme(): Promise<ThemePayload | null> {
+/** How long after midnight to look at the date again, so it has turned. */
+const MIDNIGHT_SLACK = 1_000;
+
+/**
+ * Asks Rust for the theme to wear on `today`, written `MM-DD`: the one
+ * chosen in the settings, or the one in season. `null` means the
+ * island's own look.
+ */
+export async function loadTheme(today: string): Promise<ThemePayload | null> {
   if (!isTauri()) {
     return null;
   }
-  return invoke<ThemePayload | null>("theme_state");
+  return invoke<ThemePayload | null>("theme_state", { today });
+}
+
+/** The local date `date` falls on, as the `MM-DD` day of the year a theme's schedule uses. */
+export function monthDay(date: Date): string {
+  const two = (n: number): string => String(n).padStart(2, "0");
+  return `${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+/** Milliseconds from `now` to the next local midnight, however long that day is. */
+export function untilMidnight(now: Date): number {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return next.getTime() - now.getTime();
+}
+
+/**
+ * Calls `onDay` with today's `MM-DD` right away, and again whenever the
+ * local date changes: just after midnight, and when the island is shown
+ * again, since sleeping through midnight can delay the timer. Returns a
+ * function that stops watching.
+ */
+export function watchDay(onDay: (day: string) => void): () => void {
+  let last: string | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const check = (): void => {
+    clearTimeout(timer);
+    const now = new Date();
+    const day = monthDay(now);
+    if (day !== last) {
+      last = day;
+      onDay(day);
+    }
+    timer = setTimeout(check, untilMidnight(now) + MIDNIGHT_SLACK);
+  };
+  const doc = typeof document === "undefined" ? null : document;
+  doc?.addEventListener("visibilitychange", check);
+  check();
+  return () => {
+    clearTimeout(timer);
+    doc?.removeEventListener("visibilitychange", check);
+  };
 }
 
 /** The reaction names to turn on while the `active` activities go on, each once. */
