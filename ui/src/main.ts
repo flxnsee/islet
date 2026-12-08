@@ -41,6 +41,7 @@ import {
 import { PrivacyView } from "./privacyView";
 import { type ShellPanel, type StatusPayload, openPanel, watchStatus } from "./status";
 import { StatusView } from "./statusView";
+import { ThemeView, loadTheme } from "./theme";
 import {
   NO_TIMER,
   TIMER_ALERT_DURATION,
@@ -79,6 +80,7 @@ const popupSlot = byId("popup");
 
 if (line && host && row && drop && tip && clockButton && startButton && mediaSlot && timerSlot && popupSlot) {
   installEasings();
+  const theme = new ThemeView();
 
   let onAppsCommand: (command: AppsCommand) => void = sendAppsCommand;
   let onMediaCommand: (command: MediaCommand) => void = sendMediaCommand;
@@ -226,6 +228,7 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
 
   const showMedia = (state: NowPlaying): void => {
     nowPlaying.render(state);
+    theme.setActive("mediaPlaying", state.session?.status === "playing");
     tooltip.refresh();
   };
 
@@ -237,6 +240,7 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
     }
     timerStatus = next;
     timerView.setStatus(next);
+    theme.setActive("timerRunning", next.timer?.running === true);
     tooltip.refresh();
     if (payload.alert !== null) {
       popup.show(
@@ -251,6 +255,7 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
   const showBattery = (status: BatteryStatus, alert: BatteryAlert | null): void => {
     battery.setReading(status.battery);
     batteryReading = status.battery;
+    theme.setActive("charging", status.battery?.charging === true);
     clock.refresh();
     tooltip.refresh();
     if (alert !== null && status.battery !== null) {
@@ -289,6 +294,11 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
   );
   kick(1400);
 
+  loadTheme()
+    .then((chosen) => theme.apply(chosen))
+    .catch((err: unknown) => {
+      console.error("failed to load the theme", err);
+    });
   watchCover((covered) => tuck.setCovered(covered)).catch((err: unknown) => {
     console.error("failed to watch windows under the island", err);
   });
@@ -349,6 +359,9 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
         });
       },
     );
+    void import("./themeDemo").then(({ startThemeDemo }) => {
+      startThemeDemo((chosen) => theme.apply(chosen));
+    });
     void import("./privacyDemo").then(({ startPrivacyDemo }) => {
       startPrivacyDemo(showPrivacy);
     });

@@ -20,6 +20,7 @@ const FILE_VERSION: u32 = 1;
 pub struct Settings {
     version: u32,
     pub taskbar: TaskbarSettings,
+    pub theme: ThemeSettings,
 }
 
 impl Default for Settings {
@@ -27,6 +28,7 @@ impl Default for Settings {
         Self {
             version: FILE_VERSION,
             taskbar: TaskbarSettings::default(),
+            theme: ThemeSettings::default(),
         }
     }
 }
@@ -43,6 +45,15 @@ impl Default for TaskbarSettings {
     fn default() -> Self {
         Self { take_over: true }
     }
+}
+
+/// How the island looks.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ThemeSettings {
+    /// The id of the theme to wear, from the `themes` folder next to the
+    /// settings, or `None` for the island's own look.
+    pub id: Option<String>,
 }
 
 impl Settings {
@@ -168,11 +179,26 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_chosen_theme() {
+        assert_eq!(Settings::default().theme.id, None);
+        let text = r#"{ "theme": { "id": "winter" } }"#;
+        let settings = Settings::from_json(text).expect("parse");
+        assert_eq!(settings.theme.id.as_deref(), Some("winter"));
+        assert!(settings.taskbar.take_over);
+        let none = Settings::from_json(r#"{ "theme": { "id": null } }"#).expect("null");
+        assert_eq!(none.theme.id, None);
+    }
+
+    #[test]
     fn writes_every_setting() {
         let text = Settings::default().to_json().expect("json");
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&text).expect("value"),
-            serde_json::json!({ "version": 1, "taskbar": { "takeOver": true } })
+            serde_json::json!({
+                "version": 1,
+                "taskbar": { "takeOver": true },
+                "theme": { "id": null }
+            })
         );
     }
 

@@ -1478,6 +1478,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "islet-core",
+ "islet-themes",
  "islet-windows",
  "serde",
  "tauri",
