@@ -147,6 +147,27 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 .row.is-empty + .sep { display: none; }
 
+/* ---------- Start ---------- */
+
+.start {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--accent);
+  transition: background-color 0.2s ease;
+}
+
+.start:hover,
+.start.open { background: color-mix(in oklab, var(--surface-2) 80%, transparent); }
+.start .i { width: 19px; height: 19px; transition: transform var(--pop-ms) var(--pop); }
+.start:hover .i { transform: translateY(-1.5px) scale(1.08); }
+.start.open .i { transform: rotate(45deg) scale(0.92); }
+.start:active .i { transform: scale(0.86); transition-duration: 0.12s; }
+.start-sep:has(+ .row.is-empty) { display: none; }
+
 /* ---------- Apps ---------- */
 
 .row {
@@ -546,6 +567,61 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 .actions button:hover { background: var(--surface-2); color: var(--ink); }
 .actions .i { width: 14px; height: 14px; }
+
+/* The launcher: a search box over the installed apps. */
+
+/* A column, so the results take what room is left and only they scroll. */
+.drop.on:has(> .search) {
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-width: none;
+  overflow: hidden;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  margin-bottom: 4px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.search .i { flex: none; width: 15px; height: 15px; }
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  user-select: text;
+}
+
+.search input::placeholder { color: var(--ink-3); }
+.search:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent); }
+
+.search,
+.drop > .actions { flex: none; }
+
+.results {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+
+.results .li { scroll-margin: 2px; }
+.results .li.is-selected { background: var(--surface-2); }
+.results .li.is-selected .t { font-weight: 600; }
+.results .empty { padding: 10px; color: var(--ink-2); white-space: normal; }
 
 /* `?demo` in a normal browser: a soft wallpaper stands in for the desktop. */
 body.is-demo {

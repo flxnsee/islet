@@ -13,6 +13,17 @@ const EDGE = 8;
  */
 const LEAVE_DELAY = 700;
 
+/** How a dropdown behaves while open. */
+export interface DropdownOptions {
+  /** Called once when it closes, or when another dropdown replaces it. */
+  onClose?: () => void;
+  /**
+   * Stays open when the pointer leaves the island, for a dropdown that is
+   * typed into rather than pointed at.
+   */
+  stayOnLeave?: boolean;
+}
+
 /**
  * A small panel that opens under an item of the line: an app's windows,
  * or the date and timers under the clock. One is open at a time.
@@ -29,6 +40,7 @@ export class Dropdown {
   private anchor: HTMLElement | null = null;
   private signature = "";
   private closing: Animation | null = null;
+  private options: DropdownOptions = {};
   private leaveTimer: ReturnType<typeof setTimeout> | undefined;
   private touched = 0;
 
@@ -54,7 +66,7 @@ export class Dropdown {
       }
     });
     document.addEventListener("pointerout", (event) => {
-      if (event.relatedTarget === null && this.current !== null) {
+      if (event.relatedTarget === null && this.current !== null && this.options.stayOnLeave !== true) {
         clearTimeout(this.leaveTimer);
         this.leaveTimer = setTimeout(() => this.close(), LEAVE_DELAY);
       }
@@ -83,7 +95,15 @@ export class Dropdown {
    * `signature` describes the content, so {@link refresh} can skip
    * rebuilding it when nothing changed.
    */
-  open(key: string, anchor: HTMLElement, signature: string, fill: (el: HTMLElement) => void): void {
+  open(
+    key: string,
+    anchor: HTMLElement,
+    signature: string,
+    fill: (el: HTMLElement) => void,
+    options: DropdownOptions = {},
+  ): void {
+    this.endOptions();
+    this.options = options;
     this.closing?.cancel();
     this.closing = null;
     this.anchor?.classList.remove("open");
@@ -126,11 +146,17 @@ export class Dropdown {
   }
 
   /** Opens `key`, or closes it if it is the one open. */
-  toggle(key: string, anchor: HTMLElement, signature: string, fill: (el: HTMLElement) => void): void {
+  toggle(
+    key: string,
+    anchor: HTMLElement,
+    signature: string,
+    fill: (el: HTMLElement) => void,
+    options: DropdownOptions = {},
+  ): void {
     if (this.current === key) {
       this.close();
     } else {
-      this.open(key, anchor, signature, fill);
+      this.open(key, anchor, signature, fill, options);
     }
   }
 
@@ -142,6 +168,7 @@ export class Dropdown {
     this.current = null;
     this.anchor?.classList.remove("open");
     this.anchor = null;
+    this.endOptions();
     const fade = animate(
       this.el,
       [
@@ -165,6 +192,13 @@ export class Dropdown {
       this.closing = null;
       done();
     };
+  }
+
+  /** Tells whoever opened the dropdown that it is closing, once. */
+  private endOptions(): void {
+    const onClose = this.options.onClose;
+    this.options = {};
+    onClose?.();
   }
 
   /** Centres the dropdown under its anchor, inside the window. */

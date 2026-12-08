@@ -81,7 +81,7 @@ impl Apps {
         }
     }
 
-    fn watcher(&self) -> Result<Arc<AppsWatcher>, String> {
+    pub(crate) fn watcher(&self) -> Result<Arc<AppsWatcher>, String> {
         self.watcher
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

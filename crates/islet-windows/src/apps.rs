@@ -487,7 +487,8 @@ fn file_item(path: &str) -> Option<IShellItem> {
     unsafe { SHCreateItemFromParsingName(&HSTRING::from(path), None) }.ok()
 }
 
-fn display_name(item: &IShellItem) -> Option<String> {
+/// The item's name as the shell shows it, or `None` if it is blank.
+pub(crate) fn display_name(item: &IShellItem) -> Option<String> {
     // SAFETY: the returned string is ours to free with `CoTaskMemFree`.
     unsafe {
         let name = item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?;

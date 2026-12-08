@@ -149,8 +149,8 @@ pub enum AppsCommand {
     Minimize { window: WindowId },
     /// Ask the window to close, as its close button would.
     Close { window: WindowId },
-    /// Start the app: a new window of a running app, or a pinned app that
-    /// is not running.
+    /// Start the app: a new window of a running app, a pinned app that is
+    /// not running, or an app picked in the launcher.
     Launch { app: AppKey },
     /// Pin a running app at `index` among the pins, or at the end.
     Pin {

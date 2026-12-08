@@ -15,6 +15,8 @@ import { BatteryView } from "./batteryView";
 import { ClockView } from "./clock";
 import { Dropdown } from "./dropdown";
 import { type HitShape, layoutRect, trackHitArea, withMargin } from "./hitArea";
+import { type InstalledApp, loadInstalledApps, openStartMenu, setLauncherFocus } from "./launcher";
+import { LAUNCHER, LauncherView } from "./launcherView";
 import { LEVEL_DURATION, type Level, watchLevels } from "./level";
 import { LevelView } from "./levelView";
 import { type MediaCommand, type NowPlaying, sendMediaCommand, watchMedia } from "./media";
@@ -58,17 +60,19 @@ const row = byId("apps");
 const drop = byId("drop");
 const tip = byId("tip");
 const clockButton = byId("clock");
+const startButton = byId("start");
 const mediaSlot = byId("media");
 const timerSlot = byId("timer");
 const popupSlot = byId("popup");
 
-if (line && row && drop && tip && clockButton && mediaSlot && timerSlot && popupSlot) {
+if (line && row && drop && tip && clockButton && startButton && mediaSlot && timerSlot && popupSlot) {
   installEasings();
 
   let onAppsCommand: (command: AppsCommand) => void = sendAppsCommand;
   let onMediaCommand: (command: MediaCommand) => void = sendMediaCommand;
   let onTimerCommand: (command: TimerCommand) => void = sendTimerCommand;
   let loadIcon: (app: string) => Promise<string | null> = loadAppIcon;
+  let loadInstalled: () => Promise<InstalledApp[]> = loadInstalledApps;
 
   // Only what is drawn catches the mouse: the line, an open dropdown and
   // the tooltip, each with room for its shadow.
@@ -96,10 +100,19 @@ if (line && row && drop && tip && clockButton && mediaSlot && timerSlot && popup
   onMotionFrame(follow);
   new ResizeObserver(follow).observe(line);
 
+  const icons = new IconCache((app) => loadIcon(app));
   const apps = new AppsView(row, {
     onCommand: (command) => onAppsCommand(command),
-    icons: new IconCache((app) => loadIcon(app)),
+    icons,
     dropdown,
+  });
+  new LauncherView(startButton, {
+    dropdown,
+    icons,
+    loadApps: () => loadInstalled(),
+    onLaunch: (app) => onAppsCommand({ type: "launch", app }),
+    onFocus: setLauncherFocus,
+    onStartMenu: openStartMenu,
   });
   const clock = new ClockView(clockButton, dropdown, (command) => onTimerCommand(command));
   const nowPlaying = new NowPlayingView(mediaSlot, (command) => onMediaCommand(command));
@@ -128,9 +141,11 @@ if (line && row && drop && tip && clockButton && mediaSlot && timerSlot && popup
     tooltip.refresh();
     // Another app came to the front, most likely from a click outside the
     // island, which the island never sees. Unless the click was in the
-    // dropdown itself, it is time to close it.
+    // dropdown itself, it is time to close it. The launcher holds the
+    // keyboard instead, and closes when the island loses it.
     const active = next.apps.find((app) => app.active)?.id ?? null;
-    if (active !== activeApp && dropdown.sinceTouched() > 600) {
+    const typing = dropdown.key === LAUNCHER && document.hasFocus();
+    if (active !== activeApp && !typing && dropdown.sinceTouched() > 600) {
       dropdown.close();
     }
     activeApp = active;
@@ -225,6 +240,7 @@ if (line && row && drop && tip && clockButton && mediaSlot && timerSlot && popup
       const demo = startAppsDemo(showApps);
       onAppsCommand = demo.onCommand;
       loadIcon = demo.loadIcon;
+      loadInstalled = demo.loadInstalled;
     });
     void import("./mediaDemo").then(({ startDemo }) => {
       onMediaCommand = startDemo(showMedia);

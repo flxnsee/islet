@@ -12,7 +12,9 @@
 //! Commands and icon requests from the app are carried out on the same
 //! thread, where COM is set up for the shell calls they need. The thread
 //! also owns the pinned apps: it starts them, and saves them whenever the
-//! user pins, unpins or moves one.
+//! user pins, unpins or moves one. The launcher's list of installed apps
+//! is read here too, so starting one or drawing its icon works the same
+//! way as for a pin.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -20,6 +22,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
 use islet_core::apps::{AppKey, AppsCommand, RunningApp, RunningApps, WindowId};
+use islet_core::launcher::{self, InstalledApp};
 use islet_core::pins::{Pin, PinStore, PinnedApp, Pins};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
@@ -36,6 +39,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::w;
 
 use crate::apps::{AppSource, WindowLister, app_icon, foreground_window, launch, perform};
+use crate::launcher::{LauncherError, apps_folder};
 
 /// How long to wait for more events after the first one before listing
 /// the windows again, in milliseconds.
@@ -75,11 +79,14 @@ pub enum AppsError {
     ShellHook,
     #[error("the app watcher thread stopped")]
     Stopped,
+    #[error("failed to read the installed apps")]
+    Installed(#[source] LauncherError),
 }
 
 enum Request {
     Command(AppsCommand),
     Icon(AppKey, Sender<Option<String>>),
+    Installed(Sender<Result<Vec<InstalledApp>, LauncherError>>),
 }
 
 /// Follows running apps and acts on their windows.
@@ -143,6 +150,26 @@ impl AppsWatcher {
         reply_rx.recv().map_err(|_| AppsError::Stopped)
     }
 
+    /// The installed apps, as the launcher offers them, sorted by name.
+    /// Blocks while the worker thread reads the shell's Apps folder, which
+    /// takes some tens of milliseconds.
+    ///
+    /// Each app can then be started with [`AppsCommand::Launch`] and its
+    /// icon loaded with [`AppsWatcher::icon`], like a pinned app.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the worker thread has stopped or the folder
+    /// cannot be read.
+    pub fn installed(&self) -> Result<Vec<InstalledApp>, AppsError> {
+        let (reply_tx, reply_rx) = mpsc::channel();
+        self.request(Request::Installed(reply_tx))?;
+        reply_rx
+            .recv()
+            .map_err(|_| AppsError::Stopped)?
+            .map_err(AppsError::Installed)
+    }
+
     fn request(&self, request: Request) -> Result<(), AppsError> {
         self.tx.send(request).map_err(|_| AppsError::Stopped)?;
         // SAFETY: posting to the watcher's own window; if it is gone the
@@ -193,6 +220,7 @@ fn run(
                 apps: RunningApps::default(),
                 pins,
                 store,
+                installed: HashMap::new(),
                 icons: HashMap::new(),
                 on_change,
             }
@@ -303,6 +331,8 @@ struct Worker<F> {
     apps: RunningApps,
     pins: Pins,
     store: Option<PinStore>,
+    /// How to start each app the launcher listed last.
+    installed: HashMap<AppKey, AppSource>,
     icons: HashMap<AppKey, Option<String>>,
     on_change: F,
 }
@@ -348,7 +378,27 @@ impl<F: Fn(AppsChange)> Worker<F> {
                 };
                 let _ = reply.send(icon);
             }
+            Request::Installed(reply) => {
+                let _ = reply.send(self.read_installed());
+            }
         }
+    }
+
+    /// Reads the installed apps, and remembers how to start each one.
+    fn read_installed(&mut self) -> Result<Vec<InstalledApp>, LauncherError> {
+        let catalog = launcher::catalog(apps_folder()?);
+        self.installed = catalog
+            .iter()
+            .map(|(app, entry)| {
+                let source = AppSource {
+                    aumid: Some(entry.id.clone()),
+                    path: None,
+                };
+                (app.id.clone(), source)
+            })
+            .collect();
+        tracing::debug!(apps = catalog.len(), "read installed apps");
+        Ok(catalog.into_iter().map(|(app, _)| app).collect())
     }
 
     fn command(&mut self, command: AppsCommand) {
@@ -393,12 +443,13 @@ impl<F: Fn(AppsChange)> Worker<F> {
     }
 
     /// Where the app's name and icon come from: what its windows told the
-    /// lister, or else its pin.
+    /// lister, its pin, or its entry in the launcher.
     fn source(&self, app: &AppKey) -> Option<AppSource> {
         self.lister
             .source(app)
             .cloned()
             .or_else(|| self.pins.get(app).map(AppSource::from))
+            .or_else(|| self.installed.get(app).cloned())
     }
 
     /// A pin for a running app, with what its windows told the lister.
@@ -421,7 +472,7 @@ impl<F: Fn(AppsChange)> Worker<F> {
         let Some(source) = self.source(app) else {
             tracing::debug!(
                 ?app,
-                "cannot start an app that is neither pinned nor running"
+                "cannot start an app that is not pinned, running or installed"
             );
             return;
         };

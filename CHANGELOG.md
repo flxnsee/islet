@@ -31,6 +31,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A Start button at the head of the line opens a launcher that searches
+  every installed app, desktop and store apps alike, as Start lists them
+  under "All apps". It ranks whole names, then the start of a name, the
+  start of any word, initials ("vsc" for Visual Studio Code), and letters
+  in order. Arrow keys move through the results, Enter starts one, and a
+  button opens the real Start menu. The launcher is the only part of the
+  island that takes the keyboard: Escape gives it back to the window that
+  had it, and clicking another window closes the launcher.
 - Cargo workspace with the `islet-app` Tauri shell, Vite and TypeScript UI,
   CI, and `rustfmt`/`clippy` configuration.
 - Transparent, borderless, always-on-top island window that never takes focus

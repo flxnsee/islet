@@ -234,28 +234,7 @@ export class AppsView {
 
   /** Puts the app's icon, or a letter until it loads, into `art`. */
   private fillArt(art: HTMLElement, app: { id: string; name: string }): void {
-    const icon = this.options.icons.get(app.id);
-    const key = icon ?? `letter:${app.name}`;
-    if (art.dataset.icon === key) {
-      return;
-    }
-    art.dataset.icon = key;
-    if (typeof icon === "string") {
-      const img = document.createElement("img");
-      img.alt = "";
-      img.decoding = "async";
-      img.draggable = false;
-      img.src = icon;
-      art.replaceChildren(img);
-      art.classList.remove("is-letter");
-    } else {
-      art.replaceChildren(placeholderLetter(app.name));
-      art.classList.add("is-letter");
-      art.style.setProperty("--app-hue", String(placeholderHue(app.id)));
-    }
-    if (icon === undefined) {
-      this.options.icons.request(app.id, () => this.iconLoaded(app.id));
-    }
+    fillAppArt(art, app, this.options.icons, (id) => this.iconLoaded(id));
   }
 
   private iconLoaded(id: string): void {
@@ -507,6 +486,41 @@ export class AppsView {
         this.renderRow();
       }
     }, DROP_SETTLE);
+  }
+}
+
+/**
+ * Puts the app's icon into `art`, or a pastel letter while it loads, and
+ * asks for the icon if it is not known yet; `onLoad` is called when it
+ * arrives.
+ */
+export function fillAppArt(
+  art: HTMLElement,
+  app: { id: string; name: string },
+  icons: IconCache,
+  onLoad: (id: string) => void,
+): void {
+  const icon = icons.get(app.id);
+  const key = icon ?? `letter:${app.name}`;
+  if (art.dataset.icon === key) {
+    return;
+  }
+  art.dataset.icon = key;
+  if (typeof icon === "string") {
+    const img = document.createElement("img");
+    img.alt = "";
+    img.decoding = "async";
+    img.draggable = false;
+    img.src = icon;
+    art.replaceChildren(img);
+    art.classList.remove("is-letter");
+  } else {
+    art.replaceChildren(placeholderLetter(app.name));
+    art.classList.add("is-letter");
+    art.style.setProperty("--app-hue", String(placeholderHue(app.id)));
+  }
+  if (icon === undefined) {
+    icons.request(app.id, onLoad);
   }
 }
 
