@@ -10,6 +10,7 @@ pub mod layout;
 pub mod level;
 pub mod media;
 pub mod pins;
+pub mod preview;
 pub mod privacy;
 pub mod status;
 pub mod timer;
