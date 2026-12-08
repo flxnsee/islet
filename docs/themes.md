@@ -1,0 +1,151 @@
+# Theme packs
+
+A theme changes how the island looks. It is a small folder: a `theme.json`
+that describes it, a stylesheet that goes over the island's own, and a few
+images, fonts or other files.
+
+## Trying a theme
+
+1. Put the theme's folder in `%APPDATA%\app.islet.desktop\themes`. Islet
+   makes that folder the first time it starts. The folder's name must be
+   the theme's id, so a theme with the id `winter` lives in
+   `themes\winter\theme.json`.
+2. Set `theme.id` in `%APPDATA%\app.islet.desktop\settings.json` to the
+   theme's id:
+
+   ```json
+   {
+     "version": 1,
+     "taskbar": { "takeOver": true },
+     "theme": { "id": "winter" }
+   }
+   ```
+
+3. Start Islet again. Set `theme.id` back to `null` for the island's own
+   look.
+
+A theme that cannot be loaded never breaks the island: Islet logs why and
+keeps its own look. Run Islet from a terminal to see the log.
+
+## Layout
+
+```
+winter/
+├─ theme.json
+├─ style.css
+└─ assets/
+   ├─ lights.json
+   └─ snowflake.svg
+```
+
+## `theme.json`
+
+```json
+{
+  "id": "winter",
+  "name": "Winter",
+  "version": "1.0.0",
+  "schedule": { "from": "12-01", "to": "01-06" },
+  "styles": "style.css",
+  "particles": { "type": "snow", "density": 0.4 },
+  "assets": ["assets/lights.json"],
+  "reactions": { "mediaPlaying": "lights-twinkle" }
+}
+```
+
+| Field | Required | What it is |
+|---|---|---|
+| `id` | yes | Lowercase letters, digits and single hyphens, starting with a letter, at most 32 characters, like `cherry-blossom`. It is also the folder's name. |
+| `name` | yes | The name the theme is shown by, at most 48 characters. |
+| `version` | yes | The theme's own version, `major.minor.patch`. |
+| `schedule` | no | When the theme is in season: `from` and `to` are days of the year written `MM-DD`, both included. A range whose end comes before its start runs across the new year, so `12-01` to `01-06` covers December and the first days of January. A theme without a schedule is only used when picked by hand. |
+| `styles` | no | The theme's stylesheet, a `.css` file in the pack. |
+| `particles` | no | Particles to draw over the island: `type` is `snow`, `confetti`, `petals` or `leaves`, and `density` goes from 0 to 1. |
+| `assets` | no | Other files the theme uses, such as animations, at most 32. Images and fonts the stylesheet points to need not be listed. |
+| `reactions` | no | A reaction name for each activity the theme reacts to (see below). |
+
+Paths inside the pack use `/` between folders. File and folder names use
+letters, digits, `.`, `_` and `-`, and never start with a dot.
+
+Fields Islet does not know are ignored. A field it knows with a value it
+cannot use, such as a misspelled particle type, stops the theme from
+loading, so a mistake shows up in the log instead of being skipped.
+
+The schedule and particles are read and checked now; switching themes by
+date and drawing particles arrive in later releases.
+
+## The stylesheet
+
+The theme's stylesheet is applied after the island's own, so a rule with
+the same selector wins. The easiest way to restyle the island is to set the
+custom properties at the top of
+[`ui/src/style.css`](../ui/src/style.css), in both light and dark mode:
+
+```css
+:root {
+  --surface: #f3f8fd;
+  --surface-2: #e4eef8;
+  --ink: #26405a;
+  --accent: #5d9bd6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #1d2a3a;
+    --surface-2: #26364a;
+    --ink: #e6f0fa;
+  }
+}
+
+.line {
+  background-image: url(assets/snowflake.svg);
+}
+```
+
+While a theme is on, the page's root element names it in `data-theme`, so
+`[data-theme="winter"]` matches.
+
+- Point to images and fonts with `url(…)`, relative to the stylesheet,
+  like `url(assets/snowflake.svg)` or `url("../fonts/frost.woff2")`.
+  Islet puts each file into the stylesheet as a `data:` URL when the theme
+  loads. A path that leads outside the pack stops the theme from loading.
+- Images may be PNG, JPEG, GIF, WebP, AVIF or SVG, and fonts WOFF2, WOFF,
+  TTF or OTF.
+- The island never loads anything from the internet, so `http:` and
+  `https:` addresses do not work, and `@import` rules are ignored.
+
+## Reactions
+
+A theme can change while something is happening on the island. Each entry
+in `reactions` maps an activity to a name of your choice: lowercase
+letters, digits and hyphens, starting with a letter. While the activity
+goes on, the page's root element lists the name in its `data-reactions`
+attribute.
+
+| Activity | Goes on while |
+|---|---|
+| `mediaPlaying` | media is playing |
+| `timerRunning` | a timer is counting, not paused |
+| `charging` | the battery is charging |
+
+```css
+[data-reactions~="lights-twinkle"] .line {
+  animation: twinkle 1.6s ease-in-out infinite alternate;
+}
+```
+
+## Limits
+
+| What | Largest |
+|---|---|
+| `theme.json` | 64 KB |
+| The stylesheet | 256 KB |
+| Each image, font or asset | 2 MB |
+| Every file of the theme together | 8 MB |
+
+## Trying a theme in a browser
+
+`npm run dev`, then open `http://localhost:1420/?demo` and press `y` to put
+on a stand-in theme, defined in
+[`ui/src/themeDemo.ts`](../ui/src/themeDemo.ts). Paste your own styles
+there to try them against the demo island.

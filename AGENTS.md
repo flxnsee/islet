@@ -128,7 +128,7 @@ Islet takes over the native taskbar's job. `feat/taskbar-takeover` comes last on
 - [x] `feat/island-auto-hide`: slide the island out of the way when the window in front reaches under it, and bring it back on hover at the top edge
 
 ### Milestone 4: Theme engine
-- [ ] `feat/theme-format`: `theme.json` schema, CSS and assets loader
+- [x] `feat/theme-format`: `theme.json` schema, CSS and assets loader
 - [ ] `feat/theme-scheduler`: automatic switching by date ranges plus manual override
 - [ ] `feat/particle-layer`: lightweight particles (snow, confetti, petals), paused when idle
 - [ ] `feat/theme-winter`: Winter/Christmas built-in theme (first launch theme)

@@ -31,6 +31,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Theme packs: a folder with a `theme.json`, a stylesheet and a few images,
+  fonts or other files changes how the island looks. Put it in
+  `%APPDATA%\app.islet.desktop\themes` and set `theme.id` in
+  `settings.json` to its id. A theme can react while media plays, a timer
+  counts or the battery charges. Every file stays inside the theme's
+  folder, nothing is loaded from the internet, and a theme that cannot be
+  loaded is logged while the island keeps its own look. The format is in
+  [docs/themes.md](docs/themes.md).
 - The island gets out of the way of the window in front. When a window
   reaches under it, such as a maximized browser with its tabs at the top
   edge, the line slides up and leaves a thin sliver at the top of the
