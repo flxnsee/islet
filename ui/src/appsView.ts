@@ -15,8 +15,17 @@ import {
   windowTitle,
 } from "./apps";
 import type { Dropdown } from "./dropdown";
+import { layoutRect } from "./hitArea";
 import { icon } from "./icons";
-import { type Keyed, animate, onMotionFrame, reconcile } from "./motion";
+import { type Keyed, animate, kick, onMotionFrame, reconcile, reducedMotion } from "./motion";
+import {
+  FADE_DELAY,
+  FADE_DURATION,
+  PREVIEW_DELAY,
+  type PreviewRequest,
+  fadeOpacity,
+  hasPreviews,
+} from "./previews";
 
 /** How far the pointer moves before a press on an icon becomes a drag. */
 const DRAG_THRESHOLD = 5;
@@ -29,6 +38,10 @@ const FIRST_STAGGER = 26;
 
 /** Key of the divider between pinned apps and other running apps. */
 const DIVIDER = "~divider";
+
+/** Dropdown keys: the menu of an app's windows, and their previews. */
+const MENU = "app:";
+const PREVIEWS = "previews:";
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -65,6 +78,8 @@ export interface AppsViewOptions {
   onCommand: (command: AppsCommand) => void;
   icons: IconCache;
   dropdown: Dropdown;
+  /** Called when window previews open, move or close. */
+  onPreviewsChange: () => void;
 }
 
 /**
@@ -76,7 +91,9 @@ export interface AppsViewOptions {
  * it is already in front. A group of windows opens a menu of them instead.
  * A middle or Shift click opens a new window, a right click opens the
  * menu with pin and new window actions, and icons can be dragged to
- * reorder the pins; a running app dragged among them is pinned.
+ * reorder the pins; a running app dragged among them is pinned. Resting
+ * on a running app shows live previews of its windows, and once they are
+ * open, they follow the pointer from app to app.
  *
  * Icons spring in and out as apps start and quit, and one soft highlight
  * glides to whichever app is in front.
@@ -93,6 +110,9 @@ export class AppsView {
   private drag: Drag | null = null;
   /** Set by a drop, so the click that follows it does nothing. */
   private dropped = false;
+  private hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  /** When the previews last opened, for fading their thumbnails in. */
+  private previewsAt = 0;
 
   /**
    * @param row the row element, holding a `.glide` highlight.
@@ -207,7 +227,12 @@ export class AppsView {
       event.preventDefault();
       this.toggleMenu(id, button);
     });
-    button.addEventListener("pointerdown", (event) => this.startDrag(event, id, button));
+    button.addEventListener("pointerenter", () => this.hover(id, button));
+    button.addEventListener("pointerleave", () => clearTimeout(this.hoverTimer));
+    button.addEventListener("pointerdown", (event) => {
+      clearTimeout(this.hoverTimer);
+      this.startDrag(event, id, button);
+    });
     button.addEventListener("pointermove", (event) => this.moveDrag(event, button));
     button.addEventListener("pointerup", (event) => this.endDrag(event, button, true));
     button.addEventListener("pointercancel", (event) => this.endDrag(event, button, false));
@@ -280,26 +305,32 @@ export class AppsView {
   private toggleMenu(id: string, anchor: HTMLElement): void {
     const item = findItem(this.items, id);
     if (item !== undefined) {
-      this.options.dropdown.toggle(`app:${id}`, anchor, menuSignature(item), (el) =>
+      this.options.dropdown.toggle(`${MENU}${id}`, anchor, menuSignature(item), (el) =>
         this.fillMenu(el, id),
       );
     }
   }
 
+  /** Keeps an open menu or previews in step with the app's windows. */
   private refreshMenu(force = false): void {
     const dropdown = this.options.dropdown;
     const key = dropdown.key;
-    if (key === null || !key.startsWith("app:")) {
+    const previews = key?.startsWith(PREVIEWS) ?? false;
+    if (key === null || !(previews || key.startsWith(MENU))) {
       return;
     }
-    const id = key.slice(4);
+    const id = key.slice(previews ? PREVIEWS.length : MENU.length);
     const item = findItem(this.items, id);
-    if (item === undefined) {
+    if (item === undefined || (previews && !hasPreviews(item))) {
       dropdown.close();
       return;
     }
-    const signature = menuSignature(item) + (force ? `#${performance.now()}` : "");
-    dropdown.refresh(signature, (el) => this.fillMenu(el, id));
+    const salt = force ? `#${performance.now()}` : "";
+    if (previews) {
+      dropdown.refresh(previewSignature(item) + salt, (el) => this.fillPreviews(el, id));
+    } else {
+      dropdown.refresh(menuSignature(item) + salt, (el) => this.fillMenu(el, id));
+    }
   }
 
   private fillMenu(el: HTMLElement, id: string): void {
@@ -363,6 +394,126 @@ export class AppsView {
     action(item.pinned ? "Unpin" : "Pin", icon(item.pinned ? "unpin" : "pin"), () =>
       this.options.onCommand({ type: item.pinned ? "unpin" : "pin", app: id }),
     );
+  }
+
+  /* ---------- Window previews ---------- */
+
+  /**
+   * The pointer came to rest on an app. With nothing open, its previews
+   * open after a moment; while another app's previews are open, they
+   * follow the pointer at once, as on the taskbar.
+   */
+  private hover(id: string, button: HTMLElement): void {
+    clearTimeout(this.hoverTimer);
+    const key = this.options.dropdown.key;
+    if (this.drag !== null || (key !== null && !key.startsWith(PREVIEWS))) {
+      return;
+    }
+    if (key !== null) {
+      if (key !== `${PREVIEWS}${id}`) {
+        this.openPreviews(id, button);
+      }
+      return;
+    }
+    this.hoverTimer = setTimeout(() => {
+      if (this.drag === null && this.options.dropdown.key === null && button.matches(":hover")) {
+        this.openPreviews(id, button);
+      }
+    }, PREVIEW_DELAY);
+  }
+
+  private openPreviews(id: string, anchor: HTMLElement): void {
+    const item = findItem(this.items, id);
+    if (item === undefined || !hasPreviews(item) || anchor.closest(".leaving") !== null) {
+      return;
+    }
+    this.previewsAt = performance.now();
+    this.options.dropdown.open(
+      `${PREVIEWS}${id}`,
+      anchor,
+      previewSignature(item),
+      (el) => this.fillPreviews(el, id),
+      { hover: true, onClose: () => this.options.onPreviewsChange() },
+    );
+    // Run frames until the thumbnails have faded in.
+    kick(FADE_DELAY + FADE_DURATION + 100);
+    this.options.onPreviewsChange();
+  }
+
+  /** A card per window: its icon, title and close button over a live picture. */
+  private fillPreviews(el: HTMLElement, id: string): void {
+    const item = findItem(this.items, id);
+    const app = item?.app;
+    if (item === undefined || app === null || app === undefined) {
+      return;
+    }
+    const cards = element("div", "cards", el);
+    for (const window of app.windows) {
+      const card = element("div", "card", cards);
+      card.setAttribute("role", "menuitem");
+      card.tabIndex = -1;
+      card.classList.toggle("is-active", window.active);
+      card.classList.toggle("is-minimized", window.minimized);
+      card.classList.toggle("is-attention", window.attention);
+      const head = element("div", "card-head", card);
+      this.fillArt(element("div", "app-art", head), item);
+      const title = element("span", "t", head);
+      title.textContent = windowTitle(app, window);
+      title.title = window.title;
+
+      const close = element("button", "x", head);
+      close.type = "button";
+      close.setAttribute("aria-label", "Close window");
+      close.innerHTML = icon("close");
+      close.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this.closeFromPreview(card, window.id);
+      });
+
+      // The window manager draws the live picture over this frame; the
+      // icon only shows for a window it cannot draw.
+      const thumb = element("div", "thumb", card);
+      thumb.dataset.window = String(window.id);
+      this.fillArt(element("div", "app-art", thumb), item);
+
+      card.addEventListener("click", () => {
+        this.options.onCommand({ type: "activate", window: window.id });
+        this.options.dropdown.close();
+      });
+      // A middle click closes the window, as on the taskbar.
+      card.addEventListener("mousedown", (event) => {
+        if (event.button === 1) {
+          event.preventDefault();
+        }
+      });
+      card.addEventListener("auxclick", (event) => {
+        if (event.button === 1) {
+          this.closeFromPreview(card, window.id);
+        }
+      });
+    }
+  }
+
+  private closeFromPreview(card: HTMLElement, window: number): void {
+    this.options.onCommand({ type: "close", window });
+    // Dim the card now; Rust confirms a moment later. An app may also ask
+    // to save first, and then the window stays.
+    card.classList.add("is-closing");
+  }
+
+  /** Where each open preview's live thumbnail goes, for Rust. */
+  previewRequests(): PreviewRequest[] {
+    const dropdown = this.options.dropdown;
+    const el = dropdown.element;
+    if (el === null || !(dropdown.key?.startsWith(PREVIEWS) ?? false)) {
+      return [];
+    }
+    const opacity = fadeOpacity(performance.now() - this.previewsAt, reducedMotion());
+    return [...el.querySelectorAll<HTMLElement>(".thumb[data-window]")].map((thumb) => ({
+      window: Number(thumb.dataset.window),
+      ...layoutRect(thumb),
+      opacity,
+    }));
   }
 
   private launch(id: string): void {
@@ -528,6 +679,11 @@ function divider(): HTMLElement {
   const sep = element("span", "sep");
   sep.setAttribute("aria-hidden", "true");
   return sep;
+}
+
+/** Describes what the previews of `item` show, to skip rebuilding them needlessly. */
+function previewSignature(item: TaskbarItem): string {
+  return JSON.stringify(["previews", item.name, item.app?.windows ?? null]);
 }
 
 /** Describes what the menu of `item` shows, to skip rebuilding it needlessly. */

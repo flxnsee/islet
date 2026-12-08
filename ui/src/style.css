@@ -534,6 +534,68 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .li .x:hover { color: var(--ink); background: var(--surface); }
 .li .x .i { width: 13px; height: 13px; }
 
+/* Window previews: a card per window, with a live picture of it. The
+   window manager draws the picture over .thumb, so nothing of ours can
+   cover it; the faint icon only shows for a window it cannot draw. */
+.drop.on:has(> .cards) { max-width: none; overflow: hidden; }
+
+.cards { display: flex; gap: 4px; }
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 184px;
+  padding: 6px;
+  border-radius: 12px;
+  cursor: default;
+  transition: background-color 0.15s ease, opacity 0.2s ease;
+}
+
+.card:hover { background: var(--surface-2); }
+.card.is-closing { opacity: 0.45; pointer-events: none; }
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  padding-left: 2px;
+}
+
+.card-head .app-art { width: 16px; height: 16px; flex: none; }
+.card-head .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.card.is-active .t { font-weight: 600; }
+.card.is-minimized .t { color: var(--ink-2); }
+.card.is-attention .t { color: var(--accent); }
+
+.card .x {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-3);
+  opacity: 0;
+  transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.card:hover .x { opacity: 1; }
+.card .x:hover { color: var(--ink); background: var(--surface); }
+.card .x .i { width: 12px; height: 12px; }
+
+.thumb {
+  height: 104px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--surface-2) 70%, transparent);
+}
+
+.card:hover .thumb { background: var(--surface); }
+.thumb .app-art { width: 32px; height: 32px; opacity: 0.35; }
+
 .date { padding: 8px 10px 10px; }
 .date b { display: block; font-size: 15px; font-weight: 600; }
 .date span { color: var(--ink-2); }
