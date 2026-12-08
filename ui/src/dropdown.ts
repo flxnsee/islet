@@ -13,6 +13,12 @@ const EDGE = 8;
  */
 const LEAVE_DELAY = 700;
 
+/**
+ * How long the pointer may be away from a hover dropdown and the item that
+ * opened it before it closes: long enough to cross the gap between them.
+ */
+const HOVER_LEAVE_DELAY = 400;
+
 /** How a dropdown behaves while open. */
 export interface DropdownOptions {
   /** Called once when it closes, or when another dropdown replaces it. */
@@ -22,11 +28,17 @@ export interface DropdownOptions {
    * typed into rather than pointed at.
    */
   stayOnLeave?: boolean;
+  /**
+   * Closes soon after the pointer leaves both the dropdown and the item
+   * that opened it, for a dropdown that opened on hover.
+   */
+  hover?: boolean;
 }
 
 /**
  * A small panel that opens under an item of the line: an app's windows,
- * or the date and timers under the clock. One is open at a time.
+ * their previews, or the date and timers under the clock. One is open at
+ * a time.
  *
  * It grows out of the item that opened it, its rows follow one after
  * another, and it closes on a click elsewhere in the island or when the
@@ -67,11 +79,19 @@ export class Dropdown {
     });
     document.addEventListener("pointerout", (event) => {
       if (event.relatedTarget === null && this.current !== null && this.options.stayOnLeave !== true) {
-        clearTimeout(this.leaveTimer);
-        this.leaveTimer = setTimeout(() => this.close(), LEAVE_DELAY);
+        this.closeLater(this.options.hover === true ? HOVER_LEAVE_DELAY : LEAVE_DELAY);
       }
     });
-    document.addEventListener("pointerover", () => clearTimeout(this.leaveTimer));
+    document.addEventListener("pointerover", (event) => {
+      clearTimeout(this.leaveTimer);
+      const target = event.target;
+      if (this.current !== null && this.options.hover === true && target instanceof Node) {
+        const inside = el.contains(target) || (this.anchor?.contains(target) ?? false);
+        if (!inside) {
+          this.closeLater(HOVER_LEAVE_DELAY);
+        }
+      }
+    });
     new ResizeObserver(() => onChange()).observe(el);
   }
 
@@ -102,6 +122,7 @@ export class Dropdown {
     fill: (el: HTMLElement) => void,
     options: DropdownOptions = {},
   ): void {
+    clearTimeout(this.leaveTimer);
     this.endOptions();
     this.options = options;
     this.closing?.cancel();
@@ -192,6 +213,11 @@ export class Dropdown {
       this.closing = null;
       done();
     };
+  }
+
+  private closeLater(delay: number): void {
+    clearTimeout(this.leaveTimer);
+    this.leaveTimer = setTimeout(() => this.close(), delay);
   }
 
   /** Tells whoever opened the dropdown that it is closing, once. */
