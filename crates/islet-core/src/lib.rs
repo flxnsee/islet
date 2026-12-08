@@ -2,6 +2,7 @@
 
 pub mod apps;
 pub mod battery;
+pub mod cover;
 mod file;
 pub mod fullscreen;
 pub mod hit_area;

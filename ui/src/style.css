@@ -93,11 +93,17 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
    outline, notches included. */
 .host {
   position: fixed;
-  inset: 2px 0 auto;
+  /* The window touches the top of the screen; the line sits 10px below. */
+  inset: 10px 0 auto;
   display: flex;
   justify-content: center;
   filter: var(--line-shadow);
+  transition: transform var(--soft-ms) var(--soft);
 }
+
+/* A window is under the island: only the line's bottom 3px peek out at
+   the top edge until the pointer comes for it. */
+.host.tucked { transform: translateY(-51px); }
 
 .line {
   position: relative;
@@ -483,11 +489,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 .drop {
   position: fixed;
-  top: 54px;
+  top: 62px;
   display: none;
   min-width: 200px;
   max-width: 340px;
-  max-height: calc(100vh - 64px);
+  max-height: calc(100vh - 72px);
   padding: 6px;
   overflow: hidden auto;
   border-radius: 16px;

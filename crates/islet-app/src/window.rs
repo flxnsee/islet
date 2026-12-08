@@ -1,5 +1,5 @@
 //! The island overlay window: placement, first show, and following display
-//! changes and fullscreen apps.
+//! changes, fullscreen apps and windows that reach under the island.
 
 use anyhow::{Context as _, anyhow};
 use islet_core::fullscreen::Visibility;
@@ -11,8 +11,16 @@ use tauri::{AppHandle, Manager as _, Monitor, PhysicalPosition, PhysicalSize, We
 /// Label of the island window declared in `tauri.conf.json`.
 pub const ISLAND_LABEL: &str = "island";
 
-/// Gap between the top edge of the monitor and the island, in logical pixels.
-const TOP_MARGIN: f64 = 8.0;
+/// Gap between the top edge of the monitor and the island window, in
+/// logical pixels. The window touches the edge, so the sliver the island
+/// tucks away to can be reached by pushing the pointer up. The gap above
+/// the line is drawn in CSS instead.
+const TOP_MARGIN: f64 = 0.0;
+
+/// How far down the line reaches, in logical pixels: `.host` sits 10 px
+/// down and `.line` is 44 px tall in `style.css`. A window in front that
+/// reaches above this covers the island.
+const LINE_BOTTOM: f64 = 54.0;
 
 /// Places the island at the top center of the primary monitor, shows it, and
 /// keeps it there when monitors, resolutions or DPI scales change. Hides it
@@ -31,6 +39,7 @@ pub fn show_island(app: &AppHandle) -> anyhow::Result<()> {
 
     place(&window)?;
     crate::hit_area::clear(&window)?;
+    crate::cover::start(app, zone(&window)?);
     let own = own_window(&window)?;
     watch_displays(app, own)?;
 
@@ -81,6 +90,7 @@ fn follow_display_change(app: &AppHandle, change: DisplayChange) {
     tracing::debug!(?change, "displays changed");
     let result = island_window(app).and_then(|window| {
         place(&window)?;
+        crate::cover::set_zone(app, zone(&window)?);
         // The island's CSS bounds stay the same when the scale changes, so
         // the UI does not report them again. Convert them for the new scale.
         crate::hit_area::reapply(&window)
@@ -145,6 +155,35 @@ fn place(window: &WebviewWindow) -> anyhow::Result<()> {
     window
         .set_position(PhysicalPosition::new(frame.origin.x, frame.origin.y))
         .context("failed to move the island window")
+}
+
+/// The part of the screen the island's line can take up, in physical
+/// pixels: the window's columns, from the top of its monitor down to the
+/// bottom of the line.
+fn zone(window: &WebviewWindow) -> anyhow::Result<Rect> {
+    let monitor = target_monitor(window)?;
+    let position = window
+        .outer_position()
+        .context("failed to read the island window position")?;
+    let size = window
+        .outer_size()
+        .context("failed to read the island window size")?;
+    let frame = Rect {
+        origin: Point {
+            x: position.x,
+            y: position.y,
+        },
+        size: Size {
+            width: size.width,
+            height: size.height,
+        },
+    };
+    Ok(islet_core::cover::island_zone(
+        frame,
+        monitor_rect(&monitor),
+        monitor.scale_factor(),
+        LINE_BOTTOM,
+    ))
 }
 
 /// The island's size in logical pixels, as declared in `tauri.conf.json`.
