@@ -3,13 +3,15 @@
 //! Each change the user makes reaches the UI as a `level-changed` event
 //! carrying an [`islet_core::level::Level`], and pops up the island. There
 //! is no state command: the levels are only shown while they change, so a
-//! UI that loads later has nothing to catch up on.
+//! UI that loads later has nothing to catch up on. The volume also goes to
+//! the sound mark beside the clock, through [`crate::status`].
 
 use std::sync::{Mutex, PoisonError};
 
 use islet_core::level::Level;
+use islet_core::status::SoundReading;
 use islet_windows::brightness::BrightnessWatcher;
-use islet_windows::volume::VolumeWatcher;
+use islet_windows::volume::{VolumeEvent, VolumeWatcher};
 use tauri::{AppHandle, Emitter as _, Manager as _};
 
 /// Name of the event that carries a [`Level`] to the UI.
@@ -28,7 +30,7 @@ pub struct Levels {
 pub fn start(app: &AppHandle) {
     let levels = app.state::<Levels>();
 
-    match VolumeWatcher::start(emitter(app)) {
+    match VolumeWatcher::start(volume_emitter(app)) {
         Ok(watcher) => {
             *levels.volume.lock().unwrap_or_else(PoisonError::into_inner) = Some(watcher);
             tracing::info!("watching the volume");
@@ -51,9 +53,26 @@ pub fn start(app: &AppHandle) {
 /// A callback that sends each level change to the UI.
 fn emitter(app: &AppHandle) -> impl Fn(Level) + Send + 'static {
     let handle = app.clone();
-    move |level| {
-        if let Err(err) = handle.emit(LEVEL_CHANGED, level) {
-            tracing::warn!(error = %err, "failed to send level change to the ui");
+    move |level| send(&handle, level)
+}
+
+/// A callback that pops up volume changes and keeps the sound mark
+/// current.
+fn volume_emitter(app: &AppHandle) -> impl Fn(VolumeEvent) + Send + 'static {
+    let handle = app.clone();
+    move |event| match event {
+        VolumeEvent::Changed(level) => {
+            crate::status::record_sound(&handle, SoundReading::from_level(level));
+            send(&handle, level);
         }
+        VolumeEvent::Current(level) => {
+            crate::status::record_sound(&handle, level.and_then(SoundReading::from_level));
+        }
+    }
+}
+
+fn send(app: &AppHandle, level: Level) {
+    if let Err(err) = app.emit(LEVEL_CHANGED, level) {
+        tracing::warn!(error = %err, "failed to send level change to the ui");
     }
 }

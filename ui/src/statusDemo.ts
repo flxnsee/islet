@@ -1,4 +1,5 @@
-import type { NetworkReading, StatusPayload } from "./status";
+import type { Level } from "./level";
+import type { NetworkReading, SoundReading, StatusPayload } from "./status";
 
 /** The networks `i` steps through. */
 const NETWORKS: NetworkReading[] = [
@@ -10,20 +11,28 @@ const NETWORKS: NetworkReading[] = [
   { connection: "offline", internet: false, bars: null, name: null },
 ];
 
+/** What the demo hands back to the island. */
+export interface StatusDemo {
+  /** Follows the volume demo, so the sound mark moves with the popup. */
+  onLevel: (level: Level) => void;
+}
+
 /**
- * Development only: drives the network mark so it can be styled in a
- * normal browser.
+ * Development only: drives the network and sound marks so they can be
+ * styled in a normal browser.
  *
  * - `i` steps through Wi-Fi, weak Wi-Fi, no internet, Ethernet, cellular
  *   and offline
+ * - the volume keys of the level demo move the sound mark
  */
-export function startStatusDemo(show: (status: StatusPayload) => void): void {
+export function startStatusDemo(show: (status: StatusPayload) => void): StatusDemo {
   let network = 0;
+  let sound: SoundReading = { percent: 40, muted: false };
   let revision = 0;
 
   const emit = (): void => {
     revision += 1;
-    show({ revision, network: NETWORKS[network] ?? null });
+    show({ revision, network: NETWORKS[network] ?? null, sound });
   };
 
   addEventListener("keydown", (event) => {
@@ -34,4 +43,12 @@ export function startStatusDemo(show: (status: StatusPayload) => void): void {
   });
 
   emit();
+  return {
+    onLevel: (level) => {
+      if (level.kind === "volume") {
+        sound = { percent: level.percent, muted: level.muted };
+        emit();
+      }
+    },
+  };
 }

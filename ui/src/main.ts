@@ -236,7 +236,7 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
     console.error("failed to watch the battery", err);
   });
   watchStatus(showStatus).catch((err: unknown) => {
-    console.error("failed to watch the network", err);
+    console.error("failed to watch the network and sound", err);
   });
   watchLevels(showLevel).catch((err: unknown) => {
     console.error("failed to watch volume and brightness", err);
@@ -264,12 +264,15 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
     void import("./batteryDemo").then(({ startBatteryDemo }) => {
       startBatteryDemo(showBattery);
     });
-    void import("./levelDemo").then(({ startLevelDemo }) => {
-      startLevelDemo(showLevel);
-    });
-    void import("./statusDemo").then(({ startStatusDemo }) => {
-      startStatusDemo(showStatus);
-    });
+    void Promise.all([import("./levelDemo"), import("./statusDemo")]).then(
+      ([{ startLevelDemo }, { startStatusDemo }]) => {
+        const demo = startStatusDemo(showStatus);
+        startLevelDemo((level) => {
+          showLevel(level);
+          demo.onLevel(level);
+        });
+      },
+    );
     void import("./privacyDemo").then(({ startPrivacyDemo }) => {
       startPrivacyDemo(showPrivacy);
     });

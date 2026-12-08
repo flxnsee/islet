@@ -1,11 +1,13 @@
-//! Status: the network mark beside the clock.
+//! Status: the network and sound marks beside the clock.
 //!
-//! The Windows layer reads the network connection and hands a
-//! [`NetworkReading`] to the app, which forwards it to the UI when it
-//! changes. The battery has its own module, since it also pops up the
-//! island.
+//! The Windows layer reads the network connection and the master volume
+//! and hands a [`NetworkReading`] or a [`SoundReading`] to the app, which
+//! forwards each one to the UI when it changes. The battery has its own
+//! module, since it also pops up the island.
 
 use serde::Serialize;
+
+use crate::level::{Level, LevelKind};
 
 /// The most signal bars Windows reports for a wireless connection.
 pub const MAX_BARS: u8 = 5;
@@ -81,6 +83,26 @@ impl NetworkReading {
     }
 }
 
+/// The master volume, as the sound mark shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundReading {
+    /// From 0 to 100.
+    pub percent: u8,
+    pub muted: bool,
+}
+
+impl SoundReading {
+    /// The sound reading of a volume level, or `None` for brightness.
+    #[must_use]
+    pub fn from_level(level: Level) -> Option<Self> {
+        (level.kind == LevelKind::Volume).then_some(Self {
+            percent: level.percent,
+            muted: level.muted,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,6 +126,18 @@ mod tests {
             NetworkReading::new(Connection::Offline, true, Some(3), Some("Home".to_owned()));
         assert_eq!(reading, NetworkReading::offline());
         assert!(!reading.internet);
+    }
+
+    #[test]
+    fn sound_comes_from_volume_only() {
+        assert_eq!(
+            SoundReading::from_level(Level::volume(0.42, true)),
+            Some(SoundReading {
+                percent: 42,
+                muted: true
+            })
+        );
+        assert_eq!(SoundReading::from_level(Level::brightness(70)), None);
     }
 
     #[test]

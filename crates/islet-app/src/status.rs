@@ -1,13 +1,14 @@
-//! Status: forwards the network to the mark beside the clock.
+//! Status: forwards the network and sound to the marks beside the clock.
 //!
 //! Changes reach the UI as the `status-changed` event. The UI also calls
 //! `status_state` once when it loads, since events sent before it
 //! listened are lost. Every change gets a higher revision, so the UI can
-//! merge the two even when they arrive out of order.
+//! merge the two even when they arrive out of order. The sound comes from
+//! the volume watcher in [`crate::level`].
 
 use std::sync::{Mutex, PoisonError};
 
-use islet_core::status::NetworkReading;
+use islet_core::status::{NetworkReading, SoundReading};
 use islet_windows::network::NetworkWatcher;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, State};
@@ -15,7 +16,7 @@ use tauri::{AppHandle, Emitter as _, Manager as _, State};
 /// Name of the event that carries a [`StatusPayload`] to the UI.
 pub const STATUS_CHANGED: &str = "status-changed";
 
-/// What the UI receives about the network.
+/// What the UI receives about the network and sound.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StatusPayload {
@@ -24,12 +25,15 @@ pub struct StatusPayload {
     revision: u64,
     /// `None` until the network is first read, or if it cannot be.
     network: Option<NetworkReading>,
+    /// `None` until the volume is first read, or without an output device.
+    sound: Option<SoundReading>,
 }
 
 #[derive(Debug, Default)]
 struct Current {
     revision: u64,
     network: Option<NetworkReading>,
+    sound: Option<SoundReading>,
 }
 
 impl Current {
@@ -37,11 +41,12 @@ impl Current {
         StatusPayload {
             revision: self.revision,
             network: self.network.clone(),
+            sound: self.sound,
         }
     }
 }
 
-/// Status shared between the watcher thread and Tauri commands.
+/// Status shared between the watcher threads and Tauri commands.
 #[derive(Debug, Default)]
 pub struct Status {
     /// Kept so the watcher runs for as long as the app.
@@ -96,6 +101,16 @@ pub fn start(app: &AppHandle) {
     }
 }
 
+/// Records the master volume for the sound mark.
+pub fn record_sound(app: &AppHandle, sound: Option<SoundReading>) {
+    let payload = app.state::<Status>().record(|current| {
+        let changed = current.sound != sound;
+        current.sound = sound;
+        changed
+    });
+    send(app, payload);
+}
+
 fn send(app: &AppHandle, payload: Option<StatusPayload>) {
     if let Some(payload) = payload
         && let Err(err) = app.emit(STATUS_CHANGED, payload)
@@ -104,7 +119,7 @@ fn send(app: &AppHandle, payload: Option<StatusPayload>) {
     }
 }
 
-/// Returns the latest network.
+/// Returns the latest network and sound.
 #[tauri::command]
 pub fn status_state(status: State<'_, Status>) -> StatusPayload {
     status.snapshot()

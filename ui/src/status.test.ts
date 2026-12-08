@@ -5,7 +5,9 @@ import {
   type StatusPayload,
   applyStatusPayload,
   describeNetwork,
+  describeSound,
   signalLevel,
+  soundWaves,
 } from "./status";
 
 const wifi = (bars: number | null, internet = true): NetworkReading => ({
@@ -18,6 +20,7 @@ const wifi = (bars: number | null, internet = true): NetworkReading => ({
 const payload = (revision: number): StatusPayload => ({
   revision,
   network: wifi(5),
+  sound: { percent: 40, muted: false },
 });
 
 describe("applyStatusPayload", () => {
@@ -71,5 +74,20 @@ describe("describeNetwork", () => {
     const look = describeNetwork({ connection: "offline", internet: false, bars: null, name: null });
     expect(look.glyph).toBe("offline");
     expect(look.title).toBe("Not connected");
+  });
+});
+
+describe("sound", () => {
+  it("picks waves as the volume popup does", () => {
+    const waves = [0, 1, 33, 34, 66, 67, 100].map((percent) =>
+      soundWaves({ percent, muted: false }),
+    );
+    expect(waves).toEqual([0, 1, 1, 2, 2, 3, 3]);
+    expect(soundWaves({ percent: 80, muted: true })).toBe(0);
+  });
+
+  it("describes the volume", () => {
+    expect(describeSound({ percent: 40, muted: false })).toBe("Volume 40%");
+    expect(describeSound({ percent: 40, muted: true })).toBe("Muted");
   });
 });

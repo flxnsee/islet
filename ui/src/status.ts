@@ -15,14 +15,23 @@ export interface NetworkReading {
   name: string | null;
 }
 
+/** The master volume, as Rust sends it. */
+export interface SoundReading {
+  /** From 0 to 100. */
+  percent: number;
+  muted: boolean;
+}
+
 /** What Rust sends, as a `status-changed` event or from `status_state`. */
 export interface StatusPayload {
   revision: number;
   /** `null` until the network is first read. */
   network: NetworkReading | null;
+  /** `null` without an output device. */
+  sound: SoundReading | null;
 }
 
-export const NO_STATUS: StatusPayload = { revision: -1, network: null };
+export const NO_STATUS: StatusPayload = { revision: -1, network: null, sound: null };
 
 /** Most signal bars Windows reports, as `MAX_BARS` in `islet-core`. */
 const MAX_BARS = 5;
@@ -83,9 +92,25 @@ export function describeNetwork(network: NetworkReading): NetworkLook {
   };
 }
 
+/** Sound waves for the speaker glyph, from 0 to 3, as the volume popup draws them. */
+export function soundWaves(sound: SoundReading): number {
+  if (sound.muted || sound.percent <= 0) {
+    return 0;
+  }
+  if (sound.percent < 34) {
+    return 1;
+  }
+  return sound.percent < 67 ? 2 : 3;
+}
+
+/** The sound as words, such as "Volume 40%" or "Muted". */
+export function describeSound(sound: SoundReading): string {
+  return sound.muted ? "Muted" : `Volume ${Math.round(sound.percent)}%`;
+}
+
 /**
- * Calls `onChange` with the network now and whenever it changes. Does
- * nothing outside Tauri.
+ * Calls `onChange` with the network and sound now and whenever they
+ * change. Does nothing outside Tauri.
  */
 export async function watchStatus(onChange: (status: StatusPayload) => void): Promise<void> {
   if (!isTauri()) {

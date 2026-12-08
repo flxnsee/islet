@@ -39,10 +39,10 @@ project uses [Semantic Versioning](https://semver.org/).
   button opens the real Start menu. The launcher is the only part of the
   island that takes the keyboard: Escape gives it back to the window that
   had it, and clicking another window closes the launcher.
-- A network mark beside the clock, next to the battery: Wi-Fi arcs or
-  cellular bars by signal strength, a screen for a wired connection, and
-  faded when there is no internet. Its tooltip names the network, and
-  the battery mark has a tooltip too.
+- Network and sound marks beside the clock, next to the battery: Wi-Fi
+  arcs or cellular bars by signal strength, a screen for a wired
+  connection, faded when there is no internet, and a speaker with its
+  waves or muted. Each mark has a tooltip with the network name or volume.
 - Cargo workspace with the `islet-app` Tauri shell, Vite and TypeScript UI,
   CI, and `rustfmt`/`clippy` configuration.
 - Transparent, borderless, always-on-top island window that never takes focus
