@@ -145,7 +145,7 @@ impl Drop for SessionHooks {
 /// An event handler that only posts `message()` to the worker.
 fn notify<S, A>(
     tx: &Sender<Message>,
-    message: impl Fn() -> Message + Send + 'static,
+    message: impl Fn() -> Message + Send + Sync + 'static,
 ) -> TypedEventHandler<S, A>
 where
     S: windows::core::RuntimeType + 'static,
@@ -316,7 +316,7 @@ impl<F: Fn(MediaChange)> Worker<F> {
             }
         };
         if let Ok(app) = session.SourceAppUserModelId() {
-            tracing::debug!(app = %app, "media session changed");
+            tracing::debug!(app = %app.display(), "media session changed");
         }
         match SessionHooks::attach(session, &self.tx) {
             Ok(hooks) => self.hooks = Some(hooks),
