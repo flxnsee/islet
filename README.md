@@ -48,9 +48,8 @@ capsules, and dresses up for the season all by itself.
 
 ## 🧭 Your taskbar, up top
 
-Islet is built to take over from the Windows taskbar, so the strip at the
-bottom of your screen can get out of the way. This is the next milestone.
-From the island you will be able to:
+Islet takes over from the Windows taskbar, so the strip at the bottom of
+your screen can get out of the way. From the island you can:
 
 - 🪟 **Switch apps:** see what's running, grouped by app, and switch to,
   minimize or close any window, with live previews.
@@ -62,7 +61,9 @@ From the island you will be able to:
 While Islet runs, the native taskbar is set to auto-hide, not removed, so it
 still slides in from the edge when you need another app's tray icon. Islet
 puts back your previous taskbar setting when it exits, and on the next launch
-after a crash. You can turn the takeover off at any time.
+after a crash. To keep the taskbar as it is, set `taskbar.takeOver` to
+`false` in `%APPDATA%\app.islet.desktop\settings.json` and restart Islet;
+the Quit button in the clock's dropdown closes it.
 
 <img src="docs/readme/divider.svg" width="100%" alt="">
 
@@ -89,7 +90,7 @@ and tell us what you have in mind.
 |---|---|---|
 | ✅ | **1 · Foundations** | Overlay window, click-through, spring animation, multi-monitor and DPI |
 | 📍 | **2 · Live activities** | ✓ media controls · ✓ battery · ✓ volume and brightness · ✓ fullscreen-aware · ✓ timers · ✓ mic and camera indicator |
-| 🔜 | **3 · Taskbar** | ✓ running apps · ✓ pinned apps · ✓ Start and app search · ✓ clock and status · ✓ window previews · taking over from the native taskbar |
+| ✅ | **3 · Taskbar** | ✓ running apps · ✓ pinned apps · ✓ Start and app search · ✓ clock and status · ✓ window previews · ✓ taking over from the native taskbar |
 | 🎨 | **4 · Theme engine** | `theme.json`, date scheduler, particles, winter, Halloween and spring themes |
 | 🧰 | **5 · Polish and ship** | Settings window, launch at login, tray icon, installer, notification peek |
 | 🌱 | **6 · Ecosystem** | Widget plugins, theme gallery, community packs |
