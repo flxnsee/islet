@@ -13,6 +13,7 @@ pub mod media;
 pub mod pins;
 pub mod preview;
 pub mod privacy;
+pub mod settings;
 pub mod status;
 pub mod taskbar;
 pub mod timer;
