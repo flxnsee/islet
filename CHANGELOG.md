@@ -31,6 +31,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The island gets out of the way of the window in front. When a window
+  reaches under it, such as a maximized browser with its tabs at the top
+  edge, the line slides up and leaves a thin sliver at the top of the
+  screen, so the window's tabs and title bar buttons stay in reach. Resting
+  the pointer on the sliver brings the island back, and it slides away
+  again shortly after the pointer leaves. Popups and open dropdowns keep it
+  out. Other windows are never moved or resized.
 - Taskbar takeover: while Islet runs, the native taskbar is set to
   auto-hide, so it gets out of the way but still slides in from its edge
   with its tray icons. Quitting Islet puts back the taskbar setting it

@@ -65,6 +65,11 @@ after a crash. To keep the taskbar as it is, set `taskbar.takeOver` to
 `false` in `%APPDATA%\app.islet.desktop\settings.json` and restart Islet;
 the Quit button in the clock's dropdown closes it.
 
+When a window reaches under the island, like a maximized browser with its
+tabs at the top edge, the island slides up out of the way and leaves a thin
+sliver at the top of the screen. Rest the pointer on the sliver to bring it
+back.
+
 <img src="docs/readme/divider.svg" width="100%" alt="">
 
 ## 🎨 Seasonal themes
