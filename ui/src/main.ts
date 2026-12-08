@@ -98,7 +98,11 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
     return list;
   };
   const refreshHitArea = trackHitArea(shapes);
-  const dropdown = new Dropdown(drop, line, refreshHitArea);
+  const dropdown = new Dropdown(drop, line, () => {
+    refreshHitArea();
+    // The item a dropdown opened from does not need its tooltip.
+    tooltip.refresh();
+  });
   const tooltip = new Tooltip(line, tip, refreshHitArea);
 
   // Notches and the hit area follow the line while anything in it moves.
