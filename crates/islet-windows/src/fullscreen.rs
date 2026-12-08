@@ -216,7 +216,7 @@ fn monitor_rect(monitor: HMONITOR) -> Option<Rect> {
         .then(|| to_rect(info.rcMonitor))
 }
 
-fn to_rect(rect: RECT) -> Rect {
+pub(crate) fn to_rect(rect: RECT) -> Rect {
     let width = rect.right.saturating_sub(rect.left);
     let height = rect.bottom.saturating_sub(rect.top);
     Rect {

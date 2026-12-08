@@ -14,6 +14,8 @@ pub mod battery;
 #[cfg(windows)]
 pub mod brightness;
 #[cfg(windows)]
+pub mod cover;
+#[cfg(windows)]
 pub mod display;
 #[cfg(windows)]
 pub mod fullscreen;
