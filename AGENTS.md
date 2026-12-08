@@ -123,7 +123,7 @@ Islet takes over the native taskbar's job. `feat/taskbar-takeover` comes last on
 - [x] `feat/pinned-apps`: pin, unpin, and reorder apps and launch them from the island
 - [x] `feat/app-launcher`: Start button that opens the Start menu, plus a built-in launcher with search over installed apps
 - [x] `feat/clock-status`: date and time, network, sound, and battery status, with quick settings and notification center shortcuts
-- [ ] `feat/window-previews`: live window thumbnails for running apps
+- [x] `feat/window-previews`: live window thumbnails for running apps
 - [ ] `feat/taskbar-takeover`: auto-hide the native taskbar while Islet runs, restore its previous state on exit and after a crash, setting to turn it off
 
 ### Milestone 4: Theme engine

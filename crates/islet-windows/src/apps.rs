@@ -725,6 +725,6 @@ fn window_id(hwnd: HWND) -> WindowId {
     WindowId(hwnd.0 as isize as i64)
 }
 
-fn to_hwnd(window: WindowId) -> HWND {
+pub(crate) fn to_hwnd(window: WindowId) -> HWND {
     HWND(window.0 as isize as *mut c_void)
 }

@@ -63,7 +63,7 @@ export class Tooltip {
     if (!this.showing || target === null) {
       return;
     }
-    if (!target.isConnected || target.dataset.tip === undefined) {
+    if (!target.isConnected || target.dataset.tip === undefined || target.classList.contains("open")) {
       this.hide();
     } else if (this.tip.textContent !== target.dataset.tip) {
       this.show(target, true);
@@ -95,7 +95,8 @@ export class Tooltip {
 
   private show(target: HTMLElement, glide: boolean): void {
     const text = target.dataset.tip ?? "";
-    if (text === "") {
+    // An item with its dropdown open already shows what the tip would say.
+    if (text === "" || target.classList.contains("open")) {
       this.hide();
       return;
     }

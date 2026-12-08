@@ -39,6 +39,13 @@ project uses [Semantic Versioning](https://semver.org/).
   button opens the real Start menu. The launcher is the only part of the
   island that takes the keyboard: Escape gives it back to the window that
   had it, and clicking another window closes the launcher.
+- Window previews: resting on a running app shows a card for each of its
+  windows, with its title, a close button and a live picture of it drawn
+  by the window manager; a minimized window shows how it last looked.
+  Once open, previews follow the pointer from app to app, as on the
+  taskbar. A click on a card switches to that window, a middle click or
+  the close button closes it. Apps with more than six windows keep the
+  menu of their windows instead.
 - Network and sound marks beside the clock, next to the battery: Wi-Fi
   arcs or cellular bars by signal strength, a screen for a wired
   connection, faded when there is no internet, and a speaker with its

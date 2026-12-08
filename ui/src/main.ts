@@ -30,6 +30,7 @@ import { animate, installEasings, kick, onMotionFrame } from "./motion";
 import { updateNotches } from "./notch";
 import { NowPlayingView } from "./nowPlaying";
 import { PopupSlot } from "./popup";
+import { trackPreviews } from "./previews";
 import {
   PRIVACY_ALERT_DURATION,
   type PrivacyStatus,
@@ -98,13 +99,22 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
     return list;
   };
   const refreshHitArea = trackHitArea(shapes);
-  const dropdown = new Dropdown(drop, line, refreshHitArea);
+  // Live window thumbnails sit on the frames of the open previews.
+  const refreshPreviews = trackPreviews(() => apps.previewRequests());
+  const dropdown = new Dropdown(drop, line, () => {
+    refreshHitArea();
+    refreshPreviews();
+    // The item a dropdown opened from does not need its tooltip.
+    tooltip.refresh();
+  });
   const tooltip = new Tooltip(line, tip, refreshHitArea);
 
-  // Notches and the hit area follow the line while anything in it moves.
+  // Notches, the hit area and the thumbnails follow the line while
+  // anything in it moves.
   const follow = (): void => {
     updateNotches(line);
     refreshHitArea();
+    refreshPreviews();
   };
   onMotionFrame(follow);
   new ResizeObserver(follow).observe(line);
@@ -114,6 +124,7 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
     onCommand: (command) => onAppsCommand(command),
     icons,
     dropdown,
+    onPreviewsChange: refreshPreviews,
   });
   new LauncherView(startButton, {
     dropdown,

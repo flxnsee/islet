@@ -7,6 +7,7 @@ mod hit_area;
 mod launcher;
 mod level;
 mod media;
+mod preview;
 mod privacy;
 mod status;
 mod timer;
@@ -35,6 +36,7 @@ pub fn run() -> anyhow::Result<()> {
         .manage(apps::Apps::default())
         .manage(launcher::Launcher::default())
         .manage(status::Status::default())
+        .manage(preview::Previews::default())
         .invoke_handler(tauri::generate_handler![
             hit_area::set_hit_area,
             media::media_state,
@@ -46,6 +48,7 @@ pub fn run() -> anyhow::Result<()> {
             apps::apps_state,
             apps::apps_command,
             apps::app_icon,
+            preview::set_previews,
             launcher::launcher_apps,
             launcher::launcher_focus,
             launcher::open_start_menu,
