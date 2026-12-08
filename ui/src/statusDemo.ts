@@ -1,5 +1,5 @@
 import type { Level } from "./level";
-import type { NetworkReading, SoundReading, StatusPayload } from "./status";
+import type { NetworkReading, ShellPanel, SoundReading, StatusPayload } from "./status";
 
 /** The networks `i` steps through. */
 const NETWORKS: NetworkReading[] = [
@@ -13,6 +13,8 @@ const NETWORKS: NetworkReading[] = [
 
 /** What the demo hands back to the island. */
 export interface StatusDemo {
+  /** Logs the panel instead of opening it. */
+  onPanel: (panel: ShellPanel) => void;
   /** Follows the volume demo, so the sound mark moves with the popup. */
   onLevel: (level: Level) => void;
 }
@@ -44,6 +46,7 @@ export function startStatusDemo(show: (status: StatusPayload) => void): StatusDe
 
   emit();
   return {
+    onPanel: (panel) => console.info("open panel", panel),
     onLevel: (level) => {
       if (level.kind === "volume") {
         sound = { percent: level.percent, muted: level.muted };

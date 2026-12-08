@@ -10,7 +10,13 @@ import {
   watchApps,
 } from "./apps";
 import { AppsView } from "./appsView";
-import { type BatteryAlert, type BatteryStatus, alertDuration, watchBattery } from "./battery";
+import {
+  type BatteryAlert,
+  type BatteryReading,
+  type BatteryStatus,
+  alertDuration,
+  watchBattery,
+} from "./battery";
 import { BatteryView } from "./batteryView";
 import { ClockView } from "./clock";
 import { Dropdown } from "./dropdown";
@@ -31,7 +37,7 @@ import {
   watchPrivacy,
 } from "./privacy";
 import { PrivacyView } from "./privacyView";
-import { type StatusPayload, watchStatus } from "./status";
+import { type ShellPanel, type StatusPayload, openPanel, watchStatus } from "./status";
 import { StatusView } from "./statusView";
 import {
   NO_TIMER,
@@ -75,6 +81,7 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
   let onTimerCommand: (command: TimerCommand) => void = sendTimerCommand;
   let loadIcon: (app: string) => Promise<string | null> = loadAppIcon;
   let loadInstalled: () => Promise<InstalledApp[]> = loadInstalledApps;
+  let onPanel: (panel: ShellPanel) => void = openPanel;
 
   // Only what is drawn catches the mouse: the line, an open dropdown and
   // the tooltip, each with room for its shadow.
@@ -116,7 +123,13 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
     onFocus: setLauncherFocus,
     onStartMenu: openStartMenu,
   });
-  const clock = new ClockView(clockButton, dropdown, (command) => onTimerCommand(command));
+  let batteryReading: BatteryReading | null = null;
+  const clock = new ClockView(clockButton, {
+    dropdown,
+    onTimerCommand: (command) => onTimerCommand(command),
+    onPanel: (panel) => onPanel(panel),
+    tiles: () => statusView.tiles(batteryReading),
+  });
   const nowPlaying = new NowPlayingView(mediaSlot, (command) => onMediaCommand(command));
   const timerView = new TimerActivityView(timerSlot, (command) => onTimerCommand(command));
   // The marks beside the clock, in the taskbar's order.
@@ -187,6 +200,8 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
 
   const showBattery = (status: BatteryStatus, alert: BatteryAlert | null): void => {
     battery.setReading(status.battery);
+    batteryReading = status.battery;
+    clock.refresh();
     tooltip.refresh();
     if (alert !== null && status.battery !== null) {
       battery.setAlert(alert);
@@ -196,6 +211,7 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
 
   const showStatus = (status: StatusPayload): void => {
     statusView.set(status);
+    clock.refresh();
     tooltip.refresh();
   };
 
@@ -267,6 +283,7 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
     void Promise.all([import("./levelDemo"), import("./statusDemo")]).then(
       ([{ startLevelDemo }, { startStatusDemo }]) => {
         const demo = startStatusDemo(showStatus);
+        onPanel = demo.onPanel;
         startLevelDemo((level) => {
           showLevel(level);
           demo.onLevel(level);

@@ -28,4 +28,6 @@ pub mod privacy;
 #[cfg(windows)]
 pub mod region;
 #[cfg(windows)]
+pub mod shell;
+#[cfg(windows)]
 pub mod volume;

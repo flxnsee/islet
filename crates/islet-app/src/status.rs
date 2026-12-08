@@ -1,4 +1,5 @@
-//! Status: forwards the network and sound to the marks beside the clock.
+//! Status: forwards the network and sound to the marks beside the clock,
+//! and opens the Windows panels behind them.
 //!
 //! Changes reach the UI as the `status-changed` event. The UI also calls
 //! `status_state` once when it loads, since events sent before it
@@ -8,7 +9,7 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use islet_core::status::{NetworkReading, SoundReading};
+use islet_core::status::{NetworkReading, ShellPanel, SoundReading};
 use islet_windows::network::NetworkWatcher;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, State};
@@ -123,4 +124,13 @@ fn send(app: &AppHandle, payload: Option<StatusPayload>) {
 #[tauri::command]
 pub fn status_state(status: State<'_, Status>) -> StatusPayload {
     status.snapshot()
+}
+
+/// Opens a Windows panel, such as quick settings.
+#[tauri::command]
+pub fn open_panel(panel: ShellPanel) -> Result<(), String> {
+    islet_windows::shell::open(panel).map_err(|err| {
+        tracing::warn!(error = %err, "failed to open a windows panel");
+        err.to_string()
+    })
 }

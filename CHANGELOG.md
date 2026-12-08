@@ -43,6 +43,9 @@ project uses [Semantic Versioning](https://semver.org/).
   arcs or cellular bars by signal strength, a screen for a wired
   connection, faded when there is no internet, and a speaker with its
   waves or muted. Each mark has a tooltip with the network name or volume.
+- The clock's dropdown shows tiles for the network, sound and battery, and
+  buttons that open Windows' quick settings and notification center. On
+  Windows 10 both open the Action Center.
 - Cargo workspace with the `islet-app` Tauri shell, Vite and TypeScript UI,
   CI, and `rustfmt`/`clippy` configuration.
 - Transparent, borderless, always-on-top island window that never takes focus
