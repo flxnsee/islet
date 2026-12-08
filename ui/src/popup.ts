@@ -12,6 +12,7 @@ import { animate, morph, pop } from "./motion";
 export class PopupSlot {
   private readonly slot: HTMLElement;
   private readonly onClick: (kind: string) => void;
+  private readonly onChange: () => void;
   private current: string | null = null;
   private content: HTMLElement | null = null;
   private cap: HTMLElement | null = null;
@@ -22,10 +23,12 @@ export class PopupSlot {
    * @param slot the line's popup slot.
    * @param onClick called with the popup's kind when it is clicked; the
    *   popup then closes.
+   * @param onChange called when a popup opens or closes.
    */
-  constructor(slot: HTMLElement, onClick: (kind: string) => void) {
+  constructor(slot: HTMLElement, onClick: (kind: string) => void, onChange: () => void = () => {}) {
     this.slot = slot;
     this.onClick = onClick;
+    this.onChange = onChange;
     slot.addEventListener("click", (event) => {
       const kind = this.current;
       if (kind !== null && event.target instanceof Element && event.target.closest(".cap")) {
@@ -63,6 +66,7 @@ export class PopupSlot {
     this.cap = next;
     this.count += 1;
     morph(this.slot, `${kind}#${this.count}`, next);
+    this.onChange();
   }
 
   /** Closes the popup now. */
@@ -73,5 +77,6 @@ export class PopupSlot {
     this.content = null;
     this.cap = null;
     morph(this.slot, "", null);
+    this.onChange();
   }
 }

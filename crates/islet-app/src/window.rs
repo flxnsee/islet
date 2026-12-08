@@ -11,8 +11,11 @@ use tauri::{AppHandle, Manager as _, Monitor, PhysicalPosition, PhysicalSize, We
 /// Label of the island window declared in `tauri.conf.json`.
 pub const ISLAND_LABEL: &str = "island";
 
-/// Gap between the top edge of the monitor and the island, in logical pixels.
-const TOP_MARGIN: f64 = 8.0;
+/// Gap between the top edge of the monitor and the island window, in
+/// logical pixels. The window touches the edge, so the sliver the island
+/// tucks away to can be reached by pushing the pointer up. The gap above
+/// the line is drawn in CSS instead.
+const TOP_MARGIN: f64 = 0.0;
 
 /// How far down the line reaches, in logical pixels: `.host` sits 10 px
 /// down and `.line` is 44 px tall in `style.css`. A window in front that

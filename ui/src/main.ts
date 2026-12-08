@@ -52,6 +52,7 @@ import {
 } from "./timer";
 import { TimerActivityView, alertTint } from "./timerView";
 import { Tooltip } from "./tooltip";
+import { Tuck, coveredHitHeight, watchCover } from "./tuck";
 
 /** Room for the line's shadow in the click-through region. */
 const LINE_MARGIN = { x: 4, top: 3, bottom: 6 };
@@ -66,6 +67,7 @@ const TIP_RADIUS = 8;
 const byId = (id: string): HTMLElement | null => document.getElementById(id);
 
 const line = byId("line");
+const host = line?.parentElement ?? null;
 const row = byId("apps");
 const drop = byId("drop");
 const tip = byId("tip");
@@ -75,7 +77,7 @@ const mediaSlot = byId("media");
 const timerSlot = byId("timer");
 const popupSlot = byId("popup");
 
-if (line && row && drop && tip && clockButton && startButton && mediaSlot && timerSlot && popupSlot) {
+if (line && host && row && drop && tip && clockButton && startButton && mediaSlot && timerSlot && popupSlot) {
   installEasings();
 
   let onAppsCommand: (command: AppsCommand) => void = sendAppsCommand;
@@ -87,8 +89,27 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
 
   // Only what is drawn catches the mouse: the line, an open dropdown and
   // the tooltip, each with room for its shadow.
+  const lineShape = (): HitShape => {
+    const shape = withMargin(layoutRect(line), LINE_RADIUS, LINE_MARGIN);
+    if (!tuck.covered) {
+      // Sliding back from the edge: the area reaches up to the line until
+      // it is home, so none of it is cut off on the way.
+      const lift = host.offsetTop - host.getBoundingClientRect().top;
+      if (lift <= 0.5) {
+        return shape;
+      }
+      const top = Math.max(0, shape.y - lift);
+      return { ...shape, y: top, height: shape.y + shape.height - top };
+    }
+    // A window is under the island: the line's area reaches up to the top
+    // edge and follows the line as it slides, so only a thin strip at the
+    // edge takes the pointer while it is tucked away.
+    const bottom = line.getBoundingClientRect().bottom;
+    const height = coveredHitHeight(bottom, tuck.tucked, LINE_MARGIN.bottom);
+    return { ...shape, y: 0, height, radius: Math.min(shape.radius, height / 2) };
+  };
   const shapes = (): HitShape[] => {
-    const list = [withMargin(layoutRect(line), LINE_RADIUS, LINE_MARGIN)];
+    const list = [lineShape()];
     const open = dropdown.element;
     if (open !== null) {
       list.push(withMargin(layoutRect(open), DROP_RADIUS, DROP_MARGIN));
@@ -103,6 +124,7 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
   // Live window thumbnails sit on the frames of the open previews.
   const refreshPreviews = trackPreviews(() => apps.previewRequests());
   const dropdown = new Dropdown(drop, line, () => {
+    tuck.refresh();
     refreshHitArea();
     refreshPreviews();
     // The item a dropdown opened from does not need its tooltip.
@@ -152,11 +174,26 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
   const levels = new LevelView();
   // A click on a popup closes it; on an app asking for attention it also
   // switches to that app.
-  const popup = new PopupSlot(popupSlot, (kind) => {
-    if (kind === "apps") {
-      apps.openAlert();
-    }
-  });
+  const popup = new PopupSlot(
+    popupSlot,
+    (kind) => {
+      if (kind === "apps") {
+        apps.openAlert();
+      }
+    },
+    () => tuck.refresh(),
+  );
+  // An open dropdown or popup keeps the island out while a window is
+  // under it.
+  // The hit area follows the line frame by frame while it slides.
+  const tuck = new Tuck(
+    host,
+    () => dropdown.element !== null || popup.kind !== null,
+    () => {
+      kick(700);
+      follow();
+    },
+  );
 
   let appsStatus = NO_APPS;
   let activeApp: string | null = null;
@@ -252,6 +289,9 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
   );
   kick(1400);
 
+  watchCover((covered) => tuck.setCovered(covered)).catch((err: unknown) => {
+    console.error("failed to watch windows under the island", err);
+  });
   watchApps(showApps).catch((err: unknown) => {
     console.error("failed to watch running apps", err);
   });
@@ -278,6 +318,12 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
   // island in a normal browser. Removed from production builds.
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
     document.body.classList.add("is-demo");
+    // T pretends a window went under the island, or left it.
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "t" && !(event.target instanceof HTMLInputElement)) {
+        tuck.setCovered(!tuck.covered);
+      }
+    });
     void import("./appsDemo").then(({ startAppsDemo }) => {
       const demo = startAppsDemo(showApps);
       onAppsCommand = demo.onCommand;
