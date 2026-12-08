@@ -21,7 +21,7 @@ tauri-build = { version = "2.8", features = [] }
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-windows = "0.62"
+windows = "0.101"
 windows-core = "0.62"
 
 [workspace.lints.rust]
