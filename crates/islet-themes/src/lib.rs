@@ -4,5 +4,7 @@
 //! `theme.json` manifest (see [`manifest`]), an optional stylesheet and
 //! a few assets. The format is documented in `docs/themes.md`.
 
+mod css;
 pub mod manifest;
+pub mod pack;
 pub mod schedule;
