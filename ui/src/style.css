@@ -408,7 +408,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .battery-fill { fill: currentColor; }
 .is-charging .battery-fill { fill: #3fae74; }
 .is-low .battery-fill { fill: #d4576f; }
-.battery-mark { display: grid; }
+.battery-mark,
+.net-mark { display: grid; }
+.net-mark .i { width: 15px; height: 15px; }
+.net-glyph .dim { opacity: 0.3; }
+.net-glyph.is-limited { opacity: 0.55; }
 .status > [hidden] { display: none; }
 .status:not(:has(> :not([hidden]))) { display: none; }
 

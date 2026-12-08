@@ -31,6 +31,8 @@ import {
   watchPrivacy,
 } from "./privacy";
 import { PrivacyView } from "./privacyView";
+import { type StatusPayload, watchStatus } from "./status";
+import { StatusView } from "./statusView";
 import {
   NO_TIMER,
   TIMER_ALERT_DURATION,
@@ -117,7 +119,9 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
   const clock = new ClockView(clockButton, dropdown, (command) => onTimerCommand(command));
   const nowPlaying = new NowPlayingView(mediaSlot, (command) => onMediaCommand(command));
   const timerView = new TimerActivityView(timerSlot, (command) => onTimerCommand(command));
+  // The marks beside the clock, in the taskbar's order.
   const privacy = new PrivacyView(clock.status);
+  const statusView = new StatusView(clock.status);
   const battery = new BatteryView(clock.status);
   const levels = new LevelView();
   // A click on a popup closes it; on an app asking for attention it also
@@ -183,10 +187,16 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
 
   const showBattery = (status: BatteryStatus, alert: BatteryAlert | null): void => {
     battery.setReading(status.battery);
+    tooltip.refresh();
     if (alert !== null && status.battery !== null) {
       battery.setAlert(alert);
       popup.show("battery", battery.element, battery.tint, alertDuration(alert));
     }
+  };
+
+  const showStatus = (status: StatusPayload): void => {
+    statusView.set(status);
+    tooltip.refresh();
   };
 
   const showLevel = (level: Level): void => {
@@ -225,6 +235,9 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
   watchBattery(showBattery).catch((err: unknown) => {
     console.error("failed to watch the battery", err);
   });
+  watchStatus(showStatus).catch((err: unknown) => {
+    console.error("failed to watch the network", err);
+  });
   watchLevels(showLevel).catch((err: unknown) => {
     console.error("failed to watch volume and brightness", err);
   });
@@ -253,6 +266,9 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
     });
     void import("./levelDemo").then(({ startLevelDemo }) => {
       startLevelDemo(showLevel);
+    });
+    void import("./statusDemo").then(({ startStatusDemo }) => {
+      startStatusDemo(showStatus);
     });
     void import("./privacyDemo").then(({ startPrivacyDemo }) => {
       startPrivacyDemo(showPrivacy);

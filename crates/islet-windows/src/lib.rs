@@ -22,6 +22,8 @@ pub mod launcher;
 #[cfg(windows)]
 pub mod media;
 #[cfg(windows)]
+pub mod network;
+#[cfg(windows)]
 pub mod privacy;
 #[cfg(windows)]
 pub mod region;

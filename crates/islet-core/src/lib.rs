@@ -11,4 +11,5 @@ pub mod level;
 pub mod media;
 pub mod pins;
 pub mod privacy;
+pub mod status;
 pub mod timer;

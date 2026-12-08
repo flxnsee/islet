@@ -87,7 +87,9 @@ export class BatteryView {
     if (this.statusMark.innerHTML !== mark) {
       this.statusMark.innerHTML = mark;
     }
-    this.statusMark.setAttribute("aria-label", `Battery ${reading.percent}%`);
+    const tip = `Battery ${reading.percent}%${reading.charging ? ", charging" : ""}`;
+    this.statusMark.setAttribute("aria-label", tip);
+    this.statusMark.dataset.tip = tip;
     const glyph = reading.pluggedIn ? icon("bolt") : mark;
     if (this.glyph.innerHTML !== glyph) {
       this.glyph.innerHTML = glyph;
