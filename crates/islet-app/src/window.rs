@@ -188,3 +188,10 @@ fn target_monitor(window: &WebviewWindow) -> anyhow::Result<Monitor> {
         .context("failed to query the current monitor")?
         .ok_or_else(|| anyhow!("no monitor available"))
 }
+
+/// Quits Islet. The native taskbar is put back on the way out.
+#[tauri::command]
+pub fn quit(app: AppHandle) {
+    tracing::info!("quitting at the user's request");
+    app.exit(0);
+}

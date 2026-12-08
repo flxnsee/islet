@@ -21,6 +21,7 @@ import { BatteryView } from "./batteryView";
 import { ClockView } from "./clock";
 import { Dropdown } from "./dropdown";
 import { type HitShape, layoutRect, trackHitArea, withMargin } from "./hitArea";
+import { quitIsland } from "./island";
 import { type InstalledApp, loadInstalledApps, openStartMenu, setLauncherFocus } from "./launcher";
 import { LAUNCHER, LauncherView } from "./launcherView";
 import { LEVEL_DURATION, type Level, watchLevels } from "./level";
@@ -139,6 +140,7 @@ if (line && row && drop && tip && clockButton && startButton && mediaSlot && tim
     dropdown,
     onTimerCommand: (command) => onTimerCommand(command),
     onPanel: (panel) => onPanel(panel),
+    onQuit: quitIsland,
     tiles: () => statusView.tiles(batteryReading),
   });
   const nowPlaying = new NowPlayingView(mediaSlot, (command) => onMediaCommand(command));

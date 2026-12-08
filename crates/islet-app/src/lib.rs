@@ -9,7 +9,9 @@ mod level;
 mod media;
 mod preview;
 mod privacy;
+mod settings;
 mod status;
+mod taskbar;
 mod timer;
 mod window;
 
@@ -20,7 +22,7 @@ use tracing_subscriber::EnvFilter;
 ///
 /// # Errors
 ///
-/// Returns an error if the Tauri runtime fails to start.
+/// Returns an error if the Tauri application cannot be built.
 pub fn run() -> anyhow::Result<()> {
     init_tracing();
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "starting islet");
@@ -54,6 +56,7 @@ pub fn run() -> anyhow::Result<()> {
             launcher::open_start_menu,
             status::status_state,
             status::open_panel,
+            window::quit,
         ])
         .setup(|app| {
             window::show_island(app.handle())?;
@@ -64,10 +67,17 @@ pub fn run() -> anyhow::Result<()> {
             privacy::start(app.handle());
             apps::start(app.handle());
             status::start(app.handle());
+            taskbar::start(app.handle());
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .context("failed to run the tauri application")
+        .build(tauri::generate_context!())
+        .context("failed to build the tauri application")?
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                taskbar::end();
+            }
+        });
+    Ok(())
 }
 
 fn init_tracing() {

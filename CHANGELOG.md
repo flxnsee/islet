@@ -31,6 +31,17 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Taskbar takeover: while Islet runs, the native taskbar is set to
+  auto-hide, so it gets out of the way but still slides in from its edge
+  with its tray icons. Quitting Islet puts back the taskbar setting it
+  found, and so do a panic and signing out or shutting down. After a crash
+  or a forced kill, the next launch puts it back. A setting the user
+  changes while Islet runs is left alone. Set `taskbar.takeOver` to
+  `false` in `%APPDATA%\app.islet.desktop\settings.json` to keep the
+  taskbar as it is; this applies at the next launch.
+- A Quit button in the clock's dropdown.
+- `settings.json` in Islet's config folder, written with the defaults on
+  first launch.
 - A Start button at the head of the line opens a launcher that searches
   every installed app, desktop and store apps alike, as Start lists them
   under "All apps". It ranks whole names, then the start of a name, the
