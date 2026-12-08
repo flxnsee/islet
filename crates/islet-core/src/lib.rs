@@ -2,6 +2,7 @@
 
 pub mod apps;
 pub mod battery;
+mod file;
 pub mod fullscreen;
 pub mod hit_area;
 pub mod icon;
@@ -13,4 +14,5 @@ pub mod pins;
 pub mod preview;
 pub mod privacy;
 pub mod status;
+pub mod taskbar;
 pub mod timer;
