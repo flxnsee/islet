@@ -7,10 +7,8 @@
 //! the id that starts it.
 
 use islet_core::launcher::AppsFolderEntry;
+use islet_core::status::ShellPanel;
 use windows::Win32::System::Com::CoTaskMemFree;
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VK_LWIN,
-};
 use windows::Win32::UI::Shell::{
     BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, KF_FLAG_DEFAULT,
     SHGetKnownFolderItem, SIGDN_PARENTRELATIVEPARSING,
@@ -90,36 +88,15 @@ fn parsing_name(item: &IShellItem) -> Option<String> {
     }
 }
 
-/// Opens the Start menu, as a press of the Windows key would.
-///
-/// Windows offers no call to open Start, so this sends the key press
-/// itself. It goes through the system's input queue like a real key, and
-/// nothing is loaded into another process.
+/// Opens the Start menu, as a press of the Windows key would. See
+/// [`crate::shell`].
 ///
 /// # Errors
 ///
 /// Returns an error if Windows did not take the key press, which happens
 /// when another app's window with higher rights is in front.
 pub fn open_start_menu() -> Result<(), LauncherError> {
-    let key = |flags| INPUT {
-        r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 {
-            ki: KEYBDINPUT {
-                wVk: VK_LWIN,
-                dwFlags: flags,
-                ..KEYBDINPUT::default()
-            },
-        },
-    };
-    let inputs = [key(Default::default()), key(KEYEVENTF_KEYUP)];
-    let size = i32::try_from(size_of::<INPUT>()).map_err(|_| LauncherError::StartMenu)?;
-    // SAFETY: `inputs` holds plain keyboard events of the size passed.
-    let sent = unsafe { SendInput(&inputs, size) };
-    if sent as usize == inputs.len() {
-        Ok(())
-    } else {
-        Err(LauncherError::StartMenu)
-    }
+    crate::shell::open(ShellPanel::Start).map_err(|_| LauncherError::StartMenu)
 }
 
 #[cfg(test)]

@@ -52,6 +52,17 @@ enum Message {
     Shutdown,
 }
 
+/// What the volume watcher reports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VolumeEvent {
+    /// The user changed the volume or muted, so the island pops up.
+    Changed(Level),
+    /// The level is now this without the user changing it: at startup, or
+    /// after switching to another output device. `None` when there is no
+    /// output device.
+    Current(Option<Level>),
+}
+
 /// Watches the master volume of the default audio output.
 ///
 /// Dropping the watcher stops the worker thread and unsubscribes from all
@@ -62,15 +73,17 @@ pub struct VolumeWatcher {
 }
 
 impl VolumeWatcher {
-    /// Starts watching. `on_change` runs on the worker thread whenever the
-    /// user changes the volume or mutes, but not for the level at startup
-    /// or after switching to another output device.
+    /// Starts watching. `on_change` runs on the worker thread with the
+    /// level at startup, then whenever it changes: as
+    /// [`VolumeEvent::Changed`] when the user changed the volume or muted,
+    /// and as [`VolumeEvent::Current`] when it changed some other way, such
+    /// as switching to another output device.
     ///
     /// # Errors
     ///
     /// Returns an error if Core Audio is unavailable or the device events
     /// cannot be subscribed to.
-    pub fn start(on_change: impl Fn(Level) + Send + 'static) -> Result<Self, VolumeError> {
+    pub fn start(on_change: impl Fn(VolumeEvent) + Send + 'static) -> Result<Self, VolumeError> {
         let (tx, rx) = mpsc::channel();
         let (ready_tx, ready_rx) = mpsc::channel();
         let worker_tx = tx.clone();
@@ -280,10 +293,15 @@ impl IMMNotificationClient_Impl for DeviceEvents_Impl {
     }
 }
 
-fn run(devices: &Devices, tx: &Sender<Message>, rx: &Receiver<Message>, on_change: impl Fn(Level)) {
+fn run(
+    devices: &Devices,
+    tx: &Sender<Message>,
+    rx: &Receiver<Message>,
+    on_change: impl Fn(VolumeEvent),
+) {
     let mut tracker = LevelTracker::default();
     let mut generation = 0;
-    let mut endpoint = attach(devices, tx, generation, &mut tracker);
+    let mut endpoint = attach(devices, tx, generation, &mut tracker, &on_change);
 
     while let Ok(first) = rx.recv() {
         // Take everything that queued up meanwhile and keep the latest.
@@ -307,40 +325,60 @@ fn run(devices: &Devices, tx: &Sender<Message>, rx: &Receiver<Message>, on_chang
             // Release the old subscription before taking the new one.
             drop(endpoint.take());
             generation += 1;
-            endpoint = attach(devices, tx, generation, &mut tracker);
-        } else if let Some(change) = latest.and_then(|level| tracker.update(level)) {
-            tracing::debug!(
-                percent = change.percent,
-                muted = change.muted,
-                "volume changed"
-            );
-            on_change(change);
+            endpoint = attach(devices, tx, generation, &mut tracker, &on_change);
+        } else if let Some(level) = latest {
+            let before = tracker.current();
+            match tracker.update(level) {
+                Some(change) => {
+                    tracing::debug!(
+                        percent = change.percent,
+                        muted = change.muted,
+                        "volume changed"
+                    );
+                    on_change(VolumeEvent::Changed(change));
+                }
+                // The first level after a device without one.
+                None if tracker.current() != before => {
+                    on_change(VolumeEvent::Current(tracker.current()));
+                }
+                None => {}
+            }
         }
     }
 }
 
-/// Attaches to the default output and sets its level silently. Returns
-/// `None` if there is no output device; the next device change retries.
+/// Attaches to the default output and sets its level without popping up
+/// the island. Returns `None` if there is no output device; the next
+/// device change retries.
 fn attach(
     devices: &Devices,
     tx: &Sender<Message>,
     generation: u64,
     tracker: &mut LevelTracker,
+    on_change: &impl Fn(VolumeEvent),
 ) -> Option<Endpoint> {
+    let before = tracker.current();
     let endpoint = match Endpoint::attach(devices, tx, generation) {
-        Ok(endpoint) => endpoint,
+        Ok(endpoint) => Some(endpoint),
         Err(err) => {
             tracing::debug!(error = %err, "no default audio output");
-            tracker.reset(None);
-            return None;
+            None
         }
     };
-    match endpoint.read() {
-        Ok(level) => tracker.reset(Some(level)),
-        Err(err) => {
-            tracing::debug!(error = %err, "failed to read the volume");
-            tracker.reset(None);
-        }
+    let level = endpoint
+        .as_ref()
+        .and_then(|endpoint| match endpoint.read() {
+            Ok(level) => Some(level),
+            Err(err) => {
+                tracing::debug!(error = %err, "failed to read the volume");
+                None
+            }
+        });
+    tracker.reset(level);
+    // Startup always reports, even without a device, so the sound mark
+    // knows there is none.
+    if level != before || before.is_none() {
+        on_change(VolumeEvent::Current(level));
     }
-    Some(endpoint)
+    endpoint
 }

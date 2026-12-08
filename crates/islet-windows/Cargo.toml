@@ -18,6 +18,7 @@ windows-core.workspace = true
 windows = { workspace = true, features = [
     "Foundation",
     "Media_Control",
+    "Networking_Connectivity",
     "Storage_Streams",
     "System_Power",
     "Win32_Foundation",

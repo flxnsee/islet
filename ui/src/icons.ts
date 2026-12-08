@@ -24,6 +24,9 @@ const PATHS = {
   start:
     '<rect x="4.5" y="4.5" width="6.5" height="6.5" rx="2"/><rect x="13" y="4.5" width="6.5" height="6.5" rx="2"/><rect x="4.5" y="13" width="6.5" height="6.5" rx="2"/><rect x="13" y="13" width="6.5" height="6.5" rx="2"/>',
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
+  sliders:
+    '<path d="M4.5 8h8.5M17 8h2.5M4.5 16h2.5M11 16h8.5"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>',
+  display: '<rect x="3.5" y="4.5" width="17" height="11" rx="2.5"/><path d="M9 19.5h6M12 15.5v4"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/>',
 } as const;
 
@@ -54,4 +57,46 @@ export function batteryIcon(percent: number, charging: boolean, low: boolean): s
     '<rect x="2" y="7" width="18" height="10" rx="3.2"/><path d="M22.5 10.5v3"/>' +
     `<rect class="battery-fill" x="4.6" y="9.6" width="${width.toFixed(2)}" height="4.8" rx="1.4" stroke="none"/></svg>`
   );
+}
+
+/** Which network glyph to draw. */
+export type NetworkGlyph = "wifi" | "cellular" | "wired" | "offline";
+
+/**
+ * The network: Wi-Fi arcs or cellular bars lit up to `level` (0 to 3), a
+ * screen for a wired connection, or crossed-out arcs when offline. Faded
+ * when the connection does not reach the internet.
+ */
+export function networkIcon(glyph: NetworkGlyph, level: number, limited: boolean): string {
+  const tone = limited ? "net-glyph is-limited" : "net-glyph";
+  const lit = (on: boolean): string => (on ? "" : ' class="dim"');
+  let shapes: string;
+  switch (glyph) {
+    case "wired":
+      shapes = PATHS.display;
+      break;
+    case "cellular":
+      shapes = [5, 9, 13]
+        .map(
+          (height, i) =>
+            `<rect${lit(i < level)} x="${4.5 + i * 5.5}" y="${19 - height}" width="3.5" height="${height}" rx="1.2" fill="currentColor" stroke="none"/>`,
+        )
+        .join("");
+      break;
+    case "wifi":
+    case "offline": {
+      const arcs = [
+        "M8.5 15.5a5 5 0 0 1 7 0",
+        "M5.6 12.6a9 9 0 0 1 12.8 0",
+        "M2.8 9.8a13 13 0 0 1 18.4 0",
+      ];
+      const on = glyph === "wifi";
+      shapes =
+        '<circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/>' +
+        arcs.map((d, i) => `<path${lit(on && i < level)} d="${d}"/>`).join("") +
+        (on ? "" : '<path d="M4 4l16 16"/>');
+      break;
+    }
+  }
+  return `<svg class="i ${tone}" viewBox="0 0 24 24" aria-hidden="true">${shapes}</svg>`;
 }
