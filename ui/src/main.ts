@@ -30,6 +30,7 @@ import { type MediaCommand, type NowPlaying, sendMediaCommand, watchMedia } from
 import { animate, installEasings, kick, onMotionFrame } from "./motion";
 import { updateNotches } from "./notch";
 import { NowPlayingView } from "./nowPlaying";
+import { ParticleView } from "./particleView";
 import { PopupSlot } from "./popup";
 import { trackPreviews } from "./previews";
 import {
@@ -41,7 +42,7 @@ import {
 import { PrivacyView } from "./privacyView";
 import { type ShellPanel, type StatusPayload, openPanel, watchStatus } from "./status";
 import { StatusView } from "./statusView";
-import { ThemeView, loadTheme, watchDay } from "./theme";
+import { type ThemePayload, ThemeView, loadTheme, watchDay } from "./theme";
 import {
   NO_TIMER,
   TIMER_ALERT_DURATION,
@@ -80,10 +81,20 @@ const startButton = byId("start");
 const mediaSlot = byId("media");
 const timerSlot = byId("timer");
 const popupSlot = byId("popup");
+const particleCanvas = byId("particles");
 
 if (line && host && row && drop && tip && clockButton && startButton && mediaSlot && timerSlot && popupSlot) {
   installEasings();
   const theme = new ThemeView();
+  const particles =
+    particleCanvas instanceof HTMLCanvasElement ? new ParticleView(particleCanvas) : null;
+  const wear = (chosen: ThemePayload | null): void => {
+    theme.apply(chosen);
+    particles?.set(chosen?.particles ?? null);
+  };
+  // Particles fall while the pointer moves over the line. One that only
+  // rests there lets them settle, so they cannot keep drawing for hours.
+  line.addEventListener("pointermove", () => particles?.wake());
 
   let onAppsCommand: (command: AppsCommand) => void = sendAppsCommand;
   let onMediaCommand: (command: MediaCommand) => void = sendMediaCommand;
@@ -189,7 +200,12 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
         apps.openAlert();
       }
     },
-    () => tuck.refresh(),
+    () => {
+      tuck.refresh();
+      if (popup.kind !== null) {
+        particles?.wake();
+      }
+    },
   );
   // An open dropdown or popup keeps the island out while a window is
   // under it.
@@ -309,7 +325,7 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
     loadTheme(today)
       .then((chosen) => {
         if (request === themeRequest && chosen?.id !== theme.current?.id) {
-          theme.apply(chosen);
+          wear(chosen);
         }
       })
       .catch((err: unknown) => {
@@ -377,7 +393,7 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
       },
     );
     void import("./themeDemo").then(({ startThemeDemo }) => {
-      startThemeDemo((chosen) => theme.apply(chosen));
+      startThemeDemo(wear);
     });
     void import("./privacyDemo").then(({ startPrivacyDemo }) => {
       startPrivacyDemo(showPrivacy);

@@ -94,6 +94,14 @@ describe("ParticleField", () => {
     expect(snow.step(FRAME, false)).toBe(false);
   });
 
+  it("takes everything away at once when cleared", () => {
+    const snow = field();
+    run(snow, 2, true);
+    snow.clear();
+    expect(snow.particles).toHaveLength(0);
+    expect(snow.step(FRAME, false)).toBe(false);
+  });
+
   it("falls again after it stopped", () => {
     const snow = field();
     run(snow, 2, true);

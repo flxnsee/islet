@@ -146,6 +146,11 @@ export class ParticleField {
     this.height = height;
   }
 
+  /** Takes every particle away at once. */
+  clear(): void {
+    this.list.length = 0;
+  }
+
   /**
    * Moves everything on by `seconds`. While `falling`, new particles come
    * in at the top; otherwise the last ones land. Returns whether there is
