@@ -20,3 +20,4 @@ pub mod status;
 pub mod taskbar;
 pub mod timer;
 pub mod tray;
+pub mod tray_icons;
