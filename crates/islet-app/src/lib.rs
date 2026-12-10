@@ -11,6 +11,7 @@ mod media;
 mod preview;
 mod privacy;
 mod settings;
+mod settings_window;
 mod status;
 mod taskbar;
 mod theme;
@@ -66,6 +67,8 @@ pub fn run() -> anyhow::Result<()> {
             theme::open_themes_folder,
             settings::settings_state,
             settings::change_settings,
+            settings_window::open_settings,
+            settings_window::fit_settings,
             window::quit,
         ])
         .setup(|app| {
