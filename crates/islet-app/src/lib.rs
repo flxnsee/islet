@@ -1,6 +1,7 @@
 //! Islet desktop app: Tauri shell, window management and IPC.
 
 mod apps;
+mod autostart;
 mod battery;
 mod cover;
 mod fullscreen;
@@ -67,6 +68,9 @@ pub fn run() -> anyhow::Result<()> {
             theme::open_themes_folder,
             settings::settings_state,
             settings::change_settings,
+            autostart::autostart_state,
+            autostart::set_autostart,
+            autostart::open_startup_apps,
             settings_window::open_settings,
             settings_window::fit_settings,
             window::quit,
@@ -83,6 +87,7 @@ pub fn run() -> anyhow::Result<()> {
             privacy::start(app.handle());
             apps::start(app.handle());
             status::start(app.handle());
+            autostart::start();
             taskbar::start(app.handle(), &app.state::<settings::Config>());
             Ok(())
         })
