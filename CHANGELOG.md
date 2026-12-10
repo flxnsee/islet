@@ -31,6 +31,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Start with Windows: a switch in the settings window makes Islet start
+  when you sign in. It is off until you turn it on. Windows' own list of
+  startup apps comes first: when Islet is turned off there, the switch
+  says so and opens that list. Moving Islet to another folder is noticed
+  the next time it runs.
 - A settings window, opened with the gear in the clock's dropdown. It moves
   the island to the left, center or right of the screen, picks the theme or
   lets it change with the seasons, chooses what the line shows, and turns

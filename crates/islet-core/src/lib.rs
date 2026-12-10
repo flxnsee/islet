@@ -1,6 +1,7 @@
 //! Islet core: platform-independent state, layout and activities.
 
 pub mod apps;
+pub mod autostart;
 pub mod battery;
 pub mod cover;
 mod file;
