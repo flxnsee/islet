@@ -101,7 +101,7 @@ and tell us what you have in mind.
 | 📍 | **2 · Live activities** | ✓ media controls · ✓ battery · ✓ volume and brightness · ✓ fullscreen-aware · ✓ timers · ✓ mic and camera indicator |
 | ✅ | **3 · Taskbar** | ✓ running apps · ✓ pinned apps · ✓ Start and app search · ✓ clock and status · ✓ window previews · ✓ taking over from the native taskbar |
 | 🎨 | **4 · Theme engine** | `theme.json`, date scheduler, particles, winter, Halloween and spring themes |
-| 🧰 | **5 · Polish and ship** | ✓ settings window · ✓ launch at login · ✓ tray icon · installer, notification peek |
+| 🧰 | **5 · Polish and ship** | ✓ settings window · ✓ launch at login · ✓ tray icon · ✓ installer · notification peek |
 | 🌱 | **6 · Ecosystem** | Widget plugins, theme gallery, community packs |
 
 The full, always-current checklist is in [AGENTS.md](AGENTS.md#3-features-and-roadmap).
@@ -124,11 +124,15 @@ npm install
 npm run tauri dev
 ```
 
-Build a release installer:
+Build a release installer, `target/release/bundle/msi/Islet_<version>_x64_en-US.msi`:
 
 ```sh
 npm run tauri build
 ```
+
+It installs Islet for everyone on the PC, so Windows asks for an
+administrator. It is not signed yet, so Windows may warn about an unknown
+publisher.
 
 > [!TIP]
 > Stop Islet with the Quit button in the clock's dropdown, which also puts the

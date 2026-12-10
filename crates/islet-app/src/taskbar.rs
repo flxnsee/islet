@@ -7,6 +7,7 @@
 //! With it off, Islet leaves the taskbar alone, and only puts back what an
 //! earlier run could not.
 
+use std::path::Path;
 use std::sync::{Mutex, PoisonError, TryLockError};
 use std::thread;
 
@@ -71,6 +72,15 @@ pub fn start(app: &AppHandle, config: &Config) {
     // Explorer takes a moment to apply the change, which the island does
     // not have to wait for.
     spawn("taskbar-takeover", follow_setting);
+}
+
+/// Puts back what an earlier run could not, from the state saved in
+/// `dir`, without taking over the taskbar.
+pub fn put_back(dir: &Path) {
+    let mut control = lock();
+    control.store = Some(TaskbarStore::new(dir.join(TASKBAR_FILE)));
+    control.take_over = false;
+    begin(&mut control);
 }
 
 /// Takes over the taskbar or gives it back, after the setting changed.
