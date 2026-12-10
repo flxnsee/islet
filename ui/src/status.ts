@@ -23,6 +23,14 @@ export interface SoundReading {
   muted: boolean;
 }
 
+/** The input language of the window in front, as Rust sends it. */
+export interface InputLanguage {
+  /** Short code, such as "ENG". */
+  code: string;
+  /** Full name, such as "English (United States)". */
+  name: string;
+}
+
 /** What Rust sends, as a `status-changed` event or from `status_state`. */
 export interface StatusPayload {
   revision: number;
@@ -30,12 +38,14 @@ export interface StatusPayload {
   network: NetworkReading | null;
   /** `null` without an output device. */
   sound: SoundReading | null;
+  /** `null` while only one keyboard layout is installed. */
+  language: InputLanguage | null;
 }
 
-export const NO_STATUS: StatusPayload = { revision: -1, network: null, sound: null };
+export const NO_STATUS: StatusPayload = { revision: -1, network: null, sound: null, language: null };
 
 /** A Windows panel the island can open. */
-export type ShellPanel = "quickSettings" | "notifications";
+export type ShellPanel = "quickSettings" | "notifications" | "hiddenIcons" | "inputSwitcher";
 
 /** Most signal bars Windows reports, as `MAX_BARS` in `islet-core`. */
 const MAX_BARS = 5;
@@ -150,8 +160,8 @@ export function statusTiles(
 }
 
 /**
- * Calls `onChange` with the network and sound now and whenever they
- * change. Does nothing outside Tauri.
+ * Calls `onChange` with the network, sound and input language now and
+ * whenever they change. Does nothing outside Tauri.
  */
 export async function watchStatus(onChange: (status: StatusPayload) => void): Promise<void> {
   if (!isTauri()) {

@@ -21,6 +21,7 @@ const wifi = (bars: number | null, internet = true): NetworkReading => ({
 const payload = (revision: number): StatusPayload => ({
   revision,
   network: wifi(5),
+  language: null,
   sound: { percent: 40, muted: false },
 });
 

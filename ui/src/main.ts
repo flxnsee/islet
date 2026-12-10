@@ -53,6 +53,7 @@ import {
 } from "./timer";
 import { TimerActivityView, alertTint } from "./timerView";
 import { Tooltip } from "./tooltip";
+import { TrayView } from "./trayView";
 import { Tuck, coveredHitHeight, watchCover } from "./tuck";
 
 /** Room for the line's shadow in the click-through region. */
@@ -73,6 +74,8 @@ const row = byId("apps");
 const drop = byId("drop");
 const tip = byId("tip");
 const clockButton = byId("clock");
+const trayButton = byId("tray");
+const langButton = byId("lang");
 const startButton = byId("start");
 const mediaSlot = byId("media");
 const timerSlot = byId("timer");
@@ -173,6 +176,9 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
   const privacy = new PrivacyView(clock.status);
   const statusView = new StatusView(clock.status);
   const battery = new BatteryView(clock.status);
+  // The hidden icons and the input language, before the clock.
+  const tray =
+    trayButton && langButton ? new TrayView(trayButton, langButton, (panel) => onPanel(panel)) : null;
   const levels = new LevelView();
   // A click on a popup closes it; on an app asking for attention it also
   // switches to that app.
@@ -266,6 +272,7 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
 
   const showStatus = (status: StatusPayload): void => {
     statusView.set(status);
+    tray?.setLanguage(status.language);
     clock.refresh();
     tooltip.refresh();
   };
