@@ -32,9 +32,10 @@ project uses [Semantic Versioning](https://semver.org/).
 ### Added
 
 - An installer: `npm run tauri build` makes an `.msi` that adds Islet to
-  the Start menu and the desktop. Uninstalling Islet also stops it from
-  starting with Windows, and shows the taskbar again if a crash left it
-  hidden. Your settings and themes stay.
+  the Start menu and the desktop, with hand-drawn pages that say hello.
+  Uninstalling Islet also stops it from starting with Windows, and shows
+  the taskbar again if a crash left it hidden. Your settings and themes
+  stay.
 - An icon in the system tray while hiding the Windows taskbar is turned
   off. A click opens the settings, and its menu can hide the taskbar again
   or quit Islet.

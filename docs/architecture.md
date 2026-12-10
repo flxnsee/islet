@@ -501,6 +501,13 @@ taskbar does.
    entry if it starts this copy (`clean_up.rs`). An upgrade skips this,
    and Islet is uninstalled even if it fails.
 6. The settings and themes in `%APPDATA%\app.islet.desktop` stay.
+7. `wix/ui.wxs` gives it Islet's hand-drawn look: its own pages for
+   choosing the folder, waiting and finishing, in place of the template's
+   grey ones. The other pages get the template's layout with Islet's
+   pictures, and `wix/en-US.wxl` has the words.
+8. The pictures are drawn in `wix/art/*.svg`. Windows Installer only takes
+   bitmaps, so run `wix/art/render.ps1` after changing one, which turns
+   them into `.bmp` files with Microsoft Edge.
 
 ## How themes work
 
