@@ -1,41 +1,60 @@
-import type { ThemePayload } from "./theme";
+import type { ThemeParticles, ThemePayload } from "./theme";
 
 /**
- * Development only: in `?demo`, `y` puts on a frosty stand-in theme, or
- * takes it off, to try theme styles and reactions in a normal browser.
- * It glows while media plays.
+ * Development only: in `?demo`, `y` goes through the built-in themes, and
+ * back to the island's own look, to try their styles and reactions in a
+ * normal browser.
  */
-const FROST: ThemePayload = {
-  id: "frost",
-  name: "Frost",
-  styles: `
-    :root {
-      --surface: #f3f8fd;
-      --surface-2: #e4eef8;
-      --glide: #d8e9f8;
-      --ink: #26405a;
-      --accent: #5d9bd6;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root { --surface: #1d2a3a; --surface-2: #26364a; --glide: #2f4660; --ink: #e6f0fa; }
-    }
-    .line { outline: 1px solid color-mix(in oklab, var(--accent) 35%, transparent); }
-    [data-reactions~="glow"] .line {
-      outline-color: var(--accent);
-      box-shadow: 0 0 12px -2px var(--accent);
-    }
-  `,
-  assets: {},
-  particles: { type: "snow", density: 0.4 },
-  reactions: { mediaPlaying: "glow" },
-};
+
+interface Manifest {
+  id: string;
+  name: string;
+  styles?: string;
+  particles?: ThemeParticles;
+  reactions?: ThemePayload["reactions"];
+}
+
+const THEMES = "../../themes";
+
+const manifests = import.meta.glob<Manifest>("../../themes/*/theme.json", {
+  eager: true,
+  import: "default",
+});
+const stylesheets = import.meta.glob<string>("../../themes/*/*.css", {
+  eager: true,
+  import: "default",
+  query: "?raw",
+});
+const files = import.meta.glob<string>("../../themes/*/assets/*", {
+  eager: true,
+  import: "default",
+  query: "?inline",
+});
+
+/** The theme as Rust would send it, its files put in as `data:` URLs. */
+function payload(manifest: Manifest): ThemePayload {
+  const { id, name, styles, particles = null, reactions = {} } = manifest;
+  const css = styles === undefined ? "" : (stylesheets[`${THEMES}/${id}/${styles}`] ?? "");
+  return {
+    id,
+    name,
+    styles: css.replace(/url\((assets\/[^)]+)\)/g, (whole, path: string) => {
+      const url = files[`${THEMES}/${id}/${path}`];
+      return url === undefined ? whole : `url("${url}")`;
+    }),
+    assets: {},
+    particles,
+    reactions,
+  };
+}
 
 export function startThemeDemo(apply: (theme: ThemePayload | null) => void): void {
-  let on = false;
+  const looks = [null, ...Object.values(manifests).map(payload)];
+  let worn = 0;
   window.addEventListener("keydown", (event) => {
     if (event.key === "y" && !(event.target instanceof HTMLInputElement)) {
-      on = !on;
-      apply(on ? FROST : null);
+      worn = (worn + 1) % looks.length;
+      apply(looks[worn]);
     }
   });
 }
