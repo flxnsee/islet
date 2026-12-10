@@ -1,0 +1,9 @@
+{
+  "id": "winter",
+  "name": "Winter",
+  "version": "1.0.0",
+  "schedule": { "from": "12-01", "to": "01-06" },
+  "styles": "style.css",
+  "particles": { "type": "snow", "density": 0.4 },
+  "reactions": { "mediaPlaying": "lights-twinkle" }
+}
