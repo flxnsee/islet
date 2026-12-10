@@ -62,9 +62,10 @@ While Islet runs, the native taskbar is set to auto-hide, not removed, so it
 still slides in from the edge when you need another app's tray icon. Islet
 puts back your previous taskbar setting when it exits, and on the next launch
 after a crash. To keep the taskbar as it is, turn off "Hide the Windows
-taskbar" in the settings, which the gear in the clock's dropdown opens; the
-Quit button there closes Islet. To have Islet there every time you sign in,
-turn on "Start with Windows" in the settings.
+taskbar" in the settings, which the gear in the clock's dropdown opens. Islet
+then adds an icon to the system tray, which opens the settings and has a menu to
+quit Islet. The clock's dropdown has a Quit button too. To have Islet there every
+time you sign in, turn on "Start with Windows" in the settings.
 
 When a window reaches under the island, like a maximized browser with its
 tabs at the top edge, the island slides up out of the way and leaves a thin
@@ -100,7 +101,7 @@ and tell us what you have in mind.
 | 📍 | **2 · Live activities** | ✓ media controls · ✓ battery · ✓ volume and brightness · ✓ fullscreen-aware · ✓ timers · ✓ mic and camera indicator |
 | ✅ | **3 · Taskbar** | ✓ running apps · ✓ pinned apps · ✓ Start and app search · ✓ clock and status · ✓ window previews · ✓ taking over from the native taskbar |
 | 🎨 | **4 · Theme engine** | `theme.json`, date scheduler, particles, winter, Halloween and spring themes |
-| 🧰 | **5 · Polish and ship** | ✓ settings window · ✓ launch at login · tray icon, installer, notification peek |
+| 🧰 | **5 · Polish and ship** | ✓ settings window · ✓ launch at login · ✓ tray icon · installer, notification peek |
 | 🌱 | **6 · Ecosystem** | Widget plugins, theme gallery, community packs |
 
 The full, always-current checklist is in [AGENTS.md](AGENTS.md#3-features-and-roadmap).
@@ -130,9 +131,8 @@ npm run tauri build
 ```
 
 > [!TIP]
-> Until the tray menu lands, stop Islet with `Ctrl+C` in the
-> `npm run tauri dev` terminal or from Task Manager. Set `RUST_LOG=debug` for
-> more detailed logs.
+> Stop Islet with the Quit button in the clock's dropdown, which also puts the
+> native taskbar back. Set `RUST_LOG=debug` for more detailed logs.
 
 ### 🧪 Checks before every commit
 

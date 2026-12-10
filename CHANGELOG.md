@@ -31,6 +31,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- An icon in the system tray while hiding the Windows taskbar is turned
+  off. A click opens the settings, and its menu can hide the taskbar again
+  or quit Islet.
 - Start with Windows: a switch in the settings window makes Islet start
   when you sign in. It is off until you turn it on. Windows' own list of
   startup apps comes first: when Islet is turned off there, the switch
