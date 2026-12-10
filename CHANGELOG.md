@@ -45,6 +45,10 @@ project uses [Semantic Versioning](https://semver.org/).
   wins, so a holiday theme can sit inside a longer one. `theme.id` stays a
   manual override, and the new `theme.auto` setting (on by default) turns
   seasonal themes off.
+- Themes can let snow, confetti, petals or leaves fall inside the line,
+  behind its icons and text. They fall while the pointer moves over the
+  island or a popup shows, then settle and stop, so an idle island draws
+  nothing. With reduced motion nothing falls.
 - The island gets out of the way of the window in front. When a window
   reaches under it, such as a maximized browser with its tabs at the top
   edge, the line slides up and leaves a thin sliver at the top of the

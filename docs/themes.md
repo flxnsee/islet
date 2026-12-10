@@ -89,8 +89,16 @@ Fields Islet does not know are ignored. A field it knows with a value it
 cannot use, such as a misspelled particle type, stops the theme from
 loading, so a mistake shows up in the log instead of being skipped.
 
-Particles are read and checked now; drawing them arrives in a later
-release.
+## Particles
+
+Particles fall inside the line, behind its icons and text. They come while
+the pointer moves over the line and when a popup shows, and stop a few
+seconds later: the last ones land and nothing is drawn until something
+happens again. They do not fall when Windows is set to show no animations.
+
+`density` is how many there are for the line's width. Around `0.4` is
+calm; `0` shows none. Each type has its own colours for light and for dark
+mode.
 
 ## The stylesheet
 
