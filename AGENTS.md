@@ -138,7 +138,7 @@ Islet takes over the native taskbar's job. `feat/taskbar-takeover` comes last on
 
 ### Milestone 5: Polish and distribution
 - [x] `feat/settings-ui`: settings window (taskbar, theme, widgets, position, behavior)
-- [ ] `feat/autostart`: launch at login
+- [x] `feat/autostart`: launch at login
 - [ ] `feat/tray-icon`: system tray menu, for when taskbar takeover is turned off
 - [ ] `build/installer`: MSIX or WiX installer
 - [ ] `feat/notifications-peek`: notification preview (permission-gated)
