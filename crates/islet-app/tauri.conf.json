@@ -47,8 +47,11 @@
     "windows": {
       "wix": {
         "upgradeCode": "ad1fb7ed-ccc3-58f7-96af-d5f4994dee3c",
-        "fragmentPaths": ["wix/clean-up.wxs"],
-        "componentGroupRefs": ["CleanUp"]
+        "language": { "en-US": { "localePath": "wix/en-US.wxl" } },
+        "fragmentPaths": ["wix/clean-up.wxs", "wix/ui.wxs"],
+        "componentGroupRefs": ["CleanUp", "Look"],
+        "bannerPath": "wix/art/banner.bmp",
+        "dialogImagePath": "wix/art/dialog.bmp"
       }
     }
   }

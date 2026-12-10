@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 493 58" width="493" height="58">
+  <!-- The top of the pages for removing Islet and the like. Run render.ps1 after changing this. -->
+  <style>
+    .hand { font-family: 'Segoe Print', 'Comic Sans MS', cursive; }
+    .ink { stroke: #2b2d42; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+  </style>
+  <defs>
+    <filter id="rough" filterUnits="userSpaceOnUse" x="-10" y="-10" width="520" height="340">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="4" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.6" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <linearGradient id="rainbow" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#ff6b6b"/>
+      <stop offset="0.2" stop-color="#ffa94d"/>
+      <stop offset="0.4" stop-color="#ffd43b"/>
+      <stop offset="0.6" stop-color="#51cf66"/>
+      <stop offset="0.8" stop-color="#4dabf7"/>
+      <stop offset="1" stop-color="#9775fa"/>
+    </linearGradient>
+    <pattern id="sky" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(-25)">
+      <rect width="9" height="9" fill="#d0ebff"/>
+      <line x1="0" y1="0" x2="0" y2="9" stroke="#a5d8ff" stroke-width="2.4"/>
+    </pattern>
+    <pattern id="pink" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(-25)">
+      <rect width="9" height="9" fill="#ffe3ec"/>
+      <line x1="0" y1="0" x2="0" y2="9" stroke="#ffc2d6" stroke-width="2.4"/>
+    </pattern>
+    <pattern id="green" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <rect width="7" height="7" fill="#b2f2bb"/>
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#51cf66" stroke-width="2.8"/>
+    </pattern>
+    <pattern id="screen" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)">
+      <rect width="7" height="7" fill="#fff9db"/>
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffe066" stroke-width="2.2"/>
+    </pattern>
+    <path id="star" d="M0,-12 L3.5,-4 L12,-3.7 L5.5,2 L7.4,10.5 L0,6 L-7.4,10.5 L-5.5,2 L-12,-3.7 L-3.5,-4 Z"/>
+    <path id="sparkle" d="M0,-14 Q2,-2 14,0 Q2,2 0,14 Q-2,2 -14,0 Q-2,-2 0,-14 Z"/>
+    <path id="cloud" d="M-32,10 q0,-14 14,-14 q5,-12 19,-7 q12,-7 19,5 q12,0 12,16 z"/>
+    <!-- the island: one pastel line of apps, with a notch -->
+    <g id="island" stroke="#2b2d42" stroke-linejoin="round">
+      <path d="M-46,-11 L14,-11 A4,4 0 0 0 22,-11 L46,-11 A11,11 0 0 1 46,11 L22,11 A4,4 0 0 0 14,11 L-46,11 A11,11 0 0 1 -46,-11 Z" fill="#fff" stroke-width="2"/>
+      <path d="M18,-4 L18,5" stroke-width="1.4" stroke-dasharray="0.1 3" stroke-linecap="round"/>
+      <g stroke-width="1.4">
+        <rect x="-48" y="-6" width="12" height="12" rx="4" fill="#ff8787"/>
+        <rect x="-32" y="-6" width="12" height="12" rx="4" fill="#ffd43b"/>
+        <rect x="-16" y="-6" width="12" height="12" rx="4" fill="#69db7c"/>
+        <rect x="0" y="-6" width="12" height="12" rx="4" fill="#74c0fc"/>
+        <rect x="27" y="-6" width="23" height="12" rx="6" fill="#e5dbff"/>
+      </g>
+    </g>
+    <!-- hand-lettered: I s l e t, 260 by 118 -->
+    <g id="letters" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <g stroke="#2b2d42" stroke-width="18" transform="translate(3 3)">
+        <path d="M20,24 Q24,66 21,108 M6,22 L36,20 M6,108 L38,106"/>
+        <path d="M92,66 C80,54 56,60 62,76 C68,90 96,84 92,100 C88,114 62,112 56,102"/>
+        <path d="M118,18 C116,50 112,90 124,106 C128,111 136,108 140,102"/>
+        <path d="M156,86 L198,82 C200,64 180,56 168,62 C150,72 150,102 170,108 C182,112 194,106 200,98"/>
+        <path d="M226,30 C224,60 222,92 232,104 C238,110 248,108 254,100 M208,62 L250,58"/>
+      </g>
+      <g stroke-width="12">
+        <path stroke="#ff6b6b" d="M20,24 Q24,66 21,108 M6,22 L36,20 M6,108 L38,106"/>
+        <path stroke="#ffa94d" d="M92,66 C80,54 56,60 62,76 C68,90 96,84 92,100 C88,114 62,112 56,102"/>
+        <path stroke="#ffd43b" d="M118,18 C116,50 112,90 124,106 C128,111 136,108 140,102"/>
+        <path stroke="#51cf66" d="M156,86 L198,82 C200,64 180,56 168,62 C150,72 150,102 170,108 C182,112 194,106 200,98"/>
+        <path stroke="#4dabf7" d="M226,30 C224,60 222,92 232,104 C238,110 248,108 254,100 M208,62 L250,58"/>
+      </g>
+    </g>
+    <g id="sun">
+      <path d="M0,-25 L0,-31 M0,25 L0,31 M-25,0 L-31,0 M25,0 L31,0 M-18,-18 L-22,-22 M18,18 L22,22 M-18,18 L-22,22 M18,-18 L22,-22" stroke="#fab005" stroke-width="3.5" stroke-linecap="round"/>
+      <circle r="18" fill="#ffd43b" stroke="#2b2d42" stroke-width="2.5"/>
+      <path d="M-6,-3 L-6,-1 M6,-3 L6,-1 M-6,5 Q0,11 6,5" class="ink" stroke-width="2.2"/>
+    </g>
+    <g id="flower" stroke="#2b2d42" stroke-width="1.4">
+      <path d="M0,0 L0,16" stroke="#2f9e44" stroke-width="2.4"/>
+      <circle cx="0" cy="-5" r="4" fill="#fff"/><circle cx="5" cy="-1" r="4" fill="#fff"/><circle cx="3" cy="5" r="4" fill="#fff"/><circle cx="-3" cy="5" r="4" fill="#fff"/><circle cx="-5" cy="-1" r="4" fill="#fff"/>
+      <circle r="3.4" fill="#ffd43b"/>
+    </g>
+  </defs>
+
+  <rect width="493" height="58" fill="#fffbf2"/>
+  <path d="M-4,53 q9,-8 18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0" fill="none" stroke="url(#rainbow)" stroke-width="4" stroke-linecap="round" filter="url(#rough)"/>
+  <g filter="url(#rough)">
+    <use href="#island" transform="translate(400 25) scale(0.95)"/>
+  </g>
+  <g filter="url(#rough)" stroke="#2b2d42" stroke-width="2" stroke-linejoin="round">
+    <use href="#star" transform="translate(474 22) scale(0.8) rotate(12)" fill="#b197fc"/>
+    <use href="#sparkle" transform="translate(328 22) scale(0.55)" fill="#f783ac"/>
+  </g>
+</svg>

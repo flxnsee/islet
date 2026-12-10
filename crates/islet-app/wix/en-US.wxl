@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The installer's words. The ones starting with `Islet` are for the pages in
+  `ui.wxs`; the rest replace the template's. A name in braces is a text style
+  from `ui.wxs`.
+-->
+<WixLocalization Culture="en-us" xmlns="http://schemas.microsoft.com/wix/2006/localization">
+  <!-- Buttons -->
+  <String Id="WixUINext">{\IsletButton}&amp;Next</String>
+  <String Id="WixUIBack">{\IsletButton}&amp;Back</String>
+  <String Id="WixUICancel">{\IsletButton}Cancel</String>
+  <String Id="WixUIFinish">{\IsletButton}&amp;Finish</String>
+  <String Id="IsletInstall">{\IsletButton}&amp;Install</String>
+  <String Id="IsletChange">{\IsletButton}&amp;Change...</String>
+
+  <!-- Welcome -->
+  <String Id="WelcomeDlgTitle">{\IsletTitle}Hi! Let's set up Islet</String>
+  <String Id="WelcomeDlgDescription">{\IsletBody}Islet is a tiny island at the top of your screen. It holds your apps, the time and your music, and tucks the taskbar away while it runs.</String>
+  <String Id="PrepareDlgTitle">{\IsletTitle}Just a moment...</String>
+  <String Id="PrepareDlgDescription">{\IsletBody}Getting things ready.</String>
+
+  <!-- Choosing the folder -->
+  <String Id="IsletFolderTitle">{\IsletTitle}Where should it live?</String>
+  <String Id="IsletFolderLabel">{\IsletBody}Islet goes in this folder. If you are not sure, it is fine as it is.</String>
+  <String Id="IsletFolderNote">{\IsletBody}Windows will ask for permission, since Islet is installed for everyone on this PC.</String>
+
+  <!-- Waiting -->
+  <String Id="IsletProgressTitle">{\IsletTitle}Installing Islet...</String>
+  <String Id="IsletProgressText">{\IsletBody}This only takes a moment.</String>
+
+  <!-- Finishing -->
+  <String Id="IsletExitTitle">{\IsletTitle}Hooray, all done!</String>
+  <String Id="IsletExitDescription">{\IsletBody}Islet is ready. Look for it at the top of your screen. To quit it, use the Quit button in the clock's dropdown.</String>
+  <String Id="IsletExitChanged">{\IsletBody}Your changes to Islet were made.</String>
+  <String Id="IsletLaunch">{\IsletBody}Start Islet now</String>
+  <String Id="IsletThanks">{\IsletBody}Thank you for trying Islet!</String>
+
+  <!-- When it does not work out -->
+  <String Id="UserExitTitle">{\IsletTitle}Maybe next time!</String>
+  <String Id="UserExitDescription1">{\IsletBody}Nothing was changed on your PC. You can run this again whenever you like.</String>
+  <String Id="UserExitDescription2"></String>
+  <String Id="FatalErrorTitle">{\IsletTitle}Oh no, it didn't work</String>
+  <String Id="FatalErrorDescription1">{\IsletBody}Something went wrong, and nothing was changed on your PC. You can try again, or tell us at github.com/flxnsee/islet/issues.</String>
+  <String Id="FatalErrorDescription2"></String>
+
+  <!-- Running the installer again -->
+  <String Id="MaintenanceWelcomeDlgTitle">{\IsletTitle}Hello again!</String>
+  <String Id="MaintenanceWelcomeDlgDescription">{\IsletBody}Islet is already on this PC. Go on to remove it.</String>
+  <String Id="MaintenanceTypeDlgTitle">{\IsletBanner}What should happen?</String>
+  <String Id="VerifyReadyDlgRemoveTitle">{\IsletBanner}Ready to remove Islet</String>
+  <String Id="VerifyReadyDlgRemoveText">{\IsletBody}Click Remove to take Islet off this PC. Your settings and themes stay, for if you come back.</String>
+  <String Id="ProgressDlgTitleRemoving">{\IsletBanner}Removing Islet...</String>
+</WixLocalization>

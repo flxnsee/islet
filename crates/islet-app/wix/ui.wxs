@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Islet's own look for the installer, added to Tauri's installer template.
+
+  The template's pages keep working: they get the pictures named in
+  `tauri.conf.json` and the words in `en-US.wxl`. The pages below take the
+  place of the plain grey ones that everyone sees, for choosing the folder,
+  waiting and finishing. Sizes are in installer units: 3 are 4 pixels.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <!-- Empty: `tauri.conf.json` refers to it, which pulls in this fragment. -->
+    <ComponentGroup Id="Look" />
+
+    <!-- Whether to start Islet at the end -->
+    <Property Id="IsletLaunch" Value="1" />
+
+    <Binary Id="IsletPage" SourceFile="$(sys.SOURCEFILEDIR)art\page.bmp" />
+    <Binary Id="IsletDone" SourceFile="$(sys.SOURCEFILEDIR)art\done.bmp" />
+
+    <UI>
+      <TextStyle Id="IsletTitle" FaceName="Segoe Print" Size="14" Bold="yes" Red="43" Green="45" Blue="66" />
+      <TextStyle Id="IsletBanner" FaceName="Segoe Print" Size="8" Bold="yes" Red="43" Green="45" Blue="66" />
+      <TextStyle Id="IsletBody" FaceName="Segoe UI" Size="9" Red="43" Green="45" Blue="66" />
+      <TextStyle Id="IsletButton" FaceName="Segoe UI" Size="9" />
+
+      <!-- Choosing the folder. The template has a second page to confirm it,
+           which says nothing new, so this one starts the installation. -->
+      <Dialog Id="IsletFolderDlg" Width="370" Height="270" Title="[ProductName] Setup" TrackDiskSpace="yes">
+        <Control Id="Install" Type="PushButton" X="236" Y="243" Width="62" Height="17" Default="yes" ElevationShield="yes" Text="!(loc.IsletInstall)">
+          <Publish Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="1">1</Publish>
+          <Publish Event="DoAction" Value="WixUIValidatePath" Order="2">NOT WIXUI_DONTVALIDATEPATH</Publish>
+          <Publish Event="SpawnDialog" Value="InvalidDirDlg" Order="3"><![CDATA[NOT WIXUI_DONTVALIDATEPATH AND WIXUI_INSTALLDIR_VALID<>"1"]]></Publish>
+          <Publish Event="SpawnDialog" Value="OutOfDiskDlg" Order="4"><![CDATA[(WIXUI_DONTVALIDATEPATH OR WIXUI_INSTALLDIR_VALID="1") AND OutOfDiskSpace = 1]]></Publish>
+          <Publish Event="EndDialog" Value="Return" Order="5"><![CDATA[(WIXUI_DONTVALIDATEPATH OR WIXUI_INSTALLDIR_VALID="1") AND OutOfDiskSpace <> 1]]></Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+        <Control Id="Page" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="IsletPage" />
+        <Control Id="Title" Type="Text" X="18" Y="12" Width="220" Height="30" Transparent="yes" NoPrefix="yes" Text="!(loc.IsletFolderTitle)" />
+        <Control Id="FolderLabel" Type="Text" X="20" Y="58" Width="330" Height="14" Transparent="yes" NoPrefix="yes" Text="!(loc.IsletFolderLabel)" />
+        <Control Id="Folder" Type="PathEdit" X="20" Y="75" Width="250" Height="18" Property="WIXUI_INSTALLDIR" Indirect="yes" />
+        <Control Id="ChangeFolder" Type="PushButton" X="278" Y="75" Width="70" Height="18" Text="!(loc.IsletChange)">
+          <Publish Property="_BrowseProperty" Value="[WIXUI_INSTALLDIR]" Order="1">1</Publish>
+          <Publish Event="SpawnDialog" Value="BrowseDlg" Order="2">1</Publish>
+        </Control>
+        <Control Id="Note" Type="Text" X="20" Y="104" Width="330" Height="30" Transparent="yes" NoPrefix="yes" Text="!(loc.IsletFolderNote)" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="WelcomeDlg">1</Publish>
+        </Control>
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+      </Dialog>
+
+      <!-- Waiting -->
+      <Dialog Id="IsletProgressDlg" Width="370" Height="270" Title="[ProductName] Setup" Modeless="yes">
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+        <Control Id="Page" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="IsletPage" />
+        <Control Id="Title" Type="Text" X="18" Y="12" Width="220" Height="30" Transparent="yes" NoPrefix="yes" Text="!(loc.IsletProgressTitle)" />
+        <Control Id="Text" Type="Text" X="20" Y="58" Width="330" Height="14" Transparent="yes" NoPrefix="yes" Text="!(loc.IsletProgressText)" />
+        <Control Id="ProgressBar" Type="ProgressBar" X="20" Y="78" Width="330" Height="12" ProgressBlocks="no" Text="!(loc.IsletProgressText)">
+          <Subscribe Event="SetProgress" Attribute="Progress" />
+        </Control>
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+      </Dialog>
+
+      <!-- Finishing. The checkbox is drawn on grey, which the picture frames. -->
+      <Dialog Id="IsletExitDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="Finish" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="!(loc.WixUIFinish)">
+          <Publish Event="DoAction" Value="LaunchApplication" Order="1">IsletLaunch = 1 AND NOT Installed</Publish>
+          <Publish Event="EndDialog" Value="Return" Order="2">1</Publish>
+        </Control>
+        <Control Id="Page" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="IsletDone" />
+        <Control Id="Title" Type="Text" X="135" Y="20" Width="225" Height="30" Transparent="yes" NoPrefix="yes" Text="!(loc.IsletExitTitle)" />
+        <Control Id="Description" Type="Text" X="138" Y="62" Width="195" Height="70" Transparent="yes" NoPrefix="yes" Hidden="yes" Text="!(loc.IsletExitDescription)">
+          <Condition Action="show">NOT Installed</Condition>
+        </Control>
+        <Control Id="Changed" Type="Text" X="138" Y="62" Width="195" Height="70" Transparent="yes" NoPrefix="yes" Hidden="yes" Text="!(loc.IsletExitChanged)">
+          <Condition Action="show">Installed</Condition>
+        </Control>
+        <Control Id="Launch" Type="CheckBox" X="141" Y="143" Width="145" Height="17" Hidden="yes" Property="IsletLaunch" CheckBoxValue="1" Text="!(loc.IsletLaunch)">
+          <Condition Action="show">NOT Installed</Condition>
+        </Control>
+        <Control Id="Thanks" Type="Text" X="145" Y="146" Width="141" Height="14" Transparent="yes" NoPrefix="yes" Hidden="yes" Text="!(loc.IsletThanks)">
+          <Condition Action="show">Installed</Condition>
+        </Control>
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+      </Dialog>
+
+      <!-- The last page to say where to go wins, so this one does. -->
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="IsletFolderDlg" Order="3">NOT Installed</Publish>
+
+      <InstallUISequence>
+        <Show Dialog="IsletProgressDlg" Before="ExecuteAction">NOT Installed</Show>
+        <Show Dialog="ProgressDlg" Before="IsletProgressDlg">Installed</Show>
+        <Show Dialog="IsletExitDlg" OnExit="success" />
+        <!-- Two pages cannot share the end, so the template's never shows. -->
+        <Show Dialog="ExitDialog" Before="ProgressDlg">0</Show>
+      </InstallUISequence>
+    </UI>
+  </Fragment>
+</Wix>
