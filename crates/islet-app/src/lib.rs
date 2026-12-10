@@ -66,7 +66,7 @@ pub fn run() -> anyhow::Result<()> {
         ])
         .setup(|app| {
             let config = settings::Config::load(app.handle());
-            app.manage(theme::Themes::new(&config));
+            app.manage(theme::Themes::new(app.handle(), &config));
             window::show_island(app.handle())?;
             media::start(app.handle());
             battery::start(app.handle());

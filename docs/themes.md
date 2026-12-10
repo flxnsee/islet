@@ -4,12 +4,23 @@ A theme changes how the island looks. It is a small folder: a `theme.json`
 that describes it, a stylesheet that goes over the island's own, and a few
 images, fonts or other files.
 
+## Built-in themes
+
+| Id | In season | What it does |
+|---|---|---|
+| `winter` | December 1 to January 6 | Icy colours, falling and settled snow, and fairy lights while music plays. |
+
+They come with Islet, from the [`themes`](../themes) folder of the repo,
+which is a good place to start from for your own. A theme of your own with
+the same id replaces a built-in one; if yours cannot be read, the built-in
+one is worn.
+
 ## Trying a theme
 
 1. Put the theme's folder in `%APPDATA%\app.islet.desktop\themes`. Islet
    makes that folder the first time it starts. The folder's name must be
-   the theme's id, so a theme with the id `winter` lives in
-   `themes\winter\theme.json`.
+   the theme's id, so a theme with the id `autumn` lives in
+   `themes\autumn\theme.json`.
 2. If the theme has a `schedule`, that is all: Islet wears it on the days
    it covers. To wear a theme every day instead, set `theme.id` in
    `%APPDATA%\app.islet.desktop\settings.json` to the theme's id:
@@ -18,7 +29,7 @@ images, fonts or other files.
    {
      "version": 1,
      "taskbar": { "takeOver": true },
-     "theme": { "id": "winter", "auto": true }
+     "theme": { "id": "autumn", "auto": true }
    }
    ```
 
@@ -48,24 +59,24 @@ keeps its own look. Run Islet from a terminal to see the log.
 ## Layout
 
 ```
-winter/
+autumn/
 ├─ theme.json
 ├─ style.css
 └─ assets/
    ├─ lights.json
-   └─ snowflake.svg
+   └─ leaf.svg
 ```
 
 ## `theme.json`
 
 ```json
 {
-  "id": "winter",
-  "name": "Winter",
+  "id": "autumn",
+  "name": "Autumn",
   "version": "1.0.0",
-  "schedule": { "from": "12-01", "to": "01-06" },
+  "schedule": { "from": "09-22", "to": "11-30" },
   "styles": "style.css",
-  "particles": { "type": "snow", "density": 0.4 },
+  "particles": { "type": "leaves", "density": 0.4 },
   "assets": ["assets/lights.json"],
   "reactions": { "mediaPlaying": "lights-twinkle" }
 }
@@ -171,7 +182,6 @@ attribute.
 
 ## Trying a theme in a browser
 
-`npm run dev`, then open `http://localhost:1420/?demo` and press `y` to put
-on a stand-in theme, defined in
-[`ui/src/themeDemo.ts`](../ui/src/themeDemo.ts). Paste your own styles
-there to try them against the demo island.
+`npm run dev`, then open `http://localhost:1420/?demo` and press `y` to go
+through the themes in [`themes`](../themes), and back to the island's own
+look. Put your own there to try it against the demo island.

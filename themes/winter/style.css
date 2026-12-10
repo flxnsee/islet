@@ -1,0 +1,77 @@
+/*
+ * Winter: ice instead of lilac, snow settled along the bottom of the line,
+ * and fairy lights along its top that come on while music plays.
+ */
+
+:root {
+  --surface: #eaf2fa;
+  --surface-2: #dbe7f4;
+  --glide: #cfe1f5;
+  --ink: #2b3f58;
+  --ink-2: #5d718a;
+  --ink-3: #a3b8cf;
+  --accent: #5b93cf;
+  --line-shadow: drop-shadow(0 1px 1px rgb(40 80 130 / 11%))
+    drop-shadow(0 2px 4px rgb(40 80 130 / 13%));
+  --drop-shadow: 0 1px 2px rgb(40 80 130 / 9%), 0 6px 14px -4px rgb(40 80 130 / 20%);
+}
+
+/* The snow stays in the few pixels below the icons and capsules. It is
+   laid out from the middle, so it sits still while the line grows. */
+.line {
+  background-image: url(assets/snow.svg);
+  background-position: center bottom;
+  background-repeat: repeat-x;
+}
+
+/* The lights, above the icons. Every other bulb is in the second layer,
+   so the two can take turns. */
+.line::before,
+.line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: center top repeat-x;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+
+.line::before { background-image: url(assets/lights-odd.svg); }
+.line::after { background-image: url(assets/lights-even.svg); }
+
+[data-reactions~="lights-twinkle"] .line::before,
+[data-reactions~="lights-twinkle"] .line::after {
+  opacity: 1;
+  animation: winter-twinkle 1.5s ease-in-out infinite alternate;
+}
+
+[data-reactions~="lights-twinkle"] .line::after {
+  animation-delay: -1.5s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes winter-twinkle {
+  from { opacity: 1; }
+  to { opacity: 0.35; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #202b3a;
+    --surface-2: #2c3a4d;
+    --glide: #364b65;
+    --ink: #e8f1fb;
+    --ink-2: #9fb3ca;
+    --ink-3: #62778f;
+    --accent: #9cc8f2;
+    --line-shadow: drop-shadow(0 1px 1px rgb(0 0 0 / 30%)) drop-shadow(0 2px 4px rgb(0 0 0 / 30%));
+    --drop-shadow: 0 1px 2px rgb(0 0 0 / 25%), 0 8px 20px -6px rgb(0 0 0 / 45%);
+  }
+
+  .line { background-image: url(assets/snow-dark.svg); }
+  .line::before { background-image: url(assets/lights-odd-dark.svg); }
+  .line::after { background-image: url(assets/lights-even-dark.svg); }
+}

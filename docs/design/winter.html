@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Islet: Winter theme prototype</title>
+<style>
+/* ---------- The island's own look, as in ui/src/style.css ---------- */
+
+:root {
+  --surface: #fbfafe;
+  --surface-2: #f1eff8;
+  --glide: color-mix(in oklab, #e6defa 70%, #f1eff8);
+  --ink: #3a3850;
+  --ink-2: #8b88a0;
+  --ink-3: #bdbacd;
+  --accent: #9a88dc;
+  --line-shadow: drop-shadow(0 1px 1px rgb(70 60 120 / 10%)) drop-shadow(0 2px 4px rgb(70 60 120 / 12%));
+  --drop-shadow: 0 1px 2px rgb(70 60 120 / 8%), 0 6px 14px -4px rgb(70 60 120 / 18%);
+  color-scheme: light;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+}
+
+:root.dark {
+  --surface: #2a2939;
+  --surface-2: #363548;
+  --glide: color-mix(in oklab, #e6defa 14%, #363548);
+  --ink: #eeebf8;
+  --ink-2: #a7a3bd;
+  --ink-3: #6f6b88;
+  --accent: #c3b6f2;
+  --line-shadow: drop-shadow(0 1px 1px rgb(0 0 0 / 30%)) drop-shadow(0 2px 4px rgb(0 0 0 / 30%));
+  --drop-shadow: 0 1px 2px rgb(0 0 0 / 25%), 0 8px 20px -6px rgb(0 0 0 / 45%);
+  color-scheme: dark;
+}
+
+/* ---------- The Winter theme: what themes/winter/style.css would hold ---------- */
+
+/* Ice instead of lilac. */
+:root.winter {
+  --surface: #eaf2fa;
+  --surface-2: #dbe7f4;
+  --glide: #cfe1f5;
+  --ink: #2b3f58;
+  --ink-2: #5d718a;
+  --ink-3: #a3b8cf;
+  --accent: #5b93cf;
+  --line-shadow: drop-shadow(0 1px 1px rgb(40 80 130 / 11%)) drop-shadow(0 2px 4px rgb(40 80 130 / 13%));
+  --drop-shadow: 0 1px 2px rgb(40 80 130 / 9%), 0 6px 14px -4px rgb(40 80 130 / 20%);
+}
+
+:root.winter.dark {
+  --surface: #202b3a;
+  --surface-2: #2c3a4d;
+  --glide: #364b65;
+  --ink: #e8f1fb;
+  --ink-2: #9fb3ca;
+  --ink-3: #62778f;
+  --accent: #9cc8f2;
+  --line-shadow: drop-shadow(0 1px 1px rgb(0 0 0 / 30%)) drop-shadow(0 2px 4px rgb(0 0 0 / 30%));
+  --drop-shadow: 0 1px 2px rgb(0 0 0 / 25%), 0 8px 20px -6px rgb(0 0 0 / 45%);
+}
+
+/* Snow that has settled along the bottom of the line. It stays in the few
+   pixels below the icons and capsules, and sits still while the line grows
+   because it is laid out from the middle. */
+.winter.drift .line {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='8'%3E%3Cpath fill='%23cfe0f2' d='M0 3C18 1.4 30 2 48 4.4S86 6.4 104 4.2S140 .6 162 1S200 5.4 222 5.6S262 2.2 282 1.8S306 4.2 320 3V8H0Z'/%3E%3Cpath fill='%23ffffff' d='M0 6C20 6.4 34 2.6 58 2.2S98 6 122 6.4S164 4 186 2.6S222 2.4 240 4.6S292 5.4 320 6V8H0Z'/%3E%3C/svg%3E");
+  background-position: center bottom;
+  background-repeat: repeat-x;
+}
+
+.winter.dark.drift .line {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='8'%3E%3Cpath fill='%232f4058' d='M0 3C18 1.4 30 2 48 4.4S86 6.4 104 4.2S140 .6 162 1S200 5.4 222 5.6S262 2.2 282 1.8S306 4.2 320 3V8H0Z'/%3E%3Cpath fill='%2348607e' d='M0 6C20 6.4 34 2.6 58 2.2S98 6 122 6.4S164 4 186 2.6S222 2.4 240 4.6S292 5.4 320 6V8H0Z'/%3E%3C/svg%3E");
+}
+
+/* Fairy lights along the top, above the icons. Every other bulb is in the
+   second layer, so the two can take turns. */
+.winter .line::before,
+.winter .line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: center top repeat-x;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+
+.winter .line::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='264' height='8'%3E%3Cpath fill='none' stroke='%23bccfe4' stroke-width='.8' d='M0 0q22 4.6 44 0q22 4.6 44 0q22 4.6 44 0q22 4.6 44 0q22 4.6 44 0q22 4.6 44 0'/%3E%3Ccircle cx='22' cy='4' r='3.4' fill='%23f09fb1' opacity='.22'/%3E%3Ccircle cx='22' cy='4' r='1.9' fill='%23f09fb1'/%3E%3Ccircle cx='110' cy='4' r='3.4' fill='%2380c79e' opacity='.22'/%3E%3Ccircle cx='110' cy='4' r='1.9' fill='%2380c79e'/%3E%3Ccircle cx='198' cy='4' r='3.4' fill='%23a995ea' opacity='.22'/%3E%3Ccircle cx='198' cy='4' r='1.9' fill='%23a995ea'/%3E%3C/svg%3E"); }
+.winter .line::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='264' height='8'%3E%3Ccircle cx='66' cy='4' r='3.4' fill='%23ecc257' opacity='.22'/%3E%3Ccircle cx='66' cy='4' r='1.9' fill='%23ecc257'/%3E%3Ccircle cx='154' cy='4' r='3.4' fill='%2379afe3' opacity='.22'/%3E%3Ccircle cx='154' cy='4' r='1.9' fill='%2379afe3'/%3E%3Ccircle cx='242' cy='4' r='3.4' fill='%23f2aa7c' opacity='.22'/%3E%3Ccircle cx='242' cy='4' r='1.9' fill='%23f2aa7c'/%3E%3C/svg%3E"); }
+.winter.dark .line::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='264' height='8'%3E%3Cpath fill='none' stroke='%2342566f' stroke-width='.8' d='M0 0q22 4.6 44 0q22 4.6 44 0q22 4.6 44 0q22 4.6 44 0q22 4.6 44 0q22 4.6 44 0'/%3E%3Ccircle cx='22' cy='4' r='3.4' fill='%23ffb3c2' opacity='.22'/%3E%3Ccircle cx='22' cy='4' r='1.9' fill='%23ffb3c2'/%3E%3Ccircle cx='110' cy='4' r='3.4' fill='%23a4e3bf' opacity='.22'/%3E%3Ccircle cx='110' cy='4' r='1.9' fill='%23a4e3bf'/%3E%3Ccircle cx='198' cy='4' r='3.4' fill='%23c9bbff' opacity='.22'/%3E%3Ccircle cx='198' cy='4' r='1.9' fill='%23c9bbff'/%3E%3C/svg%3E"); }
+.winter.dark .line::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='264' height='8'%3E%3Ccircle cx='66' cy='4' r='3.4' fill='%23ffdf86' opacity='.22'/%3E%3Ccircle cx='66' cy='4' r='1.9' fill='%23ffdf86'/%3E%3Ccircle cx='154' cy='4' r='3.4' fill='%23a6d2ff' opacity='.22'/%3E%3Ccircle cx='154' cy='4' r='1.9' fill='%23a6d2ff'/%3E%3Ccircle cx='242' cy='4' r='3.4' fill='%23ffc8a3' opacity='.22'/%3E%3Ccircle cx='242' cy='4' r='1.9' fill='%23ffc8a3'/%3E%3C/svg%3E"); }
+
+.winter.lights .line::before,
+.winter.lights .line::after { opacity: 1; }
+.winter.lights.playing .line::before { animation: twinkle 1.5s ease-in-out infinite alternate; }
+.winter.lights.playing .line::after { animation: twinkle 1.5s ease-in-out -1.5s infinite alternate-reverse; }
+@keyframes twinkle { from { opacity: 1; } to { opacity: 0.35; } }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* ---------- The page ---------- */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+
+body {
+  overflow: hidden;
+  user-select: none;
+  color: var(--ink);
+  background:
+    radial-gradient(60% 55% at 80% 85%, #f6d5c6 0%, transparent 70%),
+    radial-gradient(65% 60% at 10% 75%, #c9dcef 0%, transparent 70%),
+    linear-gradient(180deg, #dfe6f0 0%, #ebe8ef 55%, #f1e6dc 100%);
+}
+
+.dark body {
+  background:
+    radial-gradient(60% 55% at 80% 85%, #4a3e58 0%, transparent 70%),
+    radial-gradient(65% 60% at 10% 75%, #23374d 0%, transparent 70%),
+    linear-gradient(180deg, #171b26 0%, #232637 55%, #2c2838 100%);
+}
+
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: default; }
+svg { display: block; }
+.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+.host { position: fixed; inset: 10px 0 auto; display: flex; justify-content: center; filter: var(--line-shadow); }
+
+.line {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 6px;
+  border-radius: 22px;
+  background: var(--surface);
+  white-space: nowrap;
+  transition: background-color 0.4s ease;
+}
+
+.particles { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
+
+.sep { flex: none; width: 14px; height: 28px; display: grid; place-items: center; color: var(--ink-3); }
+.sep::before {
+  content: "";
+  width: 2px;
+  height: 25px;
+  background: radial-gradient(circle, currentColor 0.95px, transparent 1.4px) center top / 2px 5px repeat-y;
+}
+
+.app { position: relative; width: 36px; height: 36px; margin-right: 2px; display: grid; place-items: center; border-radius: 12px; transition: background-color 0.2s ease; }
+.app:hover { background: color-mix(in oklab, var(--surface-2) 80%, transparent); }
+.app.active { background: var(--glide); }
+.app > i { width: 22px; height: 22px; border-radius: 7px; background: var(--c); }
+.app > i.round { border-radius: 50%; }
+.app.start { margin: 0; color: var(--accent); }
+.app.run::after {
+  content: "";
+  position: absolute;
+  bottom: 1px;
+  left: 50%;
+  width: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ink-3);
+  transform: translateX(-50%);
+}
+.app.active::after { width: 12px; background: var(--accent); }
+
+.cap {
+  overflow: hidden;
+  height: 32px;
+  max-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 16px;
+  opacity: 0;
+  background: var(--p);
+  color: var(--pi);
+  font-weight: 600;
+  transition: max-width 0.45s cubic-bezier(0.25, 0.8, 0.25, 1), padding 0.45s, margin 0.45s, opacity 0.2s, background-color 0.4s;
+}
+.dark .cap { background: color-mix(in oklab, var(--p) 18%, var(--surface)); color: var(--p); }
+.cap.on { max-width: 200px; margin-left: 6px; padding: 0 13px 0 9px; opacity: 1; }
+.cover { width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(140deg, #ffd0b5, #f6a6b8 55%, #c9b6f2); }
+.bars { display: flex; align-items: center; gap: 2px; height: 11px; }
+.bars i { width: 2.5px; height: 100%; border-radius: 2px; background: currentColor; opacity: 0.7; transform: scaleY(0.35); }
+.playing .bars i { animation: bar 1.1s ease-in-out infinite alternate; }
+.playing .bars i:nth-child(2) { animation-duration: 0.8s; }
+.playing .bars i:nth-child(3) { animation-duration: 1.3s; }
+@keyframes bar { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+
+.lang { margin-left: 8px; padding: 0 9px; color: var(--ink-2); font-size: 11px; font-weight: 600; letter-spacing: 0.05em; }
+.clock { height: 34px; padding: 0 12px; border-radius: 17px; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.clock:hover, .clock.open { background: var(--surface-2); }
+
+.drop {
+  position: fixed;
+  top: 62px;
+  width: 268px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--drop-shadow);
+}
+.drop[hidden] { display: none; }
+.date { padding: 8px 10px 10px; }
+.date b { display: block; font-size: 15px; font-weight: 600; }
+.date span { color: var(--ink-2); }
+.tiles { display: flex; gap: 4px; padding: 0 2px 4px; }
+.tile { flex: 1; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); color: var(--ink-2); font-size: 11px; }
+.tile b { display: block; color: var(--ink); font-size: 12.5px; font-weight: 600; }
+
+/* ---------- Prototype controls (not part of the design) ---------- */
+
+.controls {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--surface) 88%, transparent);
+  white-space: nowrap;
+}
+.controls > span { color: var(--ink-2); }
+.seg { display: flex; gap: 4px; }
+.seg button { height: 30px; padding: 0 12px; border-radius: 10px; }
+.seg button:hover { background: var(--surface-2); }
+.seg button[aria-pressed="true"] { background: var(--glide); font-weight: 600; }
+.seg button:focus-visible { outline: 2px solid var(--accent); }
+</style>
+</head>
+<body>
+<div class="host">
+  <div class="line" id="line">
+    <canvas class="particles" id="particles" aria-hidden="true"></canvas>
+    <button class="app start" aria-label="Start">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+        <rect x="4.5" y="4.5" width="6.5" height="6.5" rx="2" /><rect x="13" y="4.5" width="6.5" height="6.5" rx="2" />
+        <rect x="4.5" y="13" width="6.5" height="6.5" rx="2" /><rect x="13" y="13" width="6.5" height="6.5" rx="2" />
+      </svg>
+    </button>
+    <span class="sep"></span>
+    <button class="app run" aria-label="App"><i style="--c: #f3c77c"></i></button>
+    <button class="app run active" aria-label="App"><i class="round" style="--c: #7fb2e8"></i></button>
+    <button class="app run" aria-label="App"><i style="--c: #8b8fd8"></i></button>
+    <button class="app run" aria-label="App"><i class="round" style="--c: #7fcaa0"></i></button>
+    <button class="app" aria-label="App"><i style="--c: #ee9aa8"></i></button>
+    <button class="app run" aria-label="App"><i style="--c: #5b5d78"></i></button>
+    <span class="sep"></span>
+    <div class="cap" id="media" style="--p: #fbd6de; --pi: #a33a55"><span class="cover"></span>Snowfall<span class="bars"><i></i><i></i><i></i></span></div>
+    <div class="cap" id="popup" style="--p: #d8e9f8; --pi: #2f5f88">Volume 64</div>
+    <span class="lang">ENG</span>
+    <button class="clock" id="clock">12:00</button>
+  </div>
+</div>
+
+<div class="drop" id="drop" hidden>
+  <div class="date"><b id="date"></b><span id="year"></span></div>
+  <div class="tiles">
+    <div class="tile"><b>Home</b>Network</div>
+    <div class="tile"><b>64%</b>Sound</div>
+    <div class="tile"><b>82%</b>Battery</div>
+  </div>
+</div>
+
+<div class="controls">
+  <span>Theme</span>
+  <div class="seg" id="theme"><button data-v="winter">Winter</button><button data-v="own">Islet's own</button></div>
+  <span>Mode</span>
+  <div class="seg" id="mode"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+  <span>Settled snow</span>
+  <div class="seg" id="drift"><button data-v="on">On</button><button data-v="off">Off</button></div>
+  <span>Fairy lights</span>
+  <div class="seg" id="lights"><button data-v="music">While music plays</button><button data-v="always">Always</button><button data-v="off">Never</button></div>
+  <span>Music</span>
+  <div class="seg" id="music"><button data-v="paused">Off</button><button data-v="playing">Playing</button></div>
+  <span>Try</span>
+  <div class="seg"><button id="show-popup">Show a popup</button><button id="show-drop">Open the clock</button></div>
+</div>
+
+<script>
+/* ---------- Snow, as in ui/src/particles.ts ---------- */
+
+const SNOW = {
+  size: [0.9, 2.1], fall: [9, 17], sway: [2, 5], alpha: 0.9, perPixel: 0.12,
+  light: ["#a9c8e8", "#bcd5ef", "#c3bdea"], dark: ["#ffffff", "#dcebfa", "#e3ddfb"],
+};
+const DENSITY = 0.4;
+const EDGE = 9;
+const CALM = 4000;
+
+const root = document.documentElement;
+const $ = (id) => document.getElementById(id);
+const line = $("line");
+const canvas = $("particles");
+const ctx = canvas.getContext("2d");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const between = ([low, high], at) => low + (high - low) * at;
+let flakes = [];
+let awakeUntil = 0;
+let running = false;
+let last = 0;
+
+function flake(above) {
+  const near = Math.random();
+  return {
+    x: Math.random() * canvas.clientWidth, y: -5 - above,
+    size: between(SNOW.size, near), fall: between(SNOW.fall, near),
+    alpha: SNOW.alpha * between([0.55, 1], near),
+    sway: between(SNOW.sway, Math.random()), rate: between([0.6, 1.5], Math.random()),
+    phase: Math.random() * Math.PI * 2, tone: Math.floor(Math.random() * 3), age: 0,
+  };
+}
+
+function wake() {
+  if (reduced.matches || !root.classList.contains("winter")) return;
+  awakeUntil = performance.now() + CALM;
+  if (running) return;
+  running = true;
+  last = performance.now();
+  requestAnimationFrame(frame);
+}
+
+function frame(now) {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const dt = Math.min(Math.max(now - last, 0) / 1000, 0.05);
+  last = now;
+  const falling = now < awakeUntil && root.classList.contains("winter");
+  const wanted = Math.round(SNOW.perPixel * w * DENSITY);
+  while (falling && flakes.length < wanted) flakes.push(flake(Math.random() * h));
+  flakes = flakes.flatMap((f) => {
+    f.age += dt;
+    f.y += f.fall * dt;
+    if (f.y <= h + 5 && (falling || f.y >= 0)) return [f];
+    return falling ? [flake(0)] : [];
+  });
+  const scale = devicePixelRatio;
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  const tones = root.classList.contains("dark") ? SNOW.dark : SNOW.light;
+  for (const f of flakes) {
+    const fade = Math.min(1, f.y / EDGE, (h - f.y) / EDGE);
+    if (fade <= 0) continue;
+    ctx.globalAlpha = f.alpha * fade;
+    ctx.fillStyle = tones[f.tone];
+    ctx.beginPath();
+    ctx.arc(f.x + Math.sin(f.phase + f.age * f.rate) * f.sway, f.y, f.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  running = flakes.length > 0;
+  if (running) requestAnimationFrame(frame);
+}
+
+/* ---------- The page around it ---------- */
+
+// The notches, as in ui/src/notch.ts.
+new ResizeObserver(() => {
+  const box = line.getBoundingClientRect();
+  line.style.maskImage = [...line.querySelectorAll(".sep")]
+    .flatMap((sep) => {
+      const r = sep.getBoundingClientRect();
+      const x = r.left + r.width / 2 - box.left;
+      return ["0", "100%"].map((y) => `radial-gradient(circle 5px at ${x}px ${y}, #0000 calc(100% - 0.6px), #000)`);
+    })
+    .join(", ");
+  line.style.maskComposite = "intersect";
+}).observe(line);
+
+const state = {};
+function update() {
+  const on = { winter: state.theme === "winter", dark: state.mode === "dark", drift: state.drift === "on", playing: state.music === "playing" };
+  on.lights = state.lights === "always" || (state.lights === "music" && on.playing);
+  for (const [name, value] of Object.entries(on)) root.classList.toggle(name, value);
+  $("media").classList.toggle("on", on.playing);
+  wake();
+}
+
+function segment(id, value) {
+  const buttons = [...$(id).children];
+  const pick = (v) => {
+    for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.v === v));
+    state[id] = v;
+    update();
+  };
+  for (const b of buttons) b.addEventListener("click", () => pick(b.dataset.v));
+  pick(value);
+}
+
+segment("theme", "winter");
+segment("mode", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+segment("drift", "on");
+segment("lights", "music");
+segment("music", "paused");
+
+line.addEventListener("pointermove", wake);
+let popupTimer;
+$("show-popup").addEventListener("click", () => {
+  $("popup").classList.add("on");
+  wake();
+  clearTimeout(popupTimer);
+  popupTimer = setTimeout(() => $("popup").classList.remove("on"), 2200);
+});
+
+function toggleDrop() {
+  const drop = $("drop");
+  drop.hidden = !drop.hidden;
+  $("clock").classList.toggle("open", !drop.hidden);
+  const r = $("clock").getBoundingClientRect();
+  drop.style.left = `${Math.min(r.left + r.width / 2 - 134, innerWidth - 280)}px`;
+}
+$("clock").addEventListener("click", toggleDrop);
+$("show-drop").addEventListener("click", toggleDrop);
+
+const tick = () => {
+  const d = new Date();
+  $("clock").textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+  $("date").textContent = d.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" });
+  $("year").textContent = d.getFullYear();
+};
+tick();
+setInterval(tick, 10_000);
+</script>
+</body>
+</html>
