@@ -36,8 +36,20 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": ["msi"],
+    "publisher": "Artemko",
+    "homepage": "https://github.com/flxnsee/islet",
+    "copyright": "Copyright (c) 2026 Artemko",
+    "license": "MIT",
+    "shortDescription": "A dynamic island for Windows that replaces the taskbar",
     "resources": { "../../themes/": "themes/" },
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "windows": {
+      "wix": {
+        "upgradeCode": "ad1fb7ed-ccc3-58f7-96af-d5f4994dee3c",
+        "fragmentPaths": ["wix/clean-up.wxs"],
+        "componentGroupRefs": ["CleanUp"]
+      }
+    }
   }
 }

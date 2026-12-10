@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Added to Tauri's own installer template: uninstalling Islet first runs
+  `islet.exe`, with the argument below, to undo what Islet changed in Windows
+  (see `src/clean_up.rs`).
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <!-- Empty: `tauri.conf.json` refers to it, which pulls in this fragment. -->
+    <ComponentGroup Id="CleanUp" />
+
+    <!-- `Path` is the template's name for `islet.exe`. It runs as the user,
+         and Islet is uninstalled even if it fails. -->
+    <CustomAction Id="CleanUp" FileKey="Path" ExeCommand="--clean-up" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <!-- Not when a newer version replaces this one. -->
+      <Custom Action="CleanUp" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
+  </Fragment>
+</Wix>
