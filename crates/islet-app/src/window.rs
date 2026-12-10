@@ -3,10 +3,12 @@
 
 use anyhow::{Context as _, anyhow};
 use islet_core::fullscreen::Visibility;
-use islet_core::layout::{self, LogicalSize, Place, Point, Rect, Size};
+use islet_core::layout::{self, LogicalSize, Point, Rect, Size};
 use islet_windows::display::DisplayChange;
 use islet_windows::region::OwnWindow;
 use tauri::{AppHandle, Manager as _, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
+
+use crate::settings::Config;
 
 /// Label of the island window declared in `tauri.conf.json`.
 pub const ISLAND_LABEL: &str = "island";
@@ -22,7 +24,7 @@ const TOP_MARGIN: f64 = 0.0;
 /// reaches above this covers the island.
 const LINE_BOTTOM: f64 = 54.0;
 
-/// Places the island at the top center of the primary monitor, shows it, and
+/// Places the island at the top of the primary monitor, shows it, and
 /// keeps it there when monitors, resolutions or DPI scales change. Hides it
 /// while a fullscreen app is in front of that monitor.
 ///
@@ -88,6 +90,20 @@ fn watch_displays(app: &AppHandle, own: OwnWindow) -> anyhow::Result<()> {
 
 fn follow_display_change(app: &AppHandle, change: DisplayChange) {
     tracing::debug!(?change, "displays changed");
+    settle(app);
+}
+
+/// Moves the island to the place in the settings, from the event loop.
+pub fn schedule_place(app: &AppHandle) {
+    let handle = app.clone();
+    if let Err(err) = app.run_on_main_thread(move || settle(&handle)) {
+        tracing::warn!(error = %err, "failed to schedule island placement");
+    }
+}
+
+/// Puts the island where it belongs, and everything that depends on where
+/// it is.
+fn settle(app: &AppHandle) {
     let result = island_window(app).and_then(|window| {
         place(&window)?;
         crate::cover::set_zone(app, zone(&window)?);
@@ -96,15 +112,12 @@ fn follow_display_change(app: &AppHandle, change: DisplayChange) {
         crate::hit_area::reapply(&window)
     });
     if let Err(err) = result {
-        tracing::warn!(
-            error = format!("{err:#}"),
-            "failed to follow display change"
-        );
+        tracing::warn!(error = format!("{err:#}"), "failed to place the island");
     }
 }
 
-/// Sizes the island for the primary monitor's scale and centers it at the
-/// top. Does nothing if it is already there, so repeated display events cost
+/// Sizes the island for the primary monitor's scale and puts it at its
+/// place along the top. Does nothing if it is already there, so repeated display events cost
 /// nothing.
 ///
 /// Moving onto a monitor with another scale makes Windows send
@@ -117,7 +130,7 @@ fn place(window: &WebviewWindow) -> anyhow::Result<()> {
         monitor_rect(&monitor),
         scale,
         logical_size(window)?,
-        Place::default(),
+        window.state::<Config>().settings().island.place,
         TOP_MARGIN,
     );
 

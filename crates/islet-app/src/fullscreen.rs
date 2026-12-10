@@ -1,5 +1,6 @@
 //! Fullscreen awareness: hides the island while a fullscreen app or game is
-//! in front of its monitor, and shows it again when that app leaves.
+//! in front of its monitor, and shows it again when that app leaves. The
+//! setting `island.hideInFullscreen` turns this off.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -11,6 +12,8 @@ use islet_core::fullscreen::{FullscreenTracker, Visibility};
 use islet_windows::fullscreen::FullscreenReport;
 use islet_windows::region::OwnWindow;
 use tauri::{AppHandle, Manager as _};
+
+use crate::settings::Config;
 
 /// How often to look again while the island started hidden behind a
 /// fullscreen app and the shell has not reported anything yet.
@@ -66,7 +69,28 @@ pub fn watch(app: &AppHandle, own: OwnWindow) -> anyhow::Result<Visibility> {
     if initial == Visibility::Hidden {
         recheck_until_settled(app);
     }
-    Ok(initial)
+    Ok(wanted(app, initial))
+}
+
+/// Shows or hides the island after the setting changed.
+pub fn refresh(app: &AppHandle) {
+    let visibility = app
+        .state::<Fullscreen>()
+        .tracker
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .visibility();
+    schedule(app, visibility);
+}
+
+/// What the island should do about `visibility` with the settings as they
+/// are now.
+fn wanted(app: &AppHandle, visibility: Visibility) -> Visibility {
+    if app.state::<Config>().settings().island.hide_in_fullscreen {
+        visibility
+    } else {
+        Visibility::Shown
+    }
 }
 
 /// Shows or hides the island from the event loop. Doing it inside the
@@ -130,13 +154,13 @@ fn apply(app: &AppHandle, visibility: Visibility) {
             return;
         }
     };
-    match visibility {
+    match wanted(app, visibility) {
         Visibility::Hidden => {
             tracing::info!("fullscreen app in front, hiding the island");
             own.hide();
         }
         Visibility::Shown => {
-            tracing::info!("fullscreen app left, showing the island");
+            tracing::info!("showing the island");
             own.show_without_focus();
         }
     }

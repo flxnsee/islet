@@ -62,11 +62,16 @@ pub fn run() -> anyhow::Result<()> {
             status::status_state,
             status::open_panel,
             theme::theme_state,
+            theme::theme_list,
+            theme::open_themes_folder,
+            settings::settings_state,
+            settings::change_settings,
             window::quit,
         ])
         .setup(|app| {
             let config = settings::Config::load(app.handle());
             app.manage(theme::Themes::new(app.handle(), &config));
+            app.manage(config);
             window::show_island(app.handle())?;
             media::start(app.handle());
             battery::start(app.handle());
@@ -75,7 +80,7 @@ pub fn run() -> anyhow::Result<()> {
             privacy::start(app.handle());
             apps::start(app.handle());
             status::start(app.handle());
-            taskbar::start(app.handle(), &config);
+            taskbar::start(app.handle(), &app.state::<settings::Config>());
             Ok(())
         })
         .build(tauri::generate_context!())
