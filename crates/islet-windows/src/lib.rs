@@ -10,6 +10,8 @@ pub mod apps;
 #[cfg(windows)]
 pub mod apps_watch;
 #[cfg(windows)]
+pub mod autostart;
+#[cfg(windows)]
 pub mod battery;
 #[cfg(windows)]
 pub mod brightness;
