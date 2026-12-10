@@ -5,6 +5,7 @@
 //! a few assets. The format is documented in `docs/themes.md`.
 
 mod css;
+pub mod library;
 pub mod manifest;
 pub mod pack;
 pub mod schedule;
