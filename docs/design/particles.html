@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Islet: particle layer prototype</title>
+<style>
+:root {
+  --surface: #fbfafe;
+  --surface-2: #f1eff8;
+  --glide: color-mix(in oklab, #e6defa 70%, #f1eff8);
+  --ink: #3a3850;
+  --ink-2: #8b88a0;
+  --ink-3: #bdbacd;
+  --accent: #9a88dc;
+  --line-shadow: drop-shadow(0 1px 1px rgb(70 60 120 / 10%)) drop-shadow(0 2px 4px rgb(70 60 120 / 12%));
+  color-scheme: light;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+}
+
+.dark {
+  --surface: #2a2939;
+  --surface-2: #363548;
+  --glide: color-mix(in oklab, #e6defa 14%, #363548);
+  --ink: #eeebf8;
+  --ink-2: #a7a3bd;
+  --ink-3: #6f6b88;
+  --accent: #c3b6f2;
+  --line-shadow: drop-shadow(0 1px 1px rgb(0 0 0 / 30%)) drop-shadow(0 2px 4px rgb(0 0 0 / 30%));
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+
+body {
+  overflow: hidden;
+  user-select: none;
+  color: var(--ink);
+  background:
+    radial-gradient(60% 55% at 80% 85%, #f6d5c6 0%, transparent 70%),
+    radial-gradient(65% 60% at 10% 75%, #c9dcef 0%, transparent 70%),
+    linear-gradient(180deg, #dfe6f0 0%, #ebe8ef 55%, #f1e6dc 100%);
+}
+
+body.dark {
+  background:
+    radial-gradient(60% 55% at 80% 85%, #4a3e58 0%, transparent 70%),
+    radial-gradient(65% 60% at 10% 75%, #23374d 0%, transparent 70%),
+    linear-gradient(180deg, #171b26 0%, #232637 55%, #2c2838 100%);
+}
+
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: default; }
+svg { display: block; }
+
+/* ---------- The line, as in ui/src/style.css ---------- */
+
+.host {
+  position: fixed;
+  inset: 10px 0 auto;
+  display: flex;
+  justify-content: center;
+  filter: var(--line-shadow);
+}
+
+.line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 6px;
+  border-radius: 22px;
+  background: var(--surface);
+  white-space: nowrap;
+  transition: background-color 0.4s ease;
+}
+
+/* The particle layer: under everything in the line, and cut to its shape. */
+.particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.line > :not(.particles) { position: relative; }
+
+.sep { flex: none; width: 14px; height: 28px; display: grid; place-items: center; color: var(--ink-3); }
+.sep::before {
+  content: "";
+  width: 2px;
+  height: 25px;
+  background: radial-gradient(circle, currentColor 0.95px, transparent 1.4px) center top / 2px 5px repeat-y;
+}
+
+.app { width: 36px; height: 36px; margin-right: 2px; display: grid; place-items: center; border-radius: 12px; }
+.app:hover { background: color-mix(in oklab, var(--surface-2) 80%, transparent); }
+.app.active { background: var(--glide); }
+.app i { width: 22px; height: 22px; border-radius: 7px; background: var(--c); }
+.app i.round { border-radius: 50%; }
+.app.start { color: var(--accent); }
+
+.cap {
+  overflow: hidden;
+  height: 32px;
+  max-width: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 16px;
+  opacity: 0;
+  background: #d8e9f8;
+  color: #2f5f88;
+  font-weight: 600;
+  transition: max-width 0.45s cubic-bezier(0.25, 0.8, 0.25, 1), padding 0.45s, margin 0.45s, opacity 0.2s;
+}
+.dark .cap { background: color-mix(in oklab, #d8e9f8 18%, var(--surface)); color: #d8e9f8; }
+.cap.on { max-width: 180px; margin-left: 6px; padding: 0 13px; opacity: 1; }
+
+.lang { margin-left: 8px; padding: 0 9px; color: var(--ink-2); font-size: 11px; font-weight: 600; letter-spacing: 0.05em; }
+.clock { padding: 0 12px; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---------- Prototype controls (not part of the design) ---------- */
+
+.controls {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--surface) 88%, transparent);
+  white-space: nowrap;
+}
+.controls > span { color: var(--ink-2); }
+.seg { display: flex; gap: 4px; }
+.seg button { height: 30px; padding: 0 12px; border-radius: 10px; }
+.seg button:hover { background: var(--surface-2); }
+.seg button[aria-pressed="true"] { background: var(--glide); font-weight: 600; }
+.seg button:focus-visible { outline: 2px solid var(--accent); }
+.controls input { width: 100%; accent-color: var(--accent); }
+.state { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="host">
+  <div class="line" id="line">
+    <canvas class="particles" id="particles" aria-hidden="true"></canvas>
+    <button class="app start" aria-label="Start">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+        <rect x="4.5" y="4.5" width="6.5" height="6.5" rx="2" /><rect x="13" y="4.5" width="6.5" height="6.5" rx="2" />
+        <rect x="4.5" y="13" width="6.5" height="6.5" rx="2" /><rect x="13" y="13" width="6.5" height="6.5" rx="2" />
+      </svg>
+    </button>
+    <span class="sep"></span>
+    <button class="app" aria-label="App"><i style="--c: #f3c77c"></i></button>
+    <button class="app active" aria-label="App"><i class="round" style="--c: #7fb2e8"></i></button>
+    <button class="app" aria-label="App"><i style="--c: #8b8fd8"></i></button>
+    <button class="app" aria-label="App"><i class="round" style="--c: #7fcaa0"></i></button>
+    <button class="app" aria-label="App"><i style="--c: #ee9aa8"></i></button>
+    <button class="app" aria-label="App"><i style="--c: #5b5d78"></i></button>
+    <span class="sep"></span>
+    <div class="cap" id="cap">Volume 64</div>
+    <span class="lang">ENG</span>
+    <b class="clock" id="clock">12:00</b>
+  </div>
+</div>
+
+<div class="controls">
+  <span>Particles</span>
+  <div class="seg" id="kind">
+    <button data-v="snow">Snow</button><button data-v="confetti">Confetti</button>
+    <button data-v="petals">Petals</button><button data-v="leaves">Leaves</button>
+  </div>
+  <span>Density</span>
+  <input id="density" type="range" min="0" max="1" step="0.05" value="0.4" aria-label="Density" />
+  <span>At rest</span>
+  <div class="seg" id="rest">
+    <button data-v="clear">Stops falling</button><button data-v="still">Hangs still</button>
+  </div>
+  <span>Mode</span>
+  <div class="seg" id="mode"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+  <span>Try</span>
+  <div class="seg"><button id="popup">Show a popup</button></div>
+  <span>Layer</span>
+  <div class="state" id="state">Resting</div>
+</div>
+
+<script>
+/* ---------- The particle layer ---------- */
+
+/** How each kind looks and falls. Speeds are px/s, sizes px, turns rad/s. */
+const KINDS = {
+  snow: {
+    size: [0.9, 2.1], fall: [9, 17], sway: [2, 5], turn: 0, alpha: 0.9, perPx: 0.12,
+    light: ["#a9c8e8", "#bcd5ef", "#c3bdea"], dark: ["#ffffff", "#dcebfa", "#e3ddfb"],
+  },
+  confetti: {
+    size: [1.6, 2.6], fall: [15, 26], sway: [1, 3], turn: 3.2, alpha: 0.85, perPx: 0.11,
+    light: ["#f6b3a2", "#f0cf6c", "#9fd9b6", "#a5c9ec", "#c3b2f0", "#f2a9ba"],
+    dark: ["#ffdcd2", "#fff0bf", "#d3f1de", "#d8e9f8", "#e6defa", "#fbd6de"],
+  },
+  petals: {
+    size: [2.2, 3.6], fall: [9, 16], sway: [5, 11], turn: 0.9, alpha: 0.8, perPx: 0.085,
+    light: ["#f5b5c6", "#f9cbd6", "#f3c1dd"], dark: ["#fbd6de", "#f3b9c9", "#f6d3e8"],
+  },
+  leaves: {
+    size: [2.4, 3.8], fall: [10, 18], sway: [6, 13], turn: 1.1, alpha: 0.75, perPx: 0.075,
+    light: ["#e8a66a", "#e3bd62", "#d68a6c"], dark: ["#f2bd88", "#ecd08c", "#e2a085"],
+  },
+};
+
+/** Particles fade in and out over this much of the line's top and bottom. */
+const EDGE = 9;
+/** How long after the last thing that happened the layer comes to rest. */
+const CALM = 4000;
+/** Longest step, so a hidden window resumes instead of jumping. */
+const MAX_STEP = 0.05;
+
+const between = ([lo, hi], t) => lo + (hi - lo) * t;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+
+class ParticleLayer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.kind = "snow";
+    this.density = 0.4;
+    this.rest = "clear";
+    this.dark = false;
+    this.parts = [];
+    this.pace = 0;          // 0 at rest, 1 falling at full speed
+    this.awakeUntil = 0;
+    this.running = false;
+    this.frames = 0;
+    this.resize();
+    new ResizeObserver(() => this.resize()).observe(canvas);
+  }
+
+  /** Something happened on the island: fall for a while. */
+  wake() {
+    if (reduced.matches) return;
+    this.awakeUntil = performance.now() + CALM;
+    if (this.running) return;
+    this.running = true;
+    this.last = performance.now();
+    requestAnimationFrame((now) => this.frame(now));
+  }
+
+  set(changes) {
+    Object.assign(this, changes);
+    if ("kind" in changes) this.parts = [];
+    this.wake();
+  }
+
+  resize() {
+    const dpr = devicePixelRatio || 1;
+    this.w = this.canvas.clientWidth;
+    this.h = this.canvas.clientHeight;
+    this.canvas.width = Math.round(this.w * dpr);
+    this.canvas.height = Math.round(this.h * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.draw();
+  }
+
+  spawn() {
+    const k = KINDS[this.kind];
+    const near = Math.random(); // 0 far and faint, 1 near
+    return {
+      x: Math.random() * this.w,
+      y: -5 - Math.random() * this.h,
+      size: between(k.size, near),
+      fall: between(k.fall, near),
+      alpha: k.alpha * (0.55 + 0.45 * near),
+      sway: between(k.sway, Math.random()),
+      swayRate: 0.6 + Math.random() * 0.9,
+      phase: Math.random() * Math.PI * 2,
+      angle: Math.random() * Math.PI * 2,
+      turn: k.turn * (0.5 + Math.random()) * (Math.random() < 0.5 ? -1 : 1),
+      tone: Math.floor(Math.random() * k.light.length),
+      age: 0,
+    };
+  }
+
+  frame(now) {
+    const dt = Math.min(Math.max(now - this.last, 0) / 1000, MAX_STEP);
+    this.last = now;
+    this.frames++;
+    const awake = now < this.awakeUntil;
+
+    // "still" eases time itself to a stop; "clear" lets the last ones land.
+    const goal = awake || this.rest === "clear" ? 1 : 0;
+    this.pace += (goal - this.pace) * (1 - Math.exp(-dt / 0.45));
+    if (goal === 0 && this.pace < 0.01) this.pace = 0;
+
+    const want = Math.round(KINDS[this.kind].perPx * this.w * this.density);
+    if (awake) while (this.parts.length < want) this.parts.push(this.spawn());
+
+    for (let i = this.parts.length - 1; i >= 0; i--) {
+      const p = this.parts[i];
+      p.age += dt * this.pace;
+      p.y += p.fall * dt * this.pace;
+      p.angle += p.turn * dt * this.pace;
+      // Ones that were still waiting above the line need not come any more.
+      const waiting = !awake && this.rest === "clear" && p.y < 0;
+      if (p.y > this.h + 5 || waiting) {
+        if (awake && this.parts.length <= want) {
+          this.parts[i] = { ...this.spawn(), y: -5 };
+        } else {
+          this.parts.splice(i, 1);
+        }
+      }
+    }
+    this.draw();
+
+    const done = !awake && (this.rest === "clear" ? this.parts.length === 0 : this.pace === 0);
+    if (done) {
+      this.running = false;
+      this.pace = 0;
+    } else {
+      requestAnimationFrame((t) => this.frame(t));
+    }
+  }
+
+  draw() {
+    const { ctx, w, h } = this;
+    const k = KINDS[this.kind];
+    const tones = this.dark ? k.dark : k.light;
+    ctx.clearRect(0, 0, w, h);
+    for (const p of this.parts) {
+      const fade = Math.min(1, p.y / EDGE, (h - p.y) / EDGE);
+      if (fade <= 0) continue;
+      const x = p.x + Math.sin(p.phase + p.age * p.swayRate) * p.sway;
+      ctx.globalAlpha = p.alpha * fade;
+      ctx.fillStyle = tones[p.tone];
+      ctx.beginPath();
+      if (this.kind === "snow") {
+        ctx.arc(x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      ctx.save();
+      ctx.translate(x, p.y);
+      ctx.rotate(p.angle);
+      const s = p.size;
+      if (this.kind === "confetti") {
+        // Tumbling: the strip turns its edge towards us and back.
+        ctx.scale(1, 0.25 + 0.75 * Math.abs(Math.cos(p.phase + p.age * 3)));
+        ctx.roundRect(-s * 0.6, -s, s * 1.2, s * 2, 0.6);
+      } else if (this.kind === "petals") {
+        ctx.scale(1, 0.6 + 0.4 * Math.abs(Math.cos(p.phase + p.age)));
+        ctx.moveTo(-s, 0);
+        ctx.bezierCurveTo(-s * 0.5, -s * 1.05, s * 0.9, -s * 0.8, s, 0);
+        ctx.bezierCurveTo(s * 0.9, s * 0.8, -s * 0.5, s * 1.05, -s, 0);
+      } else {
+        ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.cos(p.phase + p.age * 1.3)));
+        ctx.moveTo(-s * 1.2, 0);
+        ctx.quadraticCurveTo(0, -s * 1.1, s * 1.2, 0);
+        ctx.quadraticCurveTo(0, s * 1.1, -s * 1.2, 0);
+      }
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+/* ---------- The page around it ---------- */
+
+const $ = (id) => document.getElementById(id);
+const line = $("line");
+const layer = new ParticleLayer($("particles"));
+
+// The notches, as in ui/src/notch.ts.
+function notches() {
+  const box = line.getBoundingClientRect();
+  line.style.maskImage = [...line.querySelectorAll(".sep")]
+    .flatMap((sep) => {
+      const r = sep.getBoundingClientRect();
+      const x = r.left + r.width / 2 - box.left;
+      return ["0", "100%"].map((y) => `radial-gradient(circle 5px at ${x}px ${y}, #0000 calc(100% - 0.6px), #000)`);
+    })
+    .join(", ");
+  line.style.maskComposite = "intersect";
+}
+new ResizeObserver(notches).observe(line);
+
+function segment(id, value, onPick) {
+  const buttons = [...$(id).children];
+  const pick = (v) => {
+    for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.v === v));
+    onPick(v);
+  };
+  for (const b of buttons) b.addEventListener("click", () => pick(b.dataset.v));
+  pick(value);
+}
+
+segment("kind", "snow", (kind) => layer.set({ kind }));
+segment("rest", "clear", (rest) => layer.set({ rest }));
+segment("mode", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light", (mode) => {
+  document.body.classList.toggle("dark", mode === "dark");
+  layer.set({ dark: mode === "dark" });
+});
+$("density").addEventListener("input", (e) => layer.set({ density: Number(e.target.value) }));
+
+// What wakes it: the pointer moving over the island, and popups. A pointer
+// that only rests there does not, so it cannot keep drawing for hours.
+line.addEventListener("pointermove", () => layer.wake());
+let capTimer;
+$("popup").addEventListener("click", () => {
+  $("cap").classList.add("on");
+  layer.wake();
+  clearTimeout(capTimer);
+  capTimer = setTimeout(() => $("cap").classList.remove("on"), 2200);
+});
+
+const tick = () => {
+  const d = new Date();
+  $("clock").textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+tick();
+setInterval(tick, 10_000);
+
+let seen = 0;
+setInterval(() => {
+  const n = layer.frames - seen;
+  seen = layer.frames;
+  $("state").textContent = n === 0 ? "Resting, 0 frames per second" : `Falling, ${n} frames per second`;
+}, 1000);
+</script>
+</body>
+</html>

@@ -78,6 +78,8 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/previews.ts` | When an app shows previews, how their thumbnails fade in, and reporting where each thumbnail goes to Rust at most once per frame. |
 | `ui/src/island.ts` | Asks Rust to quit Islet. |
 | `ui/src/theme.ts` | Asks Rust for the theme for the day, again whenever the date changes, puts its stylesheet over the island's own, and names the theme and the reactions that are on in `data-theme` and `data-reactions` on the root element. |
+| `ui/src/particles.ts` | The particles a theme lets fall: how snow, confetti, petals and leaves look and move, and a field that brings them in and lets the last ones land. |
+| `ui/src/particleView.ts` | Draws the particles on a canvas in the line, behind everything else in it. Falls for a few seconds after something happens, then ends its frame loop, so an idle island draws nothing. |
 | `ui/src/themeDemo.ts` | Development only: in `?demo`, `y` puts on a frosty stand-in theme that glows while media plays. |
 | `ui/src/launcher.ts` | Ranks installed apps for a search (whole name, start of the name or of a word, initials, anywhere, letters in order) and moves the selection. Asks Rust for the apps, for keyboard focus and for the Start menu. |
 | `ui/src/launcherView.ts` | The Start button and the launcher it opens: the search box, results with icons drawn as they scroll into view, arrow keys, Enter and Escape, and the Start menu button. |
