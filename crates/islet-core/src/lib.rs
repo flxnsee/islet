@@ -19,3 +19,4 @@ pub mod settings;
 pub mod status;
 pub mod taskbar;
 pub mod timer;
+pub mod tray;

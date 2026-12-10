@@ -17,6 +17,7 @@ mod status;
 mod taskbar;
 mod theme;
 mod timer;
+mod tray;
 mod window;
 
 use anyhow::Context as _;
@@ -89,6 +90,7 @@ pub fn run() -> anyhow::Result<()> {
             status::start(app.handle());
             autostart::start();
             taskbar::start(app.handle(), &app.state::<settings::Config>());
+            tray::refresh(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())
