@@ -1,5 +1,5 @@
-//! Status: forwards the network and sound to the marks beside the clock,
-//! and opens the Windows panels behind them.
+//! Status: forwards the network, sound and input language to the marks
+//! beside the clock, and opens the Windows panels behind them.
 //!
 //! Changes reach the UI as the `status-changed` event. The UI also calls
 //! `status_state` once when it loads, since events sent before it
@@ -9,7 +9,8 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use islet_core::status::{NetworkReading, ShellPanel, SoundReading};
+use islet_core::status::{InputLanguage, NetworkReading, ShellPanel, SoundReading};
+use islet_windows::language::LanguageWatcher;
 use islet_windows::network::NetworkWatcher;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, State};
@@ -17,7 +18,7 @@ use tauri::{AppHandle, Emitter as _, Manager as _, State};
 /// Name of the event that carries a [`StatusPayload`] to the UI.
 pub const STATUS_CHANGED: &str = "status-changed";
 
-/// What the UI receives about the network and sound.
+/// What the UI receives about the network, sound and input language.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StatusPayload {
@@ -28,6 +29,9 @@ pub struct StatusPayload {
     network: Option<NetworkReading>,
     /// `None` until the volume is first read, or without an output device.
     sound: Option<SoundReading>,
+    /// `None` until the language is first read, or while only one
+    /// keyboard layout is installed.
+    language: Option<InputLanguage>,
 }
 
 #[derive(Debug, Default)]
@@ -35,6 +39,7 @@ struct Current {
     revision: u64,
     network: Option<NetworkReading>,
     sound: Option<SoundReading>,
+    language: Option<InputLanguage>,
 }
 
 impl Current {
@@ -43,6 +48,7 @@ impl Current {
             revision: self.revision,
             network: self.network.clone(),
             sound: self.sound,
+            language: self.language.clone(),
         }
     }
 }
@@ -52,6 +58,8 @@ impl Current {
 pub struct Status {
     /// Kept so the watcher runs for as long as the app.
     watcher: Mutex<Option<NetworkWatcher>>,
+    /// Kept so the watcher runs for as long as the app.
+    language: Mutex<Option<LanguageWatcher>>,
     current: Mutex<Current>,
 }
 
@@ -77,9 +85,37 @@ impl Status {
     }
 }
 
-/// Starts following the network. If the network API is unavailable, the
-/// island keeps working without the network mark.
+/// Starts following the network and the input language. If either cannot
+/// be followed, the island keeps working without its mark.
 pub fn start(app: &AppHandle) {
+    start_network(app);
+    start_language(app);
+}
+
+fn start_language(app: &AppHandle) {
+    let handle = app.clone();
+    let result = LanguageWatcher::start(move |language| {
+        let payload = handle.state::<Status>().record(|current| {
+            let changed = current.language != language;
+            current.language = language;
+            changed
+        });
+        send(&handle, payload);
+    });
+
+    match result {
+        Ok(watcher) => {
+            *app.state::<Status>()
+                .language
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = Some(watcher);
+            tracing::info!("watching the input language");
+        }
+        Err(err) => tracing::warn!(error = %err, "the input language is unavailable"),
+    }
+}
+
+fn start_network(app: &AppHandle) {
     let handle = app.clone();
     let result = NetworkWatcher::start(move |reading| {
         let payload = handle.state::<Status>().record(|current| {

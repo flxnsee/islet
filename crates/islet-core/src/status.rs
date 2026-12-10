@@ -1,9 +1,10 @@
-//! Status: the network and sound marks beside the clock, and the Windows
-//! panels the clock's dropdown opens.
+//! Status: the network, sound and input language marks beside the clock,
+//! and the Windows panels the island opens.
 //!
-//! The Windows layer reads the network connection and the master volume
-//! and hands a [`NetworkReading`] or a [`SoundReading`] to the app, which
-//! forwards each one to the UI when it changes. The battery has its own
+//! The Windows layer reads the network connection, the master volume and
+//! the input language and hands a [`NetworkReading`], a [`SoundReading`]
+//! or an [`InputLanguage`] to the app, which forwards each one to the UI
+//! when it changes. The battery has its own
 //! module, since it also pops up the island.
 
 use serde::{Deserialize, Serialize};
@@ -107,6 +108,45 @@ impl SoundReading {
     }
 }
 
+/// The input language of the window in front, as the taskbar's language
+/// mark shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InputLanguage {
+    /// Short code, such as `ENG` or `UKR`.
+    pub code: String,
+    /// Full name, such as `English (United States)`.
+    pub name: String,
+}
+
+impl InputLanguage {
+    /// The language from what Windows says about its locale: `iso`, the
+    /// three-letter ISO 639-2 code such as `eng`, `name`, its display
+    /// name, and `tag`, the locale name such as `en-US`.
+    ///
+    /// Without `iso` the code is the language part of `tag`, and without a
+    /// `name` the name is `tag`. Returns `None` if there is no code at all.
+    #[must_use]
+    pub fn new(iso: &str, name: &str, tag: &str) -> Option<Self> {
+        let tag = tag.trim();
+        let iso = iso.trim();
+        let code = if iso.is_empty() {
+            tag.split(['-', '_']).next().unwrap_or_default()
+        } else {
+            iso
+        };
+        if code.is_empty() {
+            return None;
+        }
+        let name = name.trim();
+        let name = if name.is_empty() { tag } else { name };
+        Some(Self {
+            code: code.to_uppercase(),
+            name: name.to_owned(),
+        })
+    }
+}
+
 /// A Windows panel the island opens for the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -116,15 +156,24 @@ pub enum ShellPanel {
     QuickSettings,
     /// The notification center with the calendar.
     Notifications,
+    /// The tray's hidden icons: the flyout behind the taskbar's chevron.
+    HiddenIcons,
+    /// The input language switcher, which also moves to the next
+    /// language.
+    InputSwitcher,
 }
 
-/// The letter pressed with the Windows key to open a panel.
+/// The keys pressed with the Windows key to open a panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShellShortcut {
     /// The Windows key alone.
     WinKey,
-    /// The Windows key with this letter, such as `'A'`.
+    /// The Windows key with this key, such as `'A'` or `' '`.
     WinPlus(char),
+    /// The Windows key with this letter, which moves the keyboard focus to
+    /// the taskbar, then Enter once the taskbar has it, which presses the
+    /// focused button.
+    WinPlusThenEnter(char),
 }
 
 impl ShellPanel {
@@ -140,6 +189,10 @@ impl ShellPanel {
             Self::QuickSettings => ShellShortcut::WinPlus('A'),
             Self::Notifications if build >= WINDOWS_11_BUILD => ShellShortcut::WinPlus('N'),
             Self::Notifications => ShellShortcut::WinPlus('A'),
+            // Windows+B focuses the first button of the notification area,
+            // the chevron for the hidden icons.
+            Self::HiddenIcons => ShellShortcut::WinPlusThenEnter('B'),
+            Self::InputSwitcher => ShellShortcut::WinPlus(' '),
         }
     }
 }
@@ -206,6 +259,36 @@ mod tests {
     }
 
     #[test]
+    fn opens_the_tray_and_the_language_switcher() {
+        for build in [19_045, 26_100] {
+            assert_eq!(
+                ShellPanel::HiddenIcons.shortcut(build),
+                ShellShortcut::WinPlusThenEnter('B')
+            );
+            assert_eq!(
+                ShellPanel::InputSwitcher.shortcut(build),
+                ShellShortcut::WinPlus(' ')
+            );
+        }
+    }
+
+    #[test]
+    fn names_the_input_language() {
+        assert_eq!(
+            InputLanguage::new("eng", "English (United States)", "en-US"),
+            Some(InputLanguage {
+                code: "ENG".to_owned(),
+                name: "English (United States)".to_owned()
+            })
+        );
+        // Without an ISO code, the language part of the tag stands in.
+        let fallback = InputLanguage::new(" ", "", "uk-UA").expect("language");
+        assert_eq!(fallback.code, "UK");
+        assert_eq!(fallback.name, "uk-UA");
+        assert_eq!(InputLanguage::new("", "Nothing", ""), None);
+    }
+
+    #[test]
     fn serializes_for_the_ui() {
         let json = serde_json::to_value(NetworkReading::new(
             Connection::Wifi,
@@ -220,5 +303,12 @@ mod tests {
         );
         let panel: ShellPanel = serde_json::from_str("\"quickSettings\"").expect("deserialize");
         assert_eq!(panel, ShellPanel::QuickSettings);
+        let panel: ShellPanel = serde_json::from_str("\"hiddenIcons\"").expect("deserialize");
+        assert_eq!(panel, ShellPanel::HiddenIcons);
+        let language = InputLanguage::new("ukr", "Ukrainian (Ukraine)", "uk-UA");
+        assert_eq!(
+            serde_json::to_value(language).expect("serialize"),
+            serde_json::json!({"code": "UKR", "name": "Ukrainian (Ukraine)"})
+        );
     }
 }
