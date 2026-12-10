@@ -446,6 +446,28 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .clock:hover,
 .clock.open { background: var(--surface-2); }
 .time { font-size: 13.5px; font-weight: 600; }
+
+/* The hidden icons and the input language, before the clock. */
+.tray,
+.lang {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 17px;
+  color: var(--ink-2);
+  transition: background-color 0.2s ease;
+}
+
+.tray { width: 30px; margin-left: 6px; }
+.lang { padding: 0 9px; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; }
+.lang[hidden] { display: none; }
+.tray ~ .clock { margin-left: 0; }
+.tray:hover,
+.lang:hover { background: var(--surface-2); }
+.tray .i { width: 15px; height: 15px; transition: transform var(--pop-ms) var(--pop); }
+.tray:hover .i { transform: translateY(-1.5px); }
+.tray:active .i { transform: scale(0.86); transition-duration: 0.12s; }
 .status { display: flex; align-items: center; gap: 6px; color: var(--ink-2); }
 
 /* Rolling digits: each changed digit slides up and out as the new one

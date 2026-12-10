@@ -1,5 +1,19 @@
 import type { Level } from "./level";
-import type { NetworkReading, ShellPanel, SoundReading, StatusPayload } from "./status";
+import type {
+  InputLanguage,
+  NetworkReading,
+  ShellPanel,
+  SoundReading,
+  StatusPayload,
+} from "./status";
+
+/** The input languages `l` and a click on the language step through. */
+const LANGUAGES: (InputLanguage | null)[] = [
+  { code: "ENG", name: "English (United States)" },
+  { code: "UKR", name: "Ukrainian (Ukraine)" },
+  { code: "DEU", name: "German (Germany)" },
+  null,
+];
 
 /** The networks `i` steps through. */
 const NETWORKS: NetworkReading[] = [
@@ -25,28 +39,49 @@ export interface StatusDemo {
  *
  * - `i` steps through Wi-Fi, weak Wi-Fi, no internet, Ethernet, cellular
  *   and offline
+ * - `l` steps through input languages, and none, as with one keyboard
+ *   layout; a click on the language moves to the next one with a layout
  * - the volume keys of the level demo move the sound mark
  */
 export function startStatusDemo(show: (status: StatusPayload) => void): StatusDemo {
   let network = 0;
+  let language = 0;
   let sound: SoundReading = { percent: 40, muted: false };
   let revision = 0;
 
   const emit = (): void => {
     revision += 1;
-    show({ revision, network: NETWORKS[network] ?? null, sound });
+    show({
+      revision,
+      network: NETWORKS[network] ?? null,
+      sound,
+      language: LANGUAGES[language] ?? null,
+    });
+  };
+  const nextLanguage = (): void => {
+    language = (language + 1) % LANGUAGES.length;
+    emit();
   };
 
   addEventListener("keydown", (event) => {
     if (event.key === "i") {
       network = (network + 1) % NETWORKS.length;
       emit();
+    } else if (event.key === "l") {
+      nextLanguage();
     }
   });
 
   emit();
   return {
-    onPanel: (panel) => console.info("open panel", panel),
+    onPanel: (panel) => {
+      console.info("open panel", panel);
+      if (panel === "inputSwitcher") {
+        // Windows moves among the languages that have a layout.
+        language = (language + 1) % (LANGUAGES.length - 1);
+        emit();
+      }
+    },
     onLevel: (level) => {
       if (level.kind === "volume") {
         sound = { percent: level.percent, muted: level.muted };

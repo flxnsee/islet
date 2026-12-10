@@ -126,6 +126,7 @@ Islet takes over the native taskbar's job. `feat/taskbar-takeover` comes last on
 - [x] `feat/window-previews`: live window thumbnails for running apps
 - [x] `feat/taskbar-takeover`: auto-hide the native taskbar while Islet runs, restore its previous state on exit and after a crash, setting to turn it off
 - [x] `feat/island-auto-hide`: slide the island out of the way when the window in front reaches under it, and bring it back on hover at the top edge
+- [x] `feat/tray-and-language`: a chevron that opens the tray's hidden icons, and the input language mark that switches languages
 
 ### Milestone 4: Theme engine
 - [x] `feat/theme-format`: `theme.json` schema, CSS and assets loader

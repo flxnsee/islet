@@ -85,6 +85,12 @@ project uses [Semantic Versioning](https://semver.org/).
 - The clock's dropdown shows tiles for the network, sound and battery, and
   buttons that open Windows' quick settings and notification center. On
   Windows 10 both open the Action Center.
+- Two buttons before the clock, as at the taskbar's end: a chevron that
+  opens the tray's hidden icons, so third-party tray icons stay reachable
+  while the taskbar is hidden, and the input language, such as "ENG",
+  which follows the window in front and moves to the next language on a
+  click. Like the taskbar, the language is left out while only one
+  keyboard layout is installed.
 - Cargo workspace with the `islet-app` Tauri shell, Vite and TypeScript UI,
   CI, and `rustfmt`/`clippy` configuration.
 - Transparent, borderless, always-on-top island window that never takes focus
