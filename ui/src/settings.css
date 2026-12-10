@@ -133,8 +133,10 @@ h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; }
 
 .opt { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 40px; text-align: left; border-radius: 8px; }
 .opt + .opt { margin-top: 4px; }
+.opt[hidden] { display: none; }
 .opt .t { flex: 1; }
-.opt small { display: block; margin-top: 1px; color: var(--ink-soft); font-size: 12px; }
+.opt small:not([hidden]) { display: block; }
+.opt small { margin-top: 1px; color: var(--ink-soft); font-size: 12px; }
 
 .sw {
   position: relative;

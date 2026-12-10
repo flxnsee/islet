@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { AutostartModel, autostartCalls } from "./autostart";
 import { type IconName, batteryIcon, icon, networkIcon } from "./icons";
 import { animate, installEasings, pop } from "./motion";
 import {
@@ -238,6 +239,13 @@ const chips = CHIPS.map(({ item, label, tint, glyph }) => {
 
 /* ---------- Behavior ---------- */
 
+const autostart = byId("autostart");
+const autostartModel = new AutostartModel(autostartCalls(), (state) => {
+  autostart.hidden = state === null;
+  byId("autostart-blocked").hidden = state !== "blocked";
+  setChecked(autostart, state === "on");
+});
+autostart.addEventListener("click", () => void autostartModel.toggle());
 const takeOver = byId("take-over");
 takeOver.addEventListener("click", () => {
   change({ type: "takeOver", on: !model.current.taskbar.takeOver });
@@ -297,8 +305,12 @@ window.addEventListener("keydown", (event) => {
     close();
   }
 });
-// A theme added in File Explorer is there on the way back.
-window.addEventListener("focus", () => void loadThemes());
+// A theme added in File Explorer, or a change in Windows' settings, is there
+// on the way back.
+window.addEventListener("focus", () => {
+  void loadThemes();
+  void autostartModel.refresh();
+});
 
 /** Makes the window as tall as the sheet, and shows it the first time. */
 function fit(): void {
@@ -327,7 +339,7 @@ async function start(): Promise<void> {
     model.receive(payload);
     void followTheme(latest);
   });
-  await Promise.all([loadThemes(), document.fonts.ready]);
+  await Promise.all([loadThemes(), autostartModel.refresh(), document.fonts.ready]);
 }
 
 trackTears(sheet);
