@@ -21,8 +21,7 @@ use windows::core::HSTRING;
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 
-/// Islet's name under both keys, which is also what the uninstaller looks
-/// for: `productName` in `tauri.conf.json`.
+/// Islet's name under both keys.
 const NAME: &str = "Islet";
 
 /// More than the longest command Windows runs at sign-in, in bytes.
@@ -135,6 +134,34 @@ impl StartupEntry {
             self.turn_on(exe)?;
         }
         Ok(gone)
+    }
+
+    /// Stops Windows from starting `exe` at sign-in, for when it is about
+    /// to be uninstalled. Another copy of Islet keeps its entry. Returns
+    /// whether the entry was removed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the registry cannot be read or changed.
+    pub fn remove(&self, exe: &Path) -> Result<bool, AutostartError> {
+        let command = match read(&self.run, RRF_RT_REG_SZ) {
+            Ok(bytes) => text(&bytes),
+            Err(ERROR_FILE_NOT_FOUND) => return Ok(false),
+            Err(status) => return Err(AutostartError::Read(status.into())),
+        };
+        let own = autostart::executable(&command).is_some_and(|path| same_file(path, exe));
+        if own {
+            self.turn_off()?;
+        }
+        Ok(own)
+    }
+}
+
+/// Whether two paths lead to the same file, however they are written.
+fn same_file(a: &Path, b: &Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
     }
 }
 
@@ -275,6 +302,25 @@ mod tests {
         // Another copy that is still there keeps its place.
         assert!(!test.entry.repair(&gone).expect("fine"));
         assert_eq!(autostart::executable(&test.command()), Some(here.as_path()));
+    }
+
+    #[test]
+    fn removes_only_its_own_entry() {
+        let test = TestEntry::new("remove");
+        let here = std::env::current_exe().expect("exe");
+        // Nothing to remove while it is off.
+        assert!(!test.entry.remove(&here).expect("off"));
+
+        let other = here.with_file_name("other.exe");
+        test.entry.turn_on(&other).expect("on");
+        assert!(!test.entry.remove(&here).expect("other"));
+        assert_eq!(test.entry.state().expect("state"), Autostart::On);
+
+        // Windows paths are the same in any case.
+        let shouted = here.to_str().expect("path").to_uppercase();
+        test.entry.turn_on(Path::new(&shouted)).expect("on");
+        assert!(test.entry.remove(&here).expect("own"));
+        assert_eq!(test.entry.state().expect("state"), Autostart::Off);
     }
 
     #[test]

@@ -3,6 +3,7 @@
 mod apps;
 mod autostart;
 mod battery;
+mod clean_up;
 mod cover;
 mod fullscreen;
 mod hit_area;
@@ -31,6 +32,11 @@ use tracing_subscriber::EnvFilter;
 /// Returns an error if the Tauri application cannot be built.
 pub fn run() -> anyhow::Result<()> {
     init_tracing();
+    let context = tauri::generate_context!();
+    if clean_up::requested(std::env::args_os().skip(1)) {
+        clean_up::run(&context.config().identifier);
+        return Ok(());
+    }
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "starting islet");
 
     tauri::Builder::default()
@@ -93,7 +99,7 @@ pub fn run() -> anyhow::Result<()> {
             tray::refresh(app.handle());
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .context("failed to build the tauri application")?
         .run(|_, event| {
             if let tauri::RunEvent::Exit = event {
