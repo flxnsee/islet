@@ -1,0 +1,113 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  DEFAULT_SETTINGS,
+  type Settings,
+  type SettingsChange,
+  SettingsModel,
+  applyChange,
+  followsSeasons,
+} from "./settings";
+
+describe("applyChange", () => {
+  it("changes only what it is about", () => {
+    const changed = applyChange(DEFAULT_SETTINGS, { type: "show", item: "media", on: false });
+    expect(changed).toEqual({
+      ...DEFAULT_SETTINGS,
+      show: { ...DEFAULT_SETTINGS.show, media: false },
+    });
+    expect(DEFAULT_SETTINGS.show.media).toBe(true);
+  });
+
+  it("makes every kind of change", () => {
+    const changes: SettingsChange[] = [
+      { type: "takeOver", on: false },
+      { type: "theme", id: "winter", auto: false },
+      { type: "place", place: "right" },
+      { type: "slideAway", on: false },
+      { type: "hideInFullscreen", on: false },
+    ];
+    const changed = changes.reduce(applyChange, DEFAULT_SETTINGS);
+    expect(changed).toEqual({
+      taskbar: { takeOver: false },
+      theme: { id: "winter", auto: false },
+      island: { place: "right", slideAway: false, hideInFullscreen: false },
+      show: DEFAULT_SETTINGS.show,
+    });
+  });
+});
+
+describe("followsSeasons", () => {
+  it("needs the seasons on and no theme chosen", () => {
+    expect(followsSeasons({ id: null, auto: true })).toBe(true);
+    expect(followsSeasons({ id: null, auto: false })).toBe(false);
+    expect(followsSeasons({ id: "winter", auto: true })).toBe(false);
+  });
+});
+
+describe("SettingsModel", () => {
+  const off: Settings = applyChange(DEFAULT_SETTINGS, { type: "takeOver", on: false });
+  let shown: Settings[];
+  let done: { resolve: () => void; reject: (err: Error) => void }[];
+  let model: SettingsModel;
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    shown = [];
+    done = [];
+    model = new SettingsModel(
+      () => new Promise<void>((resolve, reject) => done.push({ resolve, reject })),
+      (settings) => shown.push(settings),
+    );
+    model.receive({ revision: 0, settings: DEFAULT_SETTINGS });
+    shown = [];
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("shows a change before it is saved", async () => {
+    const change = model.change({ type: "takeOver", on: false });
+    expect(shown).toEqual([off]);
+    model.receive({ revision: 1, settings: off });
+    done[0]?.resolve();
+    await change;
+    expect(model.current).toEqual(off);
+  });
+
+  it("waits for the last change before it listens again", async () => {
+    const first = model.change({ type: "takeOver", on: false });
+    const second = model.change({ type: "takeOver", on: true });
+    model.receive({ revision: 1, settings: off });
+    expect(model.current).toEqual(DEFAULT_SETTINGS);
+    done[0]?.resolve();
+    await first;
+    expect(model.current).toEqual(DEFAULT_SETTINGS);
+    model.receive({ revision: 2, settings: DEFAULT_SETTINGS });
+    done[1]?.resolve();
+    await second;
+    expect(model.current).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it("goes back when a change fails", async () => {
+    const change = model.change({ type: "takeOver", on: false });
+    done[0]?.reject(new Error("no room"));
+    await change;
+    expect(model.current).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it("ignores older settings", () => {
+    model.receive({ revision: 2, settings: off });
+    model.receive({ revision: 1, settings: DEFAULT_SETTINGS });
+    expect(model.current).toEqual(off);
+  });
+
+  it("keeps changes without Rust to save them", async () => {
+    const alone = new SettingsModel(
+      () => Promise.resolve(),
+      () => {},
+    );
+    await alone.change({ type: "takeOver", on: false });
+    expect(alone.current).toEqual(off);
+  });
+});

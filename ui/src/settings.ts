@@ -1,0 +1,165 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+/** Where along the top edge of the screen the island sits. */
+export type Place = "left" | "center" | "right";
+
+/** One of the things the line can show besides the apps and the clock. */
+export type ShowItem =
+  | "media"
+  | "battery"
+  | "language"
+  | "levels"
+  | "hiddenIcons"
+  | "status"
+  | "privacy";
+
+export interface ThemeSettings {
+  /** The theme to wear whatever the date, or `null` to let `auto` decide. */
+  id: string | null;
+  /** Without a chosen theme, whether to wear the one in season. */
+  auto: boolean;
+}
+
+/** The user's settings, as Rust sends them. */
+export interface Settings {
+  taskbar: { takeOver: boolean };
+  theme: ThemeSettings;
+  island: { place: Place; slideAway: boolean; hideInFullscreen: boolean };
+  show: Record<ShowItem, boolean>;
+}
+
+/** One change made in the settings window. */
+export type SettingsChange =
+  | { type: "takeOver"; on: boolean }
+  | { type: "theme"; id: string | null; auto: boolean }
+  | { type: "place"; place: Place }
+  | { type: "slideAway"; on: boolean }
+  | { type: "hideInFullscreen"; on: boolean }
+  | { type: "show"; item: ShowItem; on: boolean };
+
+export interface SettingsPayload {
+  revision: number;
+  settings: Settings;
+}
+
+/** What Rust uses when there is no settings file yet. */
+export const DEFAULT_SETTINGS: Settings = {
+  taskbar: { takeOver: true },
+  theme: { id: null, auto: true },
+  island: { place: "center", slideAway: true, hideInFullscreen: true },
+  show: {
+    media: true,
+    battery: true,
+    language: true,
+    levels: true,
+    hiddenIcons: true,
+    status: true,
+    privacy: true,
+  },
+};
+
+/** `settings` with `change` made, as Rust will make it. */
+export function applyChange(settings: Settings, change: SettingsChange): Settings {
+  switch (change.type) {
+    case "takeOver":
+      return { ...settings, taskbar: { takeOver: change.on } };
+    case "theme":
+      return { ...settings, theme: { id: change.id, auto: change.auto } };
+    case "place":
+      return { ...settings, island: { ...settings.island, place: change.place } };
+    case "slideAway":
+      return { ...settings, island: { ...settings.island, slideAway: change.on } };
+    case "hideInFullscreen":
+      return { ...settings, island: { ...settings.island, hideInFullscreen: change.on } };
+    case "show":
+      return { ...settings, show: { ...settings.show, [change.item]: change.on } };
+  }
+}
+
+/** Whether the theme changes with the seasons. */
+export function followsSeasons(theme: ThemeSettings): boolean {
+  return theme.id === null && theme.auto;
+}
+
+/**
+ * The settings as the settings window shows them. A change shows at once,
+ * before Rust has saved it, and what Rust says in the meantime waits until
+ * every change is through, so quick clicks do not flicker. A change that
+ * fails goes back to what Rust has.
+ */
+export class SettingsModel {
+  private saved: SettingsPayload = { revision: -1, settings: DEFAULT_SETTINGS };
+  private shown = DEFAULT_SETTINGS;
+  private pending = 0;
+
+  constructor(
+    private readonly send: (change: SettingsChange) => Promise<void>,
+    private readonly onChange: (settings: Settings) => void,
+  ) {}
+
+  /** The settings to show. */
+  get current(): Settings {
+    return this.shown;
+  }
+
+  /** Takes in the settings from Rust; older revisions are ignored. */
+  receive(payload: SettingsPayload): void {
+    if (payload.revision <= this.saved.revision) {
+      return;
+    }
+    this.saved = payload;
+    if (this.pending === 0) {
+      this.show(payload.settings);
+    }
+  }
+
+  /** Makes `change`. */
+  async change(change: SettingsChange): Promise<void> {
+    this.pending += 1;
+    this.show(applyChange(this.shown, change));
+    let failed = false;
+    try {
+      await this.send(change);
+    } catch (err: unknown) {
+      failed = true;
+      console.error("failed to change the settings", err);
+    }
+    this.pending -= 1;
+    if (this.pending === 0 && (failed || this.saved.revision >= 0)) {
+      this.show(this.saved.settings);
+    }
+  }
+
+  private show(settings: Settings): void {
+    this.shown = settings;
+    this.onChange(settings);
+  }
+}
+
+/** Calls `onPayload` with the settings now and whenever they change. */
+export async function watchSettings(onPayload: (payload: SettingsPayload) => void): Promise<void> {
+  if (!isTauri()) {
+    return;
+  }
+  // Listen first so no change between the two calls is lost.
+  await listen<SettingsPayload>("settings-changed", (event) => onPayload(event.payload));
+  onPayload(await invoke<SettingsPayload>("settings_state"));
+}
+
+/** Asks Rust to make `change`, save it and put it into effect. */
+export async function changeSettings(change: SettingsChange): Promise<void> {
+  if (isTauri()) {
+    await invoke("change_settings", { change });
+  }
+}
+
+/** Opens the settings window, or brings it to the front. */
+export function openSettings(): void {
+  if (!isTauri()) {
+    return;
+  }
+  invoke("open_settings").catch((err: unknown) => {
+    console.error("failed to open the settings", err);
+  });
+}
