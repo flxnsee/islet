@@ -153,6 +153,7 @@ pub fn change_settings(app: AppHandle, change: SettingsChange) -> Result<(), Str
 fn take_effect(app: &AppHandle, before: &Settings, after: &Settings) {
     if before.taskbar != after.taskbar {
         crate::taskbar::set_take_over(after.taskbar.take_over);
+        crate::tray::refresh(app);
     }
     if before.island.place != after.island.place {
         crate::window::schedule_place(app);

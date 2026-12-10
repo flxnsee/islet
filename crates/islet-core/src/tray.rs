@@ -25,7 +25,7 @@ pub enum TrayCommand {
 }
 
 impl TrayCommand {
-    /// Every command, in no particular order.
+    /// Every command.
     pub const ALL: [Self; 3] = [Self::OpenSettings, Self::TakeOver, Self::Quit];
 
     /// What the command's menu item is known as.
