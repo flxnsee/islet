@@ -4,12 +4,14 @@
 //! comes from an older or newer build, still reads. Unknown fields are
 //! ignored.
 
+use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use crate::file;
+use crate::layout::Place;
 
 /// Version of the settings file this build writes.
 const FILE_VERSION: u32 = 1;
@@ -21,6 +23,8 @@ pub struct Settings {
     version: u32,
     pub taskbar: TaskbarSettings,
     pub theme: ThemeSettings,
+    pub island: IslandSettings,
+    pub show: ShowSettings,
 }
 
 impl Default for Settings {
@@ -29,6 +33,8 @@ impl Default for Settings {
             version: FILE_VERSION,
             taskbar: TaskbarSettings::default(),
             theme: ThemeSettings::default(),
+            island: IslandSettings::default(),
+            show: ShowSettings::default(),
         }
     }
 }
@@ -68,7 +74,119 @@ impl Default for ThemeSettings {
     }
 }
 
+/// Where the island sits and when it gets out of the way.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct IslandSettings {
+    /// Where along the top edge of the screen it sits.
+    pub place: Place,
+    /// Whether it slides up when the window in front reaches under it.
+    pub slide_away: bool,
+    /// Whether it hides while a fullscreen app is in front.
+    pub hide_in_fullscreen: bool,
+}
+
+impl Default for IslandSettings {
+    fn default() -> Self {
+        Self {
+            place: Place::default(),
+            slide_away: true,
+            hide_in_fullscreen: true,
+        }
+    }
+}
+
+/// What the island's line shows besides the apps and the clock.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ShowSettings {
+    /// What is playing.
+    pub media: bool,
+    /// The battery mark and its popups.
+    pub battery: bool,
+    /// The input language.
+    pub language: bool,
+    /// The volume and brightness popups.
+    pub levels: bool,
+    /// The button that opens the tray's hidden icons.
+    pub hidden_icons: bool,
+    /// The network and sound marks.
+    pub status: bool,
+    /// The camera and microphone dots and their popups.
+    pub privacy: bool,
+}
+
+impl Default for ShowSettings {
+    fn default() -> Self {
+        Self {
+            media: true,
+            battery: true,
+            language: true,
+            levels: true,
+            hidden_icons: true,
+            status: true,
+            privacy: true,
+        }
+    }
+}
+
+/// One of the things the line can show.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ShowItem {
+    Media,
+    Battery,
+    Language,
+    Levels,
+    HiddenIcons,
+    Status,
+    Privacy,
+}
+
+/// One change made in the settings window.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum SettingsChange {
+    /// Whether Islet auto-hides the native taskbar.
+    TakeOver { on: bool },
+    /// Which theme the island wears: both `theme` settings at once, since
+    /// choosing one decides the other.
+    Theme { id: Option<String>, auto: bool },
+    /// Where the island sits.
+    Place { place: Place },
+    /// Whether it slides away from windows.
+    SlideAway { on: bool },
+    /// Whether it hides in fullscreen apps.
+    HideInFullscreen { on: bool },
+    /// Whether the line shows `item`.
+    Show { item: ShowItem, on: bool },
+}
+
 impl Settings {
+    /// Makes `change`.
+    pub fn apply(&mut self, change: SettingsChange) {
+        match change {
+            SettingsChange::TakeOver { on } => self.taskbar.take_over = on,
+            SettingsChange::Theme { id, auto } => self.theme = ThemeSettings { id, auto },
+            SettingsChange::Place { place } => self.island.place = place,
+            SettingsChange::SlideAway { on } => self.island.slide_away = on,
+            SettingsChange::HideInFullscreen { on } => self.island.hide_in_fullscreen = on,
+            SettingsChange::Show { item, on } => {
+                let show = &mut self.show;
+                let shown = match item {
+                    ShowItem::Media => &mut show.media,
+                    ShowItem::Battery => &mut show.battery,
+                    ShowItem::Language => &mut show.language,
+                    ShowItem::Levels => &mut show.levels,
+                    ShowItem::HiddenIcons => &mut show.hidden_icons,
+                    ShowItem::Status => &mut show.status,
+                    ShowItem::Privacy => &mut show.privacy,
+                };
+                *shown = on;
+            }
+        }
+    }
+
     /// The settings as the text of a settings file.
     ///
     /// # Errors
@@ -134,6 +252,39 @@ impl SettingsStore {
             .transpose()
     }
 
+    /// Makes `change` and saves it. It is made to the settings in the
+    /// file, so edits made there by hand since it was last read are kept,
+    /// or to `current` if there is no file that can be read. A file that
+    /// is not valid is kept as `settings.json.bak`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file cannot be read or written. Nothing is
+    /// saved then.
+    pub fn change(
+        &self,
+        current: &Settings,
+        change: SettingsChange,
+    ) -> Result<Settings, SettingsError> {
+        let mut settings = match self.load() {
+            Ok(saved) => saved.unwrap_or_else(|| current.clone()),
+            Err(SettingsError::Parse(_)) => {
+                fs::copy(&self.path, self.backup_path()).map_err(SettingsError::Write)?;
+                current.clone()
+            }
+            Err(err) => return Err(err),
+        };
+        settings.apply(change);
+        self.save(&settings)?;
+        Ok(settings)
+    }
+
+    fn backup_path(&self) -> PathBuf {
+        let mut path = self.path.as_os_str().to_owned();
+        path.push(".bak");
+        path.into()
+    }
+
     /// Saves `settings`, replacing the file in one step.
     ///
     /// # Errors
@@ -146,8 +297,6 @@ impl SettingsStore {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-
     use super::*;
 
     /// A folder of its own under the system temp folder, removed when
@@ -220,8 +369,112 @@ mod tests {
             serde_json::json!({
                 "version": 1,
                 "taskbar": { "takeOver": true },
-                "theme": { "id": null, "auto": true }
+                "theme": { "id": null, "auto": true },
+                "island": { "place": "center", "slideAway": true, "hideInFullscreen": true },
+                "show": {
+                    "media": true,
+                    "battery": true,
+                    "language": true,
+                    "levels": true,
+                    "hiddenIcons": true,
+                    "status": true,
+                    "privacy": true
+                }
             })
+        );
+    }
+
+    /// The change the settings window sends as `json`.
+    fn change(json: &str) -> SettingsChange {
+        serde_json::from_str(json).expect("change")
+    }
+
+    #[test]
+    fn makes_the_changes_the_window_sends() {
+        let mut settings = Settings::default();
+        for json in [
+            r#"{ "type": "takeOver", "on": false }"#,
+            r#"{ "type": "theme", "id": "winter", "auto": false }"#,
+            r#"{ "type": "place", "place": "right" }"#,
+            r#"{ "type": "slideAway", "on": false }"#,
+            r#"{ "type": "hideInFullscreen", "on": false }"#,
+            r#"{ "type": "show", "item": "hiddenIcons", "on": false }"#,
+        ] {
+            settings.apply(change(json));
+        }
+        assert!(!settings.taskbar.take_over);
+        assert_eq!(settings.theme.id.as_deref(), Some("winter"));
+        assert!(!settings.theme.auto);
+        assert_eq!(
+            settings.island,
+            IslandSettings {
+                place: Place::Right,
+                slide_away: false,
+                hide_in_fullscreen: false,
+            }
+        );
+        assert_eq!(
+            settings.show,
+            ShowSettings {
+                hidden_icons: false,
+                ..ShowSettings::default()
+            }
+        );
+        settings.apply(change(r#"{ "type": "theme", "id": null, "auto": true }"#));
+        assert_eq!(settings.theme, ThemeSettings::default());
+    }
+
+    #[test]
+    fn each_item_can_be_hidden_and_shown_again() {
+        use ShowItem::{Battery, HiddenIcons, Language, Levels, Media, Privacy, Status};
+        for item in [
+            Media,
+            Battery,
+            Language,
+            Levels,
+            HiddenIcons,
+            Status,
+            Privacy,
+        ] {
+            let mut settings = Settings::default();
+            settings.apply(SettingsChange::Show { item, on: false });
+            assert_ne!(settings, Settings::default(), "{item:?}");
+            settings.apply(SettingsChange::Show { item, on: true });
+            assert_eq!(settings, Settings::default(), "{item:?}");
+        }
+    }
+
+    #[test]
+    fn changing_keeps_edits_made_by_hand() {
+        let dir = TempDir::new("change");
+        fs::create_dir_all(&dir.0).expect("dir");
+        let store = SettingsStore::new(dir.0.join("settings.json"));
+        fs::write(store.path(), r#"{ "taskbar": { "takeOver": false } }"#).expect("write");
+        let changed = store
+            .change(
+                &Settings::default(),
+                SettingsChange::SlideAway { on: false },
+            )
+            .expect("change");
+        assert!(!changed.taskbar.take_over);
+        assert!(!changed.island.slide_away);
+        assert_eq!(store.load().expect("load"), Some(changed));
+    }
+
+    #[test]
+    fn changing_keeps_a_copy_of_a_broken_file() {
+        let dir = TempDir::new("change-broken");
+        fs::create_dir_all(&dir.0).expect("dir");
+        let store = SettingsStore::new(dir.0.join("settings.json"));
+        fs::write(store.path(), "{ broken").expect("write");
+        let changed = store
+            .change(&Settings::default(), SettingsChange::TakeOver { on: false })
+            .expect("change");
+        assert!(!changed.taskbar.take_over);
+        assert_eq!(store.load().expect("load"), Some(changed));
+        assert_eq!(
+            fs::read_to_string(dir.0.join("settings.json.bak")).expect("copy"),
+            "{ broken"
         );
     }
 

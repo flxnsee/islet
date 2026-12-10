@@ -61,6 +61,8 @@ export interface ClockOptions {
   onTimerCommand: (command: TimerCommand) => void;
   /** Opens a Windows panel. */
   onPanel: (panel: ShellPanel) => void;
+  /** Opens the settings window. */
+  onSettings: () => void;
   /** Quits Islet. */
   onQuit: () => void;
   /** The network, sound and battery tiles to show in the dropdown. */
@@ -70,7 +72,8 @@ export interface ClockOptions {
 /**
  * The end of the line: the time, with small status marks beside it. A
  * click opens the date, the network, sound and battery, quick timers, and
- * the way to Windows' quick settings and notification center, and to quit.
+ * the way to Windows' quick settings and notification center, to Islet's
+ * own settings, and to quit.
  *
  * The time is redrawn once a minute, on the minute, and only the digits
  * that change roll over.
@@ -139,7 +142,9 @@ export class ClockView {
     weekday.textContent = weekdayFormat.format(now);
     const day = document.createElement("span");
     day.textContent = dateFormat.format(now);
-    date.append(weekday, day);
+    const text = document.createElement("div");
+    text.append(weekday, day);
+    date.append(text, this.settingsButton());
 
     const tiles = document.createElement("div");
     tiles.className = "tiles";
@@ -198,6 +203,19 @@ export class ClockView {
     button.innerHTML = icon(name);
     button.append(text);
     button.addEventListener("click", () => this.open(panel));
+    return button;
+  }
+
+  private settingsButton(): HTMLElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "gear";
+    button.innerHTML = icon("gear");
+    button.setAttribute("aria-label", "Islet settings");
+    button.addEventListener("click", () => {
+      this.dropdown.close();
+      this.options.onSettings();
+    });
     return button;
   }
 

@@ -13,5 +13,7 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     target: "es2022",
+    // The island, and the settings window.
+    rolldownOptions: { input: { index: "ui/index.html", settings: "ui/settings.html" } },
   },
 });

@@ -34,12 +34,20 @@ import { ParticleView } from "./particleView";
 import { PopupSlot } from "./popup";
 import { trackPreviews } from "./previews";
 import {
+  NO_SENSORS,
   PRIVACY_ALERT_DURATION,
   type PrivacyStatus,
   type SensorApps,
   watchPrivacy,
 } from "./privacy";
 import { PrivacyView } from "./privacyView";
+import {
+  DEFAULT_SETTINGS,
+  type Settings,
+  type ShowItem,
+  openSettings,
+  watchSettings,
+} from "./settings";
 import { type ShellPanel, type StatusPayload, openPanel, watchStatus } from "./status";
 import { StatusView } from "./statusView";
 import { type ThemePayload, ThemeView, loadTheme, watchDay } from "./theme";
@@ -178,6 +186,7 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
     dropdown,
     onTimerCommand: (command) => onTimerCommand(command),
     onPanel: (panel) => onPanel(panel),
+    onSettings: openSettings,
     onQuit: quitIsland,
     tiles: () => statusView.tiles(batteryReading),
   });
@@ -219,6 +228,12 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
     },
   );
 
+  let settings = DEFAULT_SETTINGS;
+  const shows = (item: ShowItem): boolean => settings.show[item];
+
+  let covered = false;
+  const followCover = (): void => tuck.setCovered(covered && settings.island.slideAway);
+
   let appsStatus = NO_APPS;
   let activeApp: string | null = null;
 
@@ -248,8 +263,15 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
     }
   };
 
+  let mediaState: NowPlaying | null = null;
+  const renderMedia = (): void => {
+    if (mediaState !== null) {
+      nowPlaying.render(shows("media") ? mediaState : { ...mediaState, session: null });
+    }
+  };
   const showMedia = (state: NowPlaying): void => {
-    nowPlaying.render(state);
+    mediaState = state;
+    renderMedia();
     theme.setActive("mediaPlaying", state.session?.status === "playing");
     tooltip.refresh();
   };
@@ -280,7 +302,7 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
     theme.setActive("charging", status.battery?.charging === true);
     clock.refresh();
     tooltip.refresh();
-    if (alert !== null && status.battery !== null) {
+    if (alert !== null && status.battery !== null && shows("battery")) {
       battery.setAlert(alert);
       popup.show("battery", battery.element, battery.tint, alertDuration(alert));
     }
@@ -294,35 +316,49 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
   };
 
   const showLevel = (level: Level): void => {
+    if (!shows("levels")) {
+      return;
+    }
     levels.render(level);
     popup.show("level", levels.element, levels.tint, LEVEL_DURATION);
   };
 
+  let privacyStatus: PrivacyStatus | null = null;
+  const renderPrivacy = (): void => {
+    if (privacyStatus !== null) {
+      privacy.setApps(shows("privacy") ? privacyStatus.apps : NO_SENSORS);
+    }
+  };
   const showPrivacy = (status: PrivacyStatus, started: SensorApps | null): void => {
-    privacy.setApps(status.apps);
-    if (started !== null) {
+    privacyStatus = status;
+    renderPrivacy();
+    if (started !== null && shows("privacy")) {
       privacy.setStarted(started);
       popup.show("privacy", privacy.element, privacy.tint, PRIVACY_ALERT_DURATION);
     }
   };
 
   // The line arrives softly, and its icons follow one after another.
-  animate(
-    line,
-    [
-      { opacity: 0, transform: "translateY(-12px) scale(0.9)", filter: "blur(6px)" },
-      { opacity: 1, transform: "none", filter: "blur(0)" },
-    ],
-    { delay: 60, fill: "backwards" },
-  );
-  kick(1400);
+  const arrive = (): void => {
+    animate(
+      line,
+      [
+        { opacity: 0, transform: "translateY(-12px) scale(0.9)", filter: "blur(6px)" },
+        { opacity: 1, transform: "none", filter: "blur(0)" },
+      ],
+      { delay: 60, fill: "backwards" },
+    );
+    kick(1400);
+  };
+  arrive();
 
-  // The theme can change with the date, so ask again each new day. Only
-  // the answer for the latest day counts, and the same theme stays put.
+  // The theme can change with the date and the settings. Only the latest
+  // answer counts, and the same theme stays put.
+  let day = "";
   let themeRequest = 0;
-  watchDay((today) => {
+  const followTheme = (): void => {
     const request = ++themeRequest;
-    loadTheme(today)
+    loadTheme(day)
       .then((chosen) => {
         if (request === themeRequest && chosen?.id !== theme.current?.id) {
           wear(chosen);
@@ -331,8 +367,64 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
       .catch((err: unknown) => {
         console.error("failed to load the theme", err);
       });
+  };
+  watchDay((today) => {
+    day = today;
+    followTheme();
   });
-  watchCover((covered) => tuck.setCovered(covered)).catch((err: unknown) => {
+
+  /** Which popup goes with which thing the line can show. */
+  const POPUPS: Partial<Record<string, ShowItem>> = {
+    battery: "battery",
+    level: "levels",
+    privacy: "privacy",
+  };
+
+  /** The place the line is drawn for, once the settings are known. */
+  let place: string | undefined;
+
+  const applySettings = (next: Settings): void => {
+    const themeChanged = JSON.stringify(next.theme) !== JSON.stringify(settings.theme);
+    settings = next;
+    if (place !== next.island.place) {
+      document.documentElement.dataset.place = next.island.place;
+      dropdown.close();
+      // It arrives at its new place the way it first did.
+      if (place !== undefined) {
+        arrive();
+      }
+      place = next.island.place;
+    }
+    renderMedia();
+    renderPrivacy();
+    battery.setShown(next.show.battery);
+    statusView.setShown(next.show.status);
+    tray?.setShown(next.show.hiddenIcons, next.show.language);
+    const item = popup.kind === null ? undefined : POPUPS[popup.kind];
+    if (item !== undefined && !next.show[item]) {
+      popup.dismiss();
+    }
+    followCover();
+    tooltip.refresh();
+    if (themeChanged) {
+      followTheme();
+    }
+    kick(700);
+  };
+  let settingsRevision = -1;
+  watchSettings((payload) => {
+    if (payload.revision > settingsRevision) {
+      settingsRevision = payload.revision;
+      applySettings(payload.settings);
+    }
+  }).catch((err: unknown) => {
+    console.error("failed to watch the settings", err);
+  });
+
+  watchCover((now) => {
+    covered = now;
+    followCover();
+  }).catch((err: unknown) => {
     console.error("failed to watch windows under the island", err);
   });
   watchApps(showApps).catch((err: unknown) => {

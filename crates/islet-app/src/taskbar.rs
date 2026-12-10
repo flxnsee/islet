@@ -3,8 +3,8 @@
 //! session ends. After a crash or a forced kill, the next launch finds the
 //! saved setting and starts from it (see `islet_core::taskbar`).
 //!
-//! The setting `taskbar.takeOver` in `settings.json` turns this off. With
-//! it off, Islet leaves the taskbar alone, and only puts back what an
+//! The setting `taskbar.takeOver` turns this off, also while Islet runs.
+//! With it off, Islet leaves the taskbar alone, and only puts back what an
 //! earlier run could not.
 
 use std::sync::{Mutex, PoisonError, TryLockError};
@@ -61,17 +61,33 @@ pub fn start(app: &AppHandle, config: &Config) {
         tracing::warn!("no config folder: the taskbar is left as it is");
         return;
     };
-    let settings = &config.settings;
     {
         let mut control = lock();
         control.store = Some(TaskbarStore::new(dir.join(TASKBAR_FILE)));
-        control.take_over = settings.taskbar.take_over;
+        control.take_over = config.settings().taskbar.take_over;
     }
     install_panic_hook();
     watch(app);
     // Explorer takes a moment to apply the change, which the island does
     // not have to wait for.
-    spawn("taskbar-takeover", begin);
+    spawn("taskbar-takeover", follow_setting);
+}
+
+/// Takes over the taskbar or gives it back, after the setting changed.
+pub fn set_take_over(take_over: bool) {
+    lock().take_over = take_over;
+    spawn("taskbar-setting", follow_setting);
+}
+
+/// Brings the taskbar in line with the setting as it is now, so however
+/// many changes are still waiting, the last one counts.
+fn follow_setting() {
+    let mut control = lock();
+    if control.active.is_some() && !control.take_over {
+        release(&mut control);
+    } else {
+        begin(&mut control);
+    }
 }
 
 /// Puts back the user's own taskbar state if the taskbar is taken over.
@@ -85,8 +101,7 @@ fn lock() -> std::sync::MutexGuard<'static, Control> {
 }
 
 /// Makes the startup decision, unless a takeover is already in progress.
-fn begin() {
-    let mut control = lock();
+fn begin(control: &mut Control) {
     if control.active.is_some() || control.ended {
         return;
     }
@@ -141,6 +156,11 @@ fn begin() {
 
 fn end_with(control: &mut Control) {
     control.ended = true;
+    release(control);
+}
+
+/// Ends the takeover, if there is one.
+fn release(control: &mut Control) {
     let Some(takeover) = control.active.take() else {
         return;
     };
@@ -204,13 +224,12 @@ fn spawn(name: &str, work: fn()) {
 
 fn on_taskbar_created() {
     // Held while the taskbar changes, so the takeover cannot end halfway.
-    let control = lock();
+    let mut control = lock();
     if control.ended {
         return;
     }
     if control.active.is_none() {
-        drop(control);
-        begin();
+        begin(&mut control);
         return;
     }
     // Explorer keeps the setting, but make sure after a crash of its own.

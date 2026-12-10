@@ -137,7 +137,7 @@ Islet takes over the native taskbar's job. `feat/taskbar-takeover` comes last on
 - [ ] `feat/theme-spring`: Spring built-in theme
 
 ### Milestone 5: Polish and distribution
-- [ ] `feat/settings-ui`: settings window (taskbar, theme, widgets, position, behavior)
+- [x] `feat/settings-ui`: settings window (taskbar, theme, widgets, position, behavior)
 - [ ] `feat/autostart`: launch at login
 - [ ] `feat/tray-icon`: system tray menu, for when taskbar takeover is turned off
 - [ ] `build/installer`: MSIX or WiX installer

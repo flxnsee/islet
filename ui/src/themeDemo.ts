@@ -1,7 +1,8 @@
 import type { ThemeParticles, ThemePayload } from "./theme";
 
 /**
- * Development only: in `?demo`, `y` goes through the built-in themes, and
+ * Development only: the built-in themes for the settings window in a
+ * normal browser, and in `?demo`, `y` goes through the built-in themes, and
  * back to the island's own look, to try their styles and reactions in a
  * normal browser.
  */
@@ -48,8 +49,18 @@ function payload(manifest: Manifest): ThemePayload {
   };
 }
 
+/** The built-in themes. */
+export function demoThemes(): ThemePayload[] {
+  return Object.values(manifests).map(payload);
+}
+
+/** The built-in theme `id`, or `null` for the island's own look. */
+export function demoTheme(id: string | null): ThemePayload | null {
+  return demoThemes().find((theme) => theme.id === id) ?? null;
+}
+
 export function startThemeDemo(apply: (theme: ThemePayload | null) => void): void {
-  const looks = [null, ...Object.values(manifests).map(payload)];
+  const looks = [null, ...demoThemes()];
   let worn = 0;
   window.addEventListener("keydown", (event) => {
     if (event.key === "y" && !(event.target instanceof HTMLInputElement)) {

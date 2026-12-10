@@ -7,14 +7,16 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::process::Command;
 
+use islet_core::settings::ThemeSettings;
 use islet_themes::library::{Library, Problem};
 use islet_themes::manifest::{Activity, Particles, ReactionName, ThemeId};
 use islet_themes::pack::ThemePack;
 use islet_themes::schedule::MonthDay;
 use islet_themes::scheduler::{self, SeasonalTheme, ThemeMode};
 use serde::Serialize;
-use tauri::{AppHandle, Manager as _};
+use tauri::{AppHandle, Manager as _, State};
 
 use crate::settings::Config;
 
@@ -22,17 +24,15 @@ use crate::settings::Config;
 /// among its resources.
 const THEMES_DIR: &str = "themes";
 
-/// Where themes are found and how one is chosen.
+/// Where themes are found.
 #[derive(Debug)]
 pub struct Themes {
     library: Library,
-    mode: ThemeMode,
 }
 
 impl Themes {
-    /// Reads the theme settings, finds the themes that come with Islet,
-    /// and makes the folder for the user's own, so it is there to put
-    /// themes in.
+    /// Finds the themes that come with Islet, and makes the folder for the
+    /// user's own, so it is there to put themes in.
     pub fn new(app: &AppHandle, config: &Config) -> Self {
         let mut folders = Vec::new();
         // The user's own come first, so they replace built-in ones.
@@ -47,7 +47,13 @@ impl Themes {
             Ok(dir) => folders.push(dir.join(THEMES_DIR)),
             Err(err) => tracing::warn!(error = %err, "failed to find the built-in themes"),
         }
-        let settings = &config.settings.theme;
+        Self {
+            library: Library::new(folders),
+        }
+    }
+
+    /// The theme to wear on `today` with `settings`, if any.
+    fn chosen(&self, settings: &ThemeSettings, today: MonthDay) -> Option<ThemeId> {
         let mode =
             ThemeMode::from_settings(settings.id.as_deref(), settings.auto).unwrap_or_else(|err| {
                 tracing::warn!(
@@ -56,16 +62,8 @@ impl Themes {
                 );
                 ThemeMode::Own
             });
-        Self {
-            library: Library::new(folders),
-            mode,
-        }
-    }
-
-    /// The theme to wear on `today`, if any.
-    fn chosen(&self, today: MonthDay) -> Option<ThemeId> {
-        match &self.mode {
-            ThemeMode::Fixed(id) => Some(id.clone()),
+        match mode {
+            ThemeMode::Fixed(id) => Some(id),
             ThemeMode::Seasonal => self.in_season(today),
             ThemeMode::Own => None,
         }
@@ -85,11 +83,11 @@ impl Themes {
         id
     }
 
-    /// Loads the theme to wear on `today`, or `None` for the island's own
-    /// look. A theme that cannot be loaded is logged and skipped, so a
-    /// broken theme never breaks the island.
-    fn load(&self, today: MonthDay) -> Option<ThemePayload> {
-        let id = self.chosen(today)?;
+    /// Loads the theme to wear on `today` with `settings`, or `None` for
+    /// the island's own look. A theme that cannot be loaded is logged and
+    /// skipped, so a broken theme never breaks the island.
+    fn load(&self, settings: &ThemeSettings, today: MonthDay) -> Option<ThemePayload> {
+        let id = self.chosen(settings, today)?;
         let (pack, problems) = self.library.load(&id);
         log(&problems);
         let Some(pack) = pack else {
@@ -98,6 +96,23 @@ impl Themes {
         };
         tracing::info!(theme = %id, version = %pack.manifest.version, "loaded theme");
         Some(ThemePayload::from(pack))
+    }
+
+    /// Every theme that can be worn, by name.
+    fn list(&self) -> Vec<ThemeChoice> {
+        let (manifests, problems) = self.library.manifests();
+        log(&problems);
+        let mut choices: Vec<ThemeChoice> = manifests
+            .iter()
+            .filter_map(|manifest| self.library.load(&manifest.id).0)
+            .map(|pack| ThemeChoice {
+                id: pack.manifest.id.into(),
+                name: pack.manifest.name.into(),
+                styles: pack.styles,
+            })
+            .collect();
+        choices.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
+        choices
     }
 }
 
@@ -142,6 +157,16 @@ pub struct ThemePayload {
     reactions: BTreeMap<Activity, ReactionName>,
 }
 
+/// A theme to choose in the settings window, with the styles to draw a
+/// small picture of it.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThemeChoice {
+    id: String,
+    name: String,
+    styles: String,
+}
+
 impl From<ThemePack> for ThemePayload {
     fn from(pack: ThemePack) -> Self {
         let manifest = pack.manifest;
@@ -165,5 +190,27 @@ impl From<ThemePack> for ThemePayload {
 /// theme can hold a few megabytes of files.
 #[tauri::command(async)]
 pub fn theme_state(app: AppHandle, today: MonthDay) -> Option<ThemePayload> {
-    app.state::<Themes>().load(today)
+    let settings = app.state::<Config>().settings().theme;
+    app.state::<Themes>().load(&settings, today)
+}
+
+/// Returns the themes to choose from. Runs off the main thread, since it
+/// reads them all.
+#[tauri::command(async)]
+pub fn theme_list(app: AppHandle) -> Vec<ThemeChoice> {
+    app.state::<Themes>().list()
+}
+
+/// Opens the folder for the user's own themes in File Explorer.
+#[tauri::command(async)]
+pub fn open_themes_folder(config: State<'_, Config>) -> Result<(), String> {
+    let dir = config.dir.as_ref().ok_or("there is no config folder")?;
+    Command::new("explorer.exe")
+        .arg(dir.join(THEMES_DIR))
+        .spawn()
+        .map(drop)
+        .map_err(|err| {
+            tracing::warn!(error = %err, "failed to open the themes folder");
+            err.to_string()
+        })
 }

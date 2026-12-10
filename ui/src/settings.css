@@ -1,0 +1,228 @@
+/*
+ * The settings window: one small sheet in the island's colours, so a theme
+ * changes it too. The window is transparent and has no frame, so its
+ * outline is the sheet's own. Goes over style.css.
+ */
+
+:root {
+  /* Small text has to stay readable, so it is darker than the island's. */
+  --ink-soft: color-mix(in oklab, var(--ink-2) 65%, var(--ink));
+  --edge: color-mix(in oklab, var(--ink-3) 60%, transparent);
+  --shade: light-dark(rgb(70 60 120 / 14%), rgb(0 0 0 / 38%));
+  --wall: linear-gradient(160deg, light-dark(#dfe6f0, #3d4660), light-dark(#f1e6dc, #5a4f6b));
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.window {
+  width: 432px;
+  margin: 0 auto;
+  padding: 16px;
+  color: var(--ink);
+  filter: drop-shadow(0 1px 1px var(--shade)) drop-shadow(0 4px 8px var(--shade));
+  animation: arrive var(--soft-ms) var(--soft) backwards;
+}
+
+@keyframes arrive { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
+
+/* On a screen too low for all of it, the sheet scrolls. */
+.sheet {
+  max-height: calc(100vh - 32px);
+  overflow: hidden auto;
+  border-radius: 24px;
+  background: var(--surface);
+  scrollbar-width: none;
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
+
+.parts { position: relative; padding: 0 22px 20px; }
+
+.bar { display: flex; align-items: center; height: 56px; margin-right: -10px; }
+.bar h1 { flex: 1; margin: 0; font-size: 15px; font-weight: 600; line-height: 56px; }
+
+.round {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-2);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.round:hover { background: var(--surface-2); color: var(--ink); }
+.round .i { transition: transform var(--pop-ms) var(--pop); }
+.round:active .i { transform: scale(0.8); transition-duration: 0.1s; }
+
+/* The island's notch on its side: a bite in each edge of the sheet (a mask
+   set by script), joined by a perforation. */
+.tear { height: 32px; display: grid; align-items: center; margin: 0 -8px; color: var(--ink-3); }
+
+.tear::before {
+  content: "";
+  height: 2px;
+  background: radial-gradient(circle, currentColor 0.95px, transparent 1.4px) left center / 5px 2px repeat-x;
+}
+
+h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; }
+
+/* ---------- Place: a small picture of the screen ---------- */
+
+.screen {
+  position: relative;
+  height: 92px;
+  overflow: hidden;
+  border-radius: 14px;
+  background:
+    radial-gradient(60% 70% at 85% 100%, light-dark(#f6d5c6, #75617f) 0%, transparent 70%),
+    radial-gradient(60% 80% at 8% 90%, light-dark(#c9dcef, #4a6685) 0%, transparent 70%),
+    var(--wall);
+}
+
+.spot { position: absolute; top: 0; bottom: 0; width: 33.34%; border-radius: 14px; }
+.spot[data-value="left"] { left: 0; }
+.spot[data-value="center"] { left: 33.33%; }
+.spot[data-value="right"] { left: 66.66%; }
+.spot:focus-visible { outline-offset: -3px; }
+
+.spot::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  width: 92px;
+  height: 18px;
+  margin-left: -46px;
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--surface) 55%, transparent);
+  transition: background-color 0.2s ease;
+}
+
+.spot:hover::before { background: color-mix(in oklab, var(--surface) 75%, transparent); }
+
+.screen-island {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: left var(--soft-ms) var(--soft);
+}
+
+.screen[data-place="left"] .screen-island { left: 16.67%; }
+.screen[data-place="right"] .screen-island { left: 83.33%; }
+
+/* The Windows taskbar slides out of the picture while Islet hides it. */
+.mini-taskbar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: color-mix(in oklab, var(--surface) 72%, transparent);
+  pointer-events: none;
+  transition: transform var(--soft-ms) var(--soft);
+}
+
+.mini-taskbar i { width: 5px; height: 5px; border-radius: 1.5px; background: var(--ink-2); }
+.screen.is-taken-over .mini-taskbar { transform: translateY(13px); }
+
+/* ---------- Switches ---------- */
+
+.opt { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 40px; text-align: left; border-radius: 8px; }
+.opt + .opt { margin-top: 4px; }
+.opt .t { flex: 1; }
+.opt small { display: block; margin-top: 1px; color: var(--ink-soft); font-size: 12px; }
+
+.sw {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  border-radius: 11px;
+  background: color-mix(in oklab, var(--ink-3) 70%, var(--surface));
+  transition: background-color 0.25s ease;
+}
+
+.sw::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(50 40 90 / 22%);
+  transition: left var(--pop-ms) var(--pop), width 0.18s ease, background-color 0.25s ease;
+}
+
+[aria-checked="true"] > .sw { background: var(--accent); }
+[aria-checked="true"] > .sw::after { left: 19px; background: light-dark(#fff, var(--surface)); }
+.opt:active > .sw::after { width: 20px; }
+.opt[aria-checked="true"]:active > .sw::after { left: 15px; }
+
+/* ---------- Themes ---------- */
+
+.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px -4px 0; }
+.theme { padding: 4px 4px 7px; border-radius: 14px; text-align: center; transition: background-color 0.2s ease; }
+.theme:hover { background: var(--surface-2); }
+
+.theme .pic {
+  display: grid;
+  place-items: center;
+  height: 52px;
+  overflow: hidden;
+  border-radius: 11px;
+  background: var(--wall);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.25s ease;
+}
+
+.theme .pic > * { transition: transform var(--pop-ms) var(--pop); }
+.theme:hover .pic > * { transform: translateY(-1.5px); }
+.theme:active .pic > * { transform: scale(0.92); }
+.theme[aria-checked="true"] .pic { outline-color: var(--accent); }
+
+.theme .name {
+  display: block;
+  margin-top: 8px;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme[aria-checked="true"] .name { color: var(--ink); font-weight: 600; }
+.theme.add .pic { background: none; box-shadow: inset 0 0 0 1.5px var(--edge); color: var(--ink-soft); }
+.theme.add:hover .pic > * { transform: scale(1.15); }
+
+/* ---------- In the line: the capsules themselves ---------- */
+
+.chips { display: flex; flex-wrap: wrap; gap: 7px; }
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 13px 0 10px;
+  border-radius: 16px;
+  color: var(--ink-soft);
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+  transition: background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, transform var(--pop-ms) var(--pop);
+}
+
+.chip .i { width: 15px; height: 15px; transition: transform var(--pop-ms) var(--pop); }
+.chip .battery-glyph { width: 20px; }
+.chip[aria-pressed="true"] { background: var(--tb); color: var(--ti); box-shadow: inset 0 0 0 1.5px transparent; }
+.chip[aria-pressed="false"] .i { transform: scale(0.88); }
+.chip:hover { transform: translateY(-1px); }
+.chip:active { transform: scale(0.94); transition-duration: 0.1s; }
+
+/* `npm run dev` in a normal browser. */
+body.is-demo { height: auto; min-height: 100%; overflow: auto; }
