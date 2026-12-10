@@ -42,4 +42,6 @@ pub mod taskbar;
 #[cfg(windows)]
 pub mod thumbnail;
 #[cfg(windows)]
+pub mod tray_host;
+#[cfg(windows)]
 pub mod volume;

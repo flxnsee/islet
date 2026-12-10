@@ -19,7 +19,7 @@ use windows::Win32::UI::Shell::{
     RemoveWindowSubclass, SHAppBarMessage, SetWindowSubclass,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, RegisterWindowMessageW, WM_ENDSESSION, WM_NCDESTROY,
+    RegisterWindowMessageW, WM_ENDSESSION, WM_NCDESTROY,
 };
 use windows::core::w;
 
@@ -106,11 +106,7 @@ fn raw_state() -> Result<u32, TaskbarError> {
 
 /// The primary taskbar's window.
 fn tray() -> Result<HWND, TaskbarError> {
-    // SAFETY: the class name is a valid, null-terminated wide string.
-    unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }
-        .ok()
-        .filter(|hwnd| !hwnd.is_invalid())
-        .ok_or(TaskbarError::NotRunning)
+    crate::tray_host::taskbar().ok_or(TaskbarError::NotRunning)
 }
 
 fn appbar_data(hwnd: HWND) -> APPBARDATA {
