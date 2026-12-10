@@ -31,6 +31,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Winter, the first built-in theme, worn from December 1 to January 6: icy
+  colours, snow that falls and settles along the bottom of the line, and
+  fairy lights that twinkle along its top while music plays. A theme of
+  your own with the same id replaces a built-in one.
 - Theme packs: a folder with a `theme.json`, a stylesheet and a few images,
   fonts or other files changes how the island looks. Put it in
   `%APPDATA%\app.islet.desktop\themes` and set `theme.id` in
