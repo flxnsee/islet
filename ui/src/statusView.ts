@@ -40,6 +40,7 @@ export class StatusView {
   private readonly network: HTMLElement;
   private readonly sound: HTMLElement;
   private status: StatusPayload = NO_STATUS;
+  private shown = true;
 
   /** @param status where the marks go, beside the clock. */
   constructor(status: HTMLElement) {
@@ -47,12 +48,18 @@ export class StatusView {
     this.sound = mark("sound-mark", status);
   }
 
+  /** Whether the marks show beside the clock. */
+  setShown(shown: boolean): void {
+    this.shown = shown;
+    this.set(this.status);
+  }
+
   /** Shows the latest network and sound. */
   set(status: StatusPayload): void {
     this.status = status;
     const { network, sound } = status;
 
-    this.network.hidden = network === null;
+    this.network.hidden = network === null || !this.shown;
     if (network !== null) {
       const look = describeNetwork(network);
       setMarkup(this.network, networkIcon(look.glyph, look.level, look.limited));
@@ -61,7 +68,7 @@ export class StatusView {
       this.network.setAttribute("aria-label", tip);
     }
 
-    this.sound.hidden = sound === null;
+    this.sound.hidden = sound === null || !this.shown;
     if (sound !== null) {
       setMarkup(this.sound, volumeIcon(soundWaves(sound), sound.muted));
       const tip = describeSound(sound);

@@ -101,6 +101,10 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   transition: transform var(--soft-ms) var(--soft);
 }
 
+/* The window is at the same place along the edge, set by Rust. */
+[data-place="left"] .host { justify-content: flex-start; padding-left: 12px; }
+[data-place="right"] .host { justify-content: flex-end; padding-right: 12px; }
+
 /* A window is under the island: only the line's bottom 3px peek out at
    the top edge until the pointer comes for it. */
 .host.tucked { transform: translateY(-51px); }
@@ -473,8 +477,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 .tray { width: 30px; margin-left: 6px; }
 .lang { padding: 0 9px; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; }
+.tray[hidden],
 .lang[hidden] { display: none; }
 .tray ~ .clock { margin-left: 0; }
+.tray[hidden] + .lang,
+.tray[hidden] + .lang[hidden] + .clock { margin-left: 6px; }
 .tray:hover,
 .lang:hover { background: var(--surface-2); }
 .tray .i { width: 15px; height: 15px; transition: transform var(--pop-ms) var(--pop); }
@@ -636,9 +643,26 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .card:hover .thumb { background: var(--surface); }
 .thumb .app-art { width: 32px; height: 32px; opacity: 0.35; }
 
-.date { padding: 8px 10px 10px; }
+.date { display: flex; align-items: center; gap: 10px; padding: 8px 4px 10px 10px; }
+.date > div { flex: 1; }
 .date b { display: block; font-size: 15px; font-weight: 600; }
 .date span { color: var(--ink-2); }
+
+.gear {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-2);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.gear:hover { background: var(--surface-2); color: var(--ink); }
+.gear .i { width: 17px; height: 17px; transition: transform var(--pop-ms) var(--pop); }
+.gear:hover .i { transform: rotate(45deg); }
+.gear:active .i { transform: rotate(45deg) scale(0.86); transition-duration: 0.12s; }
 
 /* Network, sound and battery, each opening quick settings. */
 .tiles { display: flex; gap: 4px; padding: 0 2px 4px; }

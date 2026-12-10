@@ -39,6 +39,7 @@ export class BatteryView {
   private reading: BatteryReading | null = null;
   private alert: BatteryAlert | null = null;
   private tone: BatteryTone = "normal";
+  private shown = true;
 
   /** @param status where the battery mark goes, beside the clock. */
   constructor(status: HTMLElement) {
@@ -62,6 +63,12 @@ export class BatteryView {
     return TINTS[this.tone];
   }
 
+  /** Whether the mark shows beside the clock. */
+  setShown(shown: boolean): void {
+    this.shown = shown;
+    this.render();
+  }
+
   /** Updates the reading, keeping the alert the popup was opened for. */
   setReading(reading: BatteryReading | null): void {
     this.reading = reading;
@@ -76,7 +83,7 @@ export class BatteryView {
 
   private render(): void {
     const reading = this.reading;
-    this.statusMark.hidden = reading === null;
+    this.statusMark.hidden = reading === null || !this.shown;
     if (reading === null) {
       return;
     }
