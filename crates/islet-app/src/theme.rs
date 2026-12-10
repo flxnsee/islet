@@ -1,16 +1,16 @@
 //! The theme the island wears: the one `theme.id` in `settings.json`
-//! names, or else the one in season, read from the `themes` folder next
-//! to the settings.
+//! names, or else the one in season. Themes come with Islet, and from the
+//! `themes` folder next to the settings.
 //!
 //! The UI tells which day it is, since it already follows the local
 //! clock, and asks again when the date changes.
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
 
+use islet_themes::library::{Library, Problem};
 use islet_themes::manifest::{Activity, Particles, ReactionName, ThemeId};
-use islet_themes::pack::{self, ThemePack};
+use islet_themes::pack::ThemePack;
 use islet_themes::schedule::MonthDay;
 use islet_themes::scheduler::{self, SeasonalTheme, ThemeMode};
 use serde::Serialize;
@@ -18,26 +18,34 @@ use tauri::{AppHandle, Manager as _};
 
 use crate::settings::Config;
 
-/// Name of the folder of theme packs in the app's config folder.
+/// Name of the folder of theme packs, both in the app's config folder and
+/// among its resources.
 const THEMES_DIR: &str = "themes";
 
 /// Where themes are found and how one is chosen.
 #[derive(Debug)]
 pub struct Themes {
-    /// The folder of theme packs, or `None` without a config folder.
-    dir: Option<PathBuf>,
+    library: Library,
     mode: ThemeMode,
 }
 
 impl Themes {
-    /// Reads the theme settings and makes the themes folder, so it is
-    /// there to put themes in.
-    pub fn new(config: &Config) -> Self {
-        let dir = config.dir.as_ref().map(|dir| dir.join(THEMES_DIR));
-        if let Some(dir) = &dir
-            && let Err(err) = fs::create_dir_all(dir)
-        {
-            tracing::warn!(error = %err, path = %dir.display(), "failed to make the themes folder");
+    /// Reads the theme settings, finds the themes that come with Islet,
+    /// and makes the folder for the user's own, so it is there to put
+    /// themes in.
+    pub fn new(app: &AppHandle, config: &Config) -> Self {
+        let mut folders = Vec::new();
+        // The user's own come first, so they replace built-in ones.
+        if let Some(dir) = &config.dir {
+            let dir = dir.join(THEMES_DIR);
+            if let Err(err) = fs::create_dir_all(&dir) {
+                tracing::warn!(error = %err, path = %dir.display(), "failed to make the themes folder");
+            }
+            folders.push(dir);
+        }
+        match app.path().resource_dir() {
+            Ok(dir) => folders.push(dir.join(THEMES_DIR)),
+            Err(err) => tracing::warn!(error = %err, "failed to find the built-in themes"),
         }
         let settings = &config.settings.theme;
         let mode =
@@ -48,7 +56,10 @@ impl Themes {
                 );
                 ThemeMode::Own
             });
-        Self { dir, mode }
+        Self {
+            library: Library::new(folders),
+            mode,
+        }
     }
 
     /// The theme to wear on `today`, if any.
@@ -60,30 +71,14 @@ impl Themes {
         }
     }
 
-    /// The installed theme in season on `today`. Only manifests are read;
-    /// a theme whose manifest cannot be read is logged and left out.
+    /// The theme in season on `today`. Only manifests are read; a theme
+    /// whose manifest cannot be read is logged and left out.
     fn in_season(&self, today: MonthDay) -> Option<ThemeId> {
-        let dir = self.dir.as_ref()?;
-        let manifests = match pack::read_manifests(dir) {
-            Ok(manifests) => manifests,
-            Err(err) => {
-                tracing::warn!(error = %err, path = %dir.display(), "failed to list the themes");
-                return None;
-            }
-        };
+        let (manifests, problems) = self.library.manifests();
+        log(&problems);
         let themes: Vec<SeasonalTheme> = manifests
-            .into_iter()
-            .filter_map(|(path, manifest)| match manifest {
-                Ok(manifest) => SeasonalTheme::from_manifest(&manifest),
-                Err(err) => {
-                    tracing::warn!(
-                        error = %error_chain(&err),
-                        path = %path.display(),
-                        "skipping a theme that cannot be read"
-                    );
-                    None
-                }
-            })
+            .iter()
+            .filter_map(SeasonalTheme::from_manifest)
             .collect();
         let id = scheduler::in_season(&themes, today).cloned();
         tracing::debug!(%today, themes = themes.len(), theme = ?id, "looked for the theme in season");
@@ -95,21 +90,25 @@ impl Themes {
     /// broken theme never breaks the island.
     fn load(&self, today: MonthDay) -> Option<ThemePayload> {
         let id = self.chosen(today)?;
-        let dir = self.dir.as_ref()?.join(id.as_str());
-        match ThemePack::load(&dir) {
-            Ok(pack) => {
-                tracing::info!(theme = %id, version = %pack.manifest.version, "loaded theme");
-                Some(ThemePayload::from(pack))
-            }
-            Err(err) => {
-                tracing::warn!(
-                    error = %error_chain(&err),
-                    path = %dir.display(),
-                    "failed to load the theme, using the island's own look"
-                );
-                None
-            }
-        }
+        let (pack, problems) = self.library.load(&id);
+        log(&problems);
+        let Some(pack) = pack else {
+            tracing::warn!(theme = %id, "no such theme can be loaded, using the island's own look");
+            return None;
+        };
+        tracing::info!(theme = %id, version = %pack.manifest.version, "loaded theme");
+        Some(ThemePayload::from(pack))
+    }
+}
+
+/// Logs the themes that could not be read.
+fn log(problems: &[Problem]) {
+    for problem in problems {
+        tracing::warn!(
+            error = %error_chain(&problem.error),
+            path = %problem.path.display(),
+            "failed to read a theme"
+        );
     }
 }
 
