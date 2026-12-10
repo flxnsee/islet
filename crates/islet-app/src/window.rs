@@ -3,7 +3,7 @@
 
 use anyhow::{Context as _, anyhow};
 use islet_core::fullscreen::Visibility;
-use islet_core::layout::{self, LogicalSize, Point, Rect, Size};
+use islet_core::layout::{self, LogicalSize, Place, Point, Rect, Size};
 use islet_windows::display::DisplayChange;
 use islet_windows::region::OwnWindow;
 use tauri::{AppHandle, Manager as _, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
@@ -117,6 +117,7 @@ fn place(window: &WebviewWindow) -> anyhow::Result<()> {
         monitor_rect(&monitor),
         scale,
         logical_size(window)?,
+        Place::default(),
         TOP_MARGIN,
     );
 
