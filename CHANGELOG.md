@@ -31,6 +31,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A settings window, opened with the gear in the clock's dropdown. It moves
+  the island to the left, center or right of the screen, picks the theme or
+  lets it change with the seasons, chooses what the line shows, and turns
+  hiding the taskbar, sliding away from windows and hiding in fullscreen
+  apps on and off. Every change takes effect at once and is saved in
+  `settings.json`. The window wears the island's theme, and costs nothing
+  while it is closed.
 - Winter, the first built-in theme, worn from December 1 to January 6: icy
   colours, snow that falls and settles along the bottom of the line, and
   fairy lights that twinkle along its top while music plays. A theme of
@@ -65,9 +72,8 @@ project uses [Semantic Versioning](https://semver.org/).
   with its tray icons. Quitting Islet puts back the taskbar setting it
   found, and so do a panic and signing out or shutting down. After a crash
   or a forced kill, the next launch puts it back. A setting the user
-  changes while Islet runs is left alone. Set `taskbar.takeOver` to
-  `false` in `%APPDATA%\app.islet.desktop\settings.json` to keep the
-  taskbar as it is; this applies at the next launch.
+  changes while Islet runs is left alone. Turn off "Hide the Windows
+  taskbar" in the settings to keep the taskbar as it is.
 - A Quit button in the clock's dropdown.
 - `settings.json` in Islet's config folder, written with the defaults on
   first launch.

@@ -22,18 +22,17 @@ one is worn.
    the theme's id, so a theme with the id `autumn` lives in
    `themes\autumn\theme.json`.
 2. If the theme has a `schedule`, that is all: Islet wears it on the days
-   it covers. To wear a theme every day instead, set `theme.id` in
-   `%APPDATA%\app.islet.desktop\settings.json` to the theme's id:
+   it covers. To wear a theme every day instead, pick it in the settings
+   window, which the gear in the clock's dropdown opens. That sets
+   `theme.id` in `%APPDATA%\app.islet.desktop\settings.json`, where you
+   can also set it by hand while Islet is not running:
 
    ```json
    {
      "version": 1,
-     "taskbar": { "takeOver": true },
      "theme": { "id": "autumn", "auto": true }
    }
    ```
-
-3. Start Islet again.
 
 ## Which theme is worn
 
@@ -50,8 +49,10 @@ Themes with seasons of the same length go by id. A theme without a
 schedule is never in season; it is only worn when `theme.id` names it.
 
 Islet looks again just after midnight and when it comes back from sleep,
-so a new season starts without a restart. Changes to `settings.json` and
-new themes are read the next time Islet starts.
+so a new season starts without a restart. It also looks again when you
+change the theme in the settings window, which lists new themes as soon as
+you come back to it. Changes made to `settings.json` by hand are read the
+next time Islet starts.
 
 A theme that cannot be loaded never breaks the island: Islet logs why and
 keeps its own look. Run Islet from a terminal to see the log.
