@@ -37,19 +37,40 @@ fn open(app: &AppHandle) -> anyhow::Result<()> {
             .context("failed to bring the settings to the front");
     }
     // It stays hidden until its page calls `fit_settings`.
-    WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App(SETTINGS_PAGE.into()))
-        .title("Islet settings")
-        .inner_size(WIDTH, FIRST_HEIGHT)
-        .visible(false)
-        .transparent(true)
-        .decorations(false)
-        .shadow(false)
-        .resizable(false)
-        .maximizable(false)
-        .minimizable(false)
-        .build()
-        .context("failed to make the settings window")?;
+    let window =
+        WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App(SETTINGS_PAGE.into()))
+            .title("Islet settings")
+            .inner_size(WIDTH, FIRST_HEIGHT)
+            .visible(false)
+            .transparent(true)
+            .decorations(false)
+            .shadow(false)
+            .resizable(false)
+            .maximizable(false)
+            .minimizable(false)
+            .build()
+            .context("failed to make the settings window")?;
+    keep_frame_unpainted(app, &window);
     Ok(())
+}
+
+/// Keeps Windows from painting a title bar into the margin around the
+/// sheet. The window procedure can only be subclassed from the event loop.
+fn keep_frame_unpainted(app: &AppHandle, window: &WebviewWindow) {
+    let window = window.clone();
+    let scheduled = app.run_on_main_thread(move || {
+        let kept = crate::window::own_window(&window)
+            .and_then(|own| own.keep_frame_unpainted().map_err(anyhow::Error::from));
+        if let Err(err) = kept {
+            tracing::warn!(
+                error = format!("{err:#}"),
+                "a title bar may show around the settings"
+            );
+        }
+    });
+    if let Err(err) = scheduled {
+        tracing::warn!(error = %err, "a title bar may show around the settings");
+    }
 }
 
 /// Makes the settings window `height` logical pixels tall, or as tall as

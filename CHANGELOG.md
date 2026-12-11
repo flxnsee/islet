@@ -49,6 +49,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A light strip no longer flashes around the island, in its notches and
+  around the settings, when Windows painted an old-style title bar into
+  the transparent window as it became active or inactive.
 - The island no longer hides as if a fullscreen app opened when the
   window in front only briefly changes, such as when the launcher gives
   the keyboard back to the desktop.
