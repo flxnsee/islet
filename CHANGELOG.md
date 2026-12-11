@@ -49,6 +49,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Starting Islet while it already runs no longer starts a second copy that
+  fights the first over the taskbar. The second one quits at once, and the
+  one already running opens its settings to show it is there.
 - A light strip no longer flashes around the island, in its notches and
   around the settings, when Windows painted an old-style title bar into
   the transparent window as it became active or inactive.
