@@ -43,6 +43,9 @@ pub fn show_island(app: &AppHandle) -> anyhow::Result<()> {
     crate::hit_area::clear(&window)?;
     crate::cover::start(app, zone(&window)?);
     let own = own_window(&window)?;
+    if let Err(err) = own.keep_frame_unpainted() {
+        tracing::warn!(error = %err, "a title bar may show around the island");
+    }
     watch_displays(app, own)?;
 
     let visibility = crate::fullscreen::watch(app, own).unwrap_or_else(|err| {

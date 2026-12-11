@@ -156,9 +156,9 @@ if (
     if (open !== null) {
       list.push(withMargin(layoutRect(open), DROP_RADIUS, DROP_MARGIN));
     }
-    if (tooltip.visible) {
-      const rect = tooltip.element.getBoundingClientRect();
-      list.push({ x: rect.x, y: rect.y, width: rect.width, height: rect.height, radius: TIP_RADIUS });
+    const tipBox = tooltip.bounds;
+    if (tipBox !== null) {
+      list.push({ ...tipBox, radius: TIP_RADIUS });
     }
     return list;
   };
