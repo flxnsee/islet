@@ -24,3 +24,4 @@ pub mod taskbar;
 pub mod timer;
 pub mod tray;
 pub mod tray_icons;
+pub mod update;

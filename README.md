@@ -112,7 +112,11 @@ and tell us what you have in mind.
    "Start with Windows" in its settings to have it there every time you
    sign in.
 
-A newer installer upgrades Islet in place. To remove it, use
+Islet updates itself: when a new version is out, the
+clock's dropdown offers it, and one click downloads and installs it, then
+starts Islet again. It only looks for updates, never installs them, until
+you ask, and "Look for updates" in its settings turns looking off. A newer
+installer run by hand also upgrades Islet in place. To remove it, use
 **Settings > Apps**: the taskbar comes back as it was, and your Islet
 settings and themes stay. Islet needs Windows 10 or 11 with
 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), which

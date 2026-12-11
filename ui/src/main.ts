@@ -67,6 +67,7 @@ import { TimerActivityView, alertTint } from "./timerView";
 import { Tooltip } from "./tooltip";
 import { TrayView } from "./trayView";
 import { Tuck, coveredHitHeight, watchCover } from "./tuck";
+import { NO_UPDATE, applyUpdatePayload, islandButton, runUpdate, watchUpdate } from "./update";
 
 /** Room for the line's shadow in the click-through region. */
 const LINE_MARGIN = { x: 4, top: 3, bottom: 6 };
@@ -213,7 +214,8 @@ if (
     },
     () => dropdown.close(),
   );
-  new ClockView(clockButton, {
+  let update = NO_UPDATE;
+  const clock = new ClockView(clockButton, {
     dropdown,
     onTimerCommand: (command) => onTimerCommand(command),
     notifications,
@@ -221,6 +223,8 @@ if (
     needsQuickSettings: () => !quick.reachable,
     onSettings: openSettings,
     onQuit: quitIsland,
+    update: () => islandButton(update.state),
+    onUpdate: () => runUpdate("install"),
   });
   const nowPlaying = new NowPlayingView(mediaSlot, (command) => onMediaCommand(command));
   const timerView = new TimerActivityView(timerSlot, (command) => onTimerCommand(command));
@@ -480,6 +484,12 @@ if (
   watchLevels(showLevel).catch((err: unknown) => {
     console.error("failed to watch volume and brightness", err);
   });
+  watchUpdate((payload) => {
+    update = applyUpdatePayload(update, payload);
+    clock.refresh();
+  }).catch((err: unknown) => {
+    console.error("failed to watch for updates", err);
+  });
   watchPrivacy(showPrivacy).catch((err: unknown) => {
     console.error("failed to watch camera and microphone use", err);
   });
@@ -488,6 +498,7 @@ if (
   // island in a normal browser. Removed from production builds.
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
     document.body.classList.add("is-demo");
+    update = { revision: 0, current: "0.2.0", state: { kind: "available", version: "0.3.0" } };
     // T pretends a window went under the island, or left it.
     window.addEventListener("keydown", (event) => {
       if (event.key === "t" && !(event.target instanceof HTMLInputElement)) {

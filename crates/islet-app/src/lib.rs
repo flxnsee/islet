@@ -23,6 +23,7 @@ mod theme;
 mod timer;
 mod tray;
 mod tray_icons;
+mod update;
 mod window;
 
 use anyhow::Context as _;
@@ -51,6 +52,7 @@ pub fn run() -> anyhow::Result<()> {
             tracing::info!("islet is already running, opening its settings");
             tauri::async_runtime::spawn(settings_window::open_settings(app.clone()));
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(hit_area::LastHitArea::default())
         .manage(media::Media::default())
         .manage(battery::Battery::default())
@@ -66,6 +68,7 @@ pub fn run() -> anyhow::Result<()> {
         .manage(tray_icons::TrayIcons::default())
         .manage(system::RecentFiles::default())
         .manage(notifications::Notifications::default())
+        .manage(update::Updates::default())
         .invoke_handler(tauri::generate_handler![
             hit_area::set_hit_area,
             media::media_state,
@@ -107,6 +110,9 @@ pub fn run() -> anyhow::Result<()> {
             autostart::open_startup_apps,
             settings_window::open_settings,
             settings_window::fit_settings,
+            update::update_state,
+            update::check_for_update,
+            update::install_update,
             window::quit,
         ])
         .setup(|app| {
@@ -125,6 +131,7 @@ pub fn run() -> anyhow::Result<()> {
             taskbar::start(app.handle(), &app.state::<settings::Config>());
             tray::refresh(app.handle());
             tray_icons::refresh(app.handle());
+            update::start(app.handle());
             Ok(())
         })
         .build(context)

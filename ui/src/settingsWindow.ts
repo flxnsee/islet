@@ -14,6 +14,14 @@ import {
 } from "./settings";
 import { type ThemePayload, ThemeView, loadTheme, watchDay } from "./theme";
 import { themePreview } from "./themePreview";
+import {
+  NO_UPDATE,
+  type UpdatePayload,
+  applyUpdatePayload,
+  runUpdate,
+  settingsLine,
+  watchUpdate,
+} from "./update";
 
 /** The settings window. Every change takes effect at once. */
 
@@ -259,6 +267,31 @@ fullscreen.addEventListener("click", () => {
   change({ type: "hideInFullscreen", on: !model.current.island.hideInFullscreen });
 });
 
+/* ---------- Updates ---------- */
+
+const checkUpdates = byId("check-updates");
+checkUpdates.addEventListener("click", () => {
+  change({ type: "checkUpdates", on: !model.current.updates.check });
+});
+const updateRow = byId("update");
+const updateText = byId("update-text");
+const updateButton = byId("update-button") as HTMLButtonElement;
+let update: UpdatePayload = NO_UPDATE;
+
+function showUpdate(payload: UpdatePayload): void {
+  update = applyUpdatePayload(update, payload);
+  const { text, button } = settingsLine(update);
+  updateRow.hidden = update.current === "";
+  updateText.textContent = text;
+  updateButton.textContent = button.label;
+  updateButton.disabled = button.busy;
+  updateButton.dataset.command = button.command;
+}
+
+updateButton.addEventListener("click", () => {
+  runUpdate(settingsLine(update).button.command);
+});
+
 /* ---------- The window ---------- */
 
 function render(settings: Settings): void {
@@ -273,6 +306,7 @@ function render(settings: Settings): void {
   setChecked(takeOver, taskbar.takeOver);
   setChecked(slideAway, island.slideAway);
   setChecked(fullscreen, island.hideInFullscreen);
+  setChecked(checkUpdates, settings.updates.check);
   // In a normal browser nothing has to be saved first.
   if (!isTauri()) {
     void followTheme(settings);
@@ -327,6 +361,7 @@ async function start(): Promise<void> {
     findThemes = async () => demoThemes();
     findTheme = async ({ theme }) => demoTheme(theme.id ?? (theme.auto ? "winter" : null));
     document.body.classList.add("is-demo");
+    showUpdate({ revision: 0, current: "0.2.0", state: { kind: "available", version: "0.3.0" } });
   }
   render(model.current);
   let latest = model.current;
@@ -339,7 +374,12 @@ async function start(): Promise<void> {
     model.receive(payload);
     void followTheme(latest);
   });
-  await Promise.all([loadThemes(), autostartModel.refresh(), document.fonts.ready]);
+  await Promise.all([
+    loadThemes(),
+    autostartModel.refresh(),
+    watchUpdate(showUpdate),
+    document.fonts.ready,
+  ]);
 }
 
 trackTears(sheet);

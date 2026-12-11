@@ -25,6 +25,7 @@ pub struct Settings {
     pub theme: ThemeSettings,
     pub island: IslandSettings,
     pub show: ShowSettings,
+    pub updates: UpdateSettings,
 }
 
 impl Default for Settings {
@@ -35,6 +36,7 @@ impl Default for Settings {
             theme: ThemeSettings::default(),
             island: IslandSettings::default(),
             show: ShowSettings::default(),
+            updates: UpdateSettings::default(),
         }
     }
 }
@@ -131,6 +133,21 @@ impl Default for ShowSettings {
     }
 }
 
+/// How Islet keeps itself up to date.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct UpdateSettings {
+    /// Whether Islet looks for a newer version by itself, now and then.
+    /// It only installs one when the user asks it to.
+    pub check: bool,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        Self { check: true }
+    }
+}
+
 /// One of the things the line can show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -161,6 +178,8 @@ pub enum SettingsChange {
     HideInFullscreen { on: bool },
     /// Whether the line shows `item`.
     Show { item: ShowItem, on: bool },
+    /// Whether Islet looks for updates by itself.
+    CheckUpdates { on: bool },
 }
 
 impl Settings {
@@ -172,6 +191,7 @@ impl Settings {
             SettingsChange::Place { place } => self.island.place = place,
             SettingsChange::SlideAway { on } => self.island.slide_away = on,
             SettingsChange::HideInFullscreen { on } => self.island.hide_in_fullscreen = on,
+            SettingsChange::CheckUpdates { on } => self.updates.check = on,
             SettingsChange::Show { item, on } => {
                 let show = &mut self.show;
                 let shown = match item {
@@ -380,7 +400,8 @@ mod tests {
                     "hiddenIcons": true,
                     "status": true,
                     "privacy": true
-                }
+                },
+                "updates": { "check": true }
             })
         );
     }
@@ -400,6 +421,7 @@ mod tests {
             r#"{ "type": "slideAway", "on": false }"#,
             r#"{ "type": "hideInFullscreen", "on": false }"#,
             r#"{ "type": "show", "item": "hiddenIcons", "on": false }"#,
+            r#"{ "type": "checkUpdates", "on": false }"#,
         ] {
             settings.apply(change(json));
         }
@@ -421,6 +443,7 @@ mod tests {
                 ..ShowSettings::default()
             }
         );
+        assert!(!settings.updates.check);
         settings.apply(change(r#"{ "type": "theme", "id": null, "auto": true }"#));
         assert_eq!(settings.theme, ThemeSettings::default());
     }
