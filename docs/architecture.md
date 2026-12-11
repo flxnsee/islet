@@ -576,6 +576,38 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
    bitmaps, so run `wix/art/render.ps1` after changing one, which turns
    them into `.bmp` files with Microsoft Edge.
 
+## How updates work
+
+1. Pushing a tag such as `v0.3.0` runs `.github/workflows/release.yml`.
+   It checks that the tag matches the version in `tauri.conf.json`, builds
+   the installer with `tauri.release.conf.json` on top, which turns on
+   `createUpdaterArtifacts`, and drafts a release with the `.msi`, its
+   `.msi.sig` and `latest.json`. Publishing the draft is what releases it.
+2. The signature is made with the updater's private key, kept in the
+   `TAURI_SIGNING_PRIVATE_KEY` secret (and `..._PASSWORD`, empty for the
+   current key). Its public half is `plugins.updater.pubkey` in
+   `tauri.conf.json`. Islet refuses an installer that the key did not sign,
+   so the key must never be lost or replaced: installed copies would stop
+   accepting updates. A plain `npm run tauri build` signs nothing and needs
+   no key.
+3. `update.rs` reads `latest.json` from the newest published release a
+   minute after launch and every six hours, while `updates.check` in
+   `settings.json` is on (the default). It goes by the wall clock, so the
+   hours count while the PC sleeps. A development build never looks by
+   itself. A check that fails by itself, say while offline, changes
+   nothing; one the user asked for in the settings says it failed.
+4. When a newer version is found, the clock's dropdown offers it, and the
+   settings show it. Nothing is installed until the user asks. The
+   download is checked against the signature, then Islet puts the taskbar
+   back and its tray icons away, and quits for `msiexec /passive`. Windows
+   asks for an administrator, the installer shows its progress, and its
+   `AUTOLAUNCHAPP` step starts the new Islet.
+5. If the user turns down the administrator prompt, nothing is installed
+   and Islet does not come back by itself; the taskbar is already back, and
+   Islet starts again from the Start menu.
+6. The state, from `UpdateState` in `islet-core`, reaches both windows as
+   `update-changed`, and each asks `update_state` once when it loads.
+
 ## How themes work
 
 1. A theme pack is a folder named after the theme's id. The built-in ones

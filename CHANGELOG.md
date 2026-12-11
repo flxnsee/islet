@@ -6,6 +6,18 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Islet updates itself, so a new version no longer has to be downloaded
+  by hand. It looks for one a minute after it starts and every six hours,
+  and when one is out the clock's dropdown offers it. One click downloads
+  it, checks its signature and installs it, and Islet starts again. It
+  never installs anything until asked.
+- The settings show the version running, can look for a newer one, and
+  have a "Look for updates" switch to stop looking by itself.
+- Each release now carries `latest.json` and the installer's signature,
+  made by the release workflow when a version is tagged.
+
 ## [0.2.0] - 2026-12-11
 
 ### Changed
