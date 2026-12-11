@@ -619,10 +619,10 @@ fn file_description(path: &str) -> Option<String> {
 }
 
 /// An open process handle with only the rights to ask about it.
-struct Process(HANDLE);
+pub(crate) struct Process(HANDLE);
 
 impl Process {
-    fn open(pid: u32) -> Option<Self> {
+    pub(crate) fn open(pid: u32) -> Option<Self> {
         // SAFETY: asking for limited query rights, which work for most
         // processes, including elevated ones.
         unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }
@@ -649,7 +649,7 @@ impl Process {
         }
     }
 
-    fn image_path(&self) -> Option<String> {
+    pub(crate) fn image_path(&self) -> Option<String> {
         let mut buffer = vec![0u16; 1024];
         let mut len = u32::try_from(buffer.len()).ok()?;
         // SAFETY: `len` holds the buffer's length and receives the length

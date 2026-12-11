@@ -117,6 +117,9 @@ pub struct ShowSettings {
     pub status: bool,
     /// The camera and microphone dots and their popups.
     pub privacy: bool,
+    /// A short peek at each new notification, while Windows shows its
+    /// banner.
+    pub notifications: bool,
 }
 
 impl Default for ShowSettings {
@@ -129,6 +132,7 @@ impl Default for ShowSettings {
             hidden_icons: true,
             status: true,
             privacy: true,
+            notifications: true,
         }
     }
 }
@@ -159,6 +163,7 @@ pub enum ShowItem {
     HiddenIcons,
     Status,
     Privacy,
+    Notifications,
 }
 
 /// One change made in the settings window.
@@ -202,6 +207,7 @@ impl Settings {
                     ShowItem::HiddenIcons => &mut show.hidden_icons,
                     ShowItem::Status => &mut show.status,
                     ShowItem::Privacy => &mut show.privacy,
+                    ShowItem::Notifications => &mut show.notifications,
                 };
                 *shown = on;
             }
@@ -399,7 +405,8 @@ mod tests {
                     "levels": true,
                     "hiddenIcons": true,
                     "status": true,
-                    "privacy": true
+                    "privacy": true,
+                    "notifications": true
                 },
                 "updates": { "check": true }
             })
@@ -450,7 +457,9 @@ mod tests {
 
     #[test]
     fn each_item_can_be_hidden_and_shown_again() {
-        use ShowItem::{Battery, HiddenIcons, Language, Levels, Media, Privacy, Status};
+        use ShowItem::{
+            Battery, HiddenIcons, Language, Levels, Media, Notifications, Privacy, Status,
+        };
         for item in [
             Media,
             Battery,
@@ -459,6 +468,7 @@ mod tests {
             HiddenIcons,
             Status,
             Privacy,
+            Notifications,
         ] {
             let mut settings = Settings::default();
             settings.apply(SettingsChange::Show { item, on: false });
