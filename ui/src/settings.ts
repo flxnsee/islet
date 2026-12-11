@@ -27,6 +27,8 @@ export interface Settings {
   theme: ThemeSettings;
   island: { place: Place; slideAway: boolean; hideInFullscreen: boolean };
   show: Record<ShowItem, boolean>;
+  /** Whether Islet looks for a newer version by itself. */
+  updates: { check: boolean };
 }
 
 /** One change made in the settings window. */
@@ -36,7 +38,8 @@ export type SettingsChange =
   | { type: "place"; place: Place }
   | { type: "slideAway"; on: boolean }
   | { type: "hideInFullscreen"; on: boolean }
-  | { type: "show"; item: ShowItem; on: boolean };
+  | { type: "show"; item: ShowItem; on: boolean }
+  | { type: "checkUpdates"; on: boolean };
 
 export interface SettingsPayload {
   revision: number;
@@ -57,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
     status: true,
     privacy: true,
   },
+  updates: { check: true },
 };
 
 /** `settings` with `change` made, as Rust will make it. */
@@ -74,6 +78,8 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, island: { ...settings.island, hideInFullscreen: change.on } };
     case "show":
       return { ...settings, show: { ...settings.show, [change.item]: change.on } };
+    case "checkUpdates":
+      return { ...settings, updates: { check: change.on } };
   }
 }
 

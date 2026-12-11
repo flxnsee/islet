@@ -719,6 +719,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .actions button:hover { background: var(--surface-2); color: var(--ink); }
 .actions .i { width: 14px; height: 14px; }
 .actions .quit { flex: none; }
+.actions .update { background: var(--tb); color: var(--ti); font-weight: 600; }
+.actions .update:hover { background: var(--tb); color: var(--ti); filter: brightness(0.97); }
+.actions .update:disabled { cursor: default; filter: none; opacity: 0.75; }
 
 /* Panels with rows keep one width, whatever is in them. */
 .drop:has(> .toggles, > .slide, > .networks, > .cal) { width: 300px; }

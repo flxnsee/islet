@@ -5,6 +5,7 @@ import { icon } from "./icons";
 import { roll } from "./motion";
 import type { NotificationsView } from "./notificationsView";
 import { COUNTDOWN_PRESETS, type TimerCommand } from "./timer";
+import type { UpdateButton } from "./update";
 
 /** The dropdown key of the clock. */
 const CLOCK = "clock";
@@ -69,6 +70,10 @@ export interface ClockOptions {
   onSettings: () => void;
   /** Quits Islet. */
   onQuit: () => void;
+  /** The update button to offer, or `null` while there is nothing to install. */
+  update: () => UpdateButton | null;
+  /** Installs the newer version. */
+  onUpdate: () => void;
 }
 
 /**
@@ -113,7 +118,7 @@ export class ClockView {
   }
 
   /** Redraws the open dropdown if what it shows changed. */
-  private refresh(): void {
+  refresh(): void {
     if (this.dropdown.key === CLOCK) {
       this.dropdown.refresh(this.signature(), (el) => this.fill(el));
     }
@@ -125,6 +130,7 @@ export class ClockView {
       this.month,
       this.options.needsQuickSettings(),
       this.options.notifications.signature(),
+      this.options.update(),
     ]);
   }
 
@@ -167,6 +173,11 @@ export class ClockView {
     }
 
     this.options.notifications.fill(el, scrolled);
+
+    const update = this.options.update();
+    if (update !== null) {
+      element("div", "actions", el).append(this.updateButton(update));
+    }
 
     const actions = element("div", "actions", el);
     if (this.options.needsQuickSettings()) {
@@ -215,6 +226,23 @@ export class ClockView {
       this.options.onSettings();
     });
     return gear;
+  }
+
+  /**
+   * Installs the newer version. Islet quits for the installer, which
+   * starts it again, so the dropdown stays open to show the download.
+   */
+  private updateButton(update: UpdateButton): HTMLElement {
+    const install = button("update");
+    install.dataset.tint = "mint";
+    install.disabled = update.busy;
+    install.innerHTML = `${icon("download")}<span></span>`;
+    const label = install.querySelector("span");
+    if (label !== null) {
+      label.textContent = update.label;
+    }
+    install.addEventListener("click", () => this.options.onUpdate());
+    return install;
   }
 
   /** Quits Islet, which also brings back the native taskbar. */

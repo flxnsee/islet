@@ -1,0 +1,127 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+/** Where Islet stands with updates, as `UpdateState` in `islet-core`. */
+export type UpdateState =
+  | { kind: "unknown" }
+  | { kind: "checking" }
+  | { kind: "upToDate" }
+  | { kind: "available"; version: string }
+  | { kind: "downloading"; version: string; percent: number | null }
+  | { kind: "installing"; version: string }
+  | { kind: "failed"; version: string | null; error: string };
+
+/** What Rust sends, as an `update-changed` event or from `update_state`. */
+export interface UpdatePayload {
+  revision: number;
+  /** The version running now. */
+  current: string;
+  state: UpdateState;
+}
+
+export const NO_UPDATE: UpdatePayload = { revision: -1, current: "", state: { kind: "unknown" } };
+
+/** The newer payload of the two; the first reply can race the first events. */
+export function applyUpdatePayload(state: UpdatePayload, payload: UpdatePayload): UpdatePayload {
+  return payload.revision > state.revision ? payload : state;
+}
+
+/** What a click on the update button does. */
+export type UpdateCommand = "install" | "check";
+
+/** How the update button looks, and what a click on it does. */
+export interface UpdateButton {
+  label: string;
+  /** Turned off while a check, download or install is under way. */
+  busy: boolean;
+  command: UpdateCommand;
+}
+
+/** The newer version that can be installed, if any. */
+function installable(state: UpdateState): string | null {
+  if (state.kind === "available") {
+    return state.version;
+  }
+  return state.kind === "failed" ? state.version : null;
+}
+
+function downloading(percent: number | null): string {
+  return percent === null ? "Downloading…" : `Downloading ${percent}%`;
+}
+
+/**
+ * The button the island's clock offers, or `null` while there is nothing
+ * to install. The island stays quiet about checks.
+ */
+export function islandButton(state: UpdateState): UpdateButton | null {
+  switch (state.kind) {
+    case "available":
+      return { label: `Update to ${state.version}`, busy: false, command: "install" };
+    case "downloading":
+      return { label: downloading(state.percent), busy: true, command: "install" };
+    case "installing":
+      return { label: "Starting the installer…", busy: true, command: "install" };
+    case "failed":
+      return state.version === null
+        ? null
+        : { label: "Try the update again", busy: false, command: "install" };
+    default:
+      return null;
+  }
+}
+
+/** What the settings window says about updates. */
+export interface UpdateLine {
+  text: string;
+  button: UpdateButton;
+}
+
+export function settingsLine({ current, state }: UpdatePayload): UpdateLine {
+  const check = (label: string): UpdateButton => ({ label, busy: false, command: "check" });
+  const install = (label: string): UpdateButton => ({ label, busy: false, command: "install" });
+  const busy = (label: string): UpdateButton => ({ label, busy: true, command: "check" });
+  switch (state.kind) {
+    case "unknown":
+      return { text: `Islet ${current}`, button: check("Check now") };
+    case "checking":
+      return { text: `Islet ${current}`, button: busy("Checking…") };
+    case "upToDate":
+      return { text: `Islet ${current} is the newest`, button: check("Check again") };
+    case "available":
+      return { text: `Islet ${state.version} is out`, button: install("Update") };
+    case "downloading":
+      return { text: `Getting Islet ${state.version}`, button: busy(downloading(state.percent)) };
+    case "installing":
+      return { text: `Getting Islet ${state.version}`, button: busy("Installing…") };
+    case "failed": {
+      const version = installable(state);
+      return version === null
+        ? { text: "Could not look for updates", button: check("Try again") }
+        : { text: `Could not update to ${version}`, button: install("Try again") };
+    }
+  }
+}
+
+/** Calls `onPayload` with where Islet stands now and whenever it changes. */
+export async function watchUpdate(onPayload: (payload: UpdatePayload) => void): Promise<void> {
+  if (!isTauri()) {
+    return;
+  }
+  // Listen first so no change between the two calls is lost.
+  await listen<UpdatePayload>("update-changed", (event) => onPayload(event.payload));
+  onPayload(await invoke<UpdatePayload>("update_state"));
+}
+
+/**
+ * Looks for a newer version, or installs it. Installing quits Islet, and
+ * the installer starts it again.
+ */
+export function runUpdate(command: UpdateCommand): void {
+  if (!isTauri()) {
+    return;
+  }
+  const call = command === "install" ? "install_update" : "check_for_update";
+  invoke(call).catch((err: unknown) => {
+    console.error(`${call} failed`, err);
+  });
+}

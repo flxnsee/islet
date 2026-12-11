@@ -25,6 +25,7 @@ describe("applyChange", () => {
       { type: "place", place: "right" },
       { type: "slideAway", on: false },
       { type: "hideInFullscreen", on: false },
+      { type: "checkUpdates", on: false },
     ];
     const changed = changes.reduce(applyChange, DEFAULT_SETTINGS);
     expect(changed).toEqual({
@@ -32,6 +33,7 @@ describe("applyChange", () => {
       theme: { id: "winter", auto: false },
       island: { place: "right", slideAway: false, hideInFullscreen: false },
       show: DEFAULT_SETTINGS.show,
+      updates: { check: false },
     });
   });
 });
