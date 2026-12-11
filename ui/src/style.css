@@ -171,13 +171,17 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 /* ---------- Start ---------- */
 
+/* Start sits in the line's round end, so its highlight is a circle sharing
+   that end's centre: an even 4px rim all round instead of a square's
+   corners pressing into the curve. */
 .start {
   flex: none;
   width: 36px;
   height: 36px;
+  margin-left: -2px;
   display: grid;
   place-items: center;
-  border-radius: 12px;
+  border-radius: 50%;
   color: var(--accent);
   transition: background-color 0.2s ease;
 }
