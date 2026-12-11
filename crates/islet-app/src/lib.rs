@@ -10,15 +10,19 @@ mod hit_area;
 mod launcher;
 mod level;
 mod media;
+mod notifications;
 mod preview;
 mod privacy;
+mod quick;
 mod settings;
 mod settings_window;
 mod status;
+mod system;
 mod taskbar;
 mod theme;
 mod timer;
 mod tray;
+mod tray_icons;
 mod window;
 
 use anyhow::Context as _;
@@ -52,6 +56,9 @@ pub fn run() -> anyhow::Result<()> {
         .manage(launcher::Launcher::default())
         .manage(status::Status::default())
         .manage(preview::Previews::default())
+        .manage(tray_icons::TrayIcons::default())
+        .manage(system::RecentFiles::default())
+        .manage(notifications::Notifications::default())
         .invoke_handler(tauri::generate_handler![
             hit_area::set_hit_area,
             media::media_state,
@@ -67,9 +74,22 @@ pub fn run() -> anyhow::Result<()> {
             preview::set_previews,
             launcher::launcher_apps,
             launcher::launcher_focus,
-            launcher::open_start_menu,
             status::status_state,
-            status::open_panel,
+            tray_icons::tray_state,
+            tray_icons::tray_click,
+            quick::quick_state,
+            quick::quick_command,
+            quick::wifi_networks,
+            quick::wifi_connect,
+            notifications::notifications_state,
+            notifications::dismiss_notification,
+            notifications::open_notification,
+            system::open_tool,
+            system::power,
+            system::input_languages,
+            system::set_input_language,
+            system::recent_files,
+            system::open_recent,
             theme::theme_state,
             theme::theme_list,
             theme::open_themes_folder,
@@ -97,12 +117,14 @@ pub fn run() -> anyhow::Result<()> {
             autostart::start();
             taskbar::start(app.handle(), &app.state::<settings::Config>());
             tray::refresh(app.handle());
+            tray_icons::refresh(app.handle());
             Ok(())
         })
         .build(context)
         .context("failed to build the tauri application")?
-        .run(|_, event| {
+        .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
+                tray_icons::end(app);
                 taskbar::end();
             }
         });

@@ -11,7 +11,7 @@ use std::sync::{Mutex, PoisonError};
 use islet_core::level::Level;
 use islet_core::status::SoundReading;
 use islet_windows::brightness::BrightnessWatcher;
-use islet_windows::volume::{VolumeEvent, VolumeWatcher};
+use islet_windows::volume::{VolumeChange, VolumeEvent, VolumeWatcher};
 use tauri::{AppHandle, Emitter as _, Manager as _};
 
 /// Name of the event that carries a [`Level`] to the UI.
@@ -22,6 +22,15 @@ pub const LEVEL_CHANGED: &str = "level-changed";
 pub struct Levels {
     volume: Mutex<Option<VolumeWatcher>>,
     brightness: Mutex<Option<BrightnessWatcher>>,
+}
+
+impl Levels {
+    /// Changes the volume, if it can be followed.
+    pub fn set_volume(&self, change: VolumeChange) {
+        if let Some(watcher) = &*self.volume.lock().unwrap_or_else(PoisonError::into_inner) {
+            watcher.set(change);
+        }
+    }
 }
 
 /// Starts following the volume and brightness. Either can be unavailable,

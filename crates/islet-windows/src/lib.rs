@@ -16,6 +16,8 @@ pub mod battery;
 #[cfg(windows)]
 pub mod brightness;
 #[cfg(windows)]
+pub mod com;
+#[cfg(windows)]
 pub mod cover;
 #[cfg(windows)]
 pub mod display;
@@ -32,7 +34,13 @@ pub mod media;
 #[cfg(windows)]
 pub mod network;
 #[cfg(windows)]
+pub mod notifications;
+#[cfg(windows)]
+pub mod power;
+#[cfg(windows)]
 pub mod privacy;
+#[cfg(windows)]
+pub mod quick;
 #[cfg(windows)]
 pub mod region;
 #[cfg(windows)]
@@ -45,3 +53,5 @@ pub mod thumbnail;
 pub mod tray_host;
 #[cfg(windows)]
 pub mod volume;
+#[cfg(windows)]
+pub mod wifi;

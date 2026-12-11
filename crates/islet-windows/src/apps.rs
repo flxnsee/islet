@@ -17,6 +17,7 @@ use std::ffi::c_void;
 use islet_core::apps::{self, AppKey, WindowAction, WindowId, WindowSnapshot, WindowTraits};
 use islet_core::icon::IconPixels;
 use islet_core::pins::Pin;
+use islet_core::system::RecentFile;
 use windows::Win32::Foundation::{
     CloseHandle, ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, HANDLE, HWND, LPARAM, SIZE, WPARAM,
 };
@@ -30,17 +31,19 @@ use windows::Win32::Storage::FileSystem::{
     GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
 };
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
-use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToStringAlloc};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::System::Threading::{
     GetCurrentProcessId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     QueryFullProcessImageNameW,
 };
+use windows::Win32::UI::Shell::Common::IObjectArray;
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::Shell::{
-    FOLDERID_AppsFolder, IShellItem, IShellItemImageFactory, KF_FLAG_DEFAULT, SEE_MASK_FLAG_NO_UI,
-    SHCreateItemFromParsingName, SHCreateItemInKnownFolder, SHELLEXECUTEINFOW, SIGDN_NORMALDISPLAY,
-    SIIGBF_ICONONLY, ShellExecuteExW,
+    ADLT_RECENT, ApplicationDocumentLists, FOLDERID_AppsFolder, IApplicationDocumentLists,
+    IShellItem, IShellItemImageFactory, KF_FLAG_DEFAULT, SEE_MASK_FLAG_NO_UI,
+    SHCreateItemFromParsingName, SHCreateItemInKnownFolder, SHELLEXECUTEINFOW, SIGDN_FILESYSPATH,
+    SIGDN_NORMALDISPLAY, SIIGBF_ICONONLY, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY, AllowSetForegroundWindow, EnumChildWindows, EnumWindows, GW_OWNER, GWL_EXSTYLE,
@@ -352,7 +355,10 @@ pub fn launch(source: &AppSource) -> Result<(), LaunchError> {
     shell_open(path, folder.as_deref())
 }
 
-fn shell_open(target: &str, folder: Option<&str>) -> Result<(), LaunchError> {
+/// Opens a file, program or address, as a double click would.
+///
+/// Must be called on a thread with COM initialized.
+pub(crate) fn shell_open(target: &str, folder: Option<&str>) -> Result<(), LaunchError> {
     let target = HSTRING::from(target);
     let folder = folder.map(HSTRING::from);
     let mut info = SHELLEXECUTEINFOW {
@@ -378,6 +384,60 @@ fn shell_open(target: &str, folder: Option<&str>) -> Result<(), LaunchError> {
         ShellExecuteExW(&raw mut info)
     }
     .map_err(LaunchError::Failed)
+}
+
+/// Opens a file with the app the user has for it.
+///
+/// Must be called on a thread with COM initialized, right after the
+/// user's click.
+///
+/// # Errors
+///
+/// Returns an error if the shell could not open it.
+pub fn open_file(path: &str) -> Result<(), LaunchError> {
+    shell_open(path, None)
+}
+
+/// The most files [`recent_files`] lists.
+const MAX_RECENT: u32 = 6;
+
+/// The files the user opened lately in the app called `aumid`, as its
+/// jump list on the taskbar shows them. Files that are gone are left out.
+///
+/// Must be called on a thread with COM initialized.
+#[must_use]
+pub fn recent_files(aumid: &str) -> Vec<RecentFile> {
+    let read = || -> windows::core::Result<Vec<RecentFile>> {
+        // SAFETY: plain COM calls on live objects, with a string that
+        // outlives the call. The path handed out is freed here.
+        unsafe {
+            let lists: IApplicationDocumentLists =
+                CoCreateInstance(&ApplicationDocumentLists, None, CLSCTX_INPROC_SERVER)?;
+            lists.SetAppID(&HSTRING::from(aumid))?;
+            let items: IObjectArray = lists.GetList(ADLT_RECENT, MAX_RECENT)?;
+            let mut files = Vec::new();
+            for index in 0..items.GetCount()? {
+                let Ok(item) = items.GetAt::<IShellItem>(index) else {
+                    continue;
+                };
+                let Ok(path) = item.GetDisplayName(SIGDN_FILESYSPATH) else {
+                    continue;
+                };
+                let text = path.to_string();
+                CoTaskMemFree(Some(path.0.cast_const().cast()));
+                if let (Ok(path), Some(name)) = (text, display_name(&item))
+                    && std::path::Path::new(&path).exists()
+                {
+                    files.push(RecentFile { name, path });
+                }
+            }
+            Ok(files)
+        }
+    };
+    read().unwrap_or_else(|err| {
+        tracing::debug!(error = %err, aumid, "no recent files");
+        Vec::new()
+    })
 }
 
 /// The app's icon at `size` pixels, or `None` if the shell has none.

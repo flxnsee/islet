@@ -1,5 +1,4 @@
-//! What the launcher needs from Windows: the installed apps, and the Start
-//! menu itself.
+//! What the launcher needs from Windows: the installed apps.
 //!
 //! Installed apps are the entries of the shell's Apps folder
 //! (`shell:AppsFolder`), the same list Start shows under "All apps". It
@@ -7,7 +6,6 @@
 //! the id that starts it.
 
 use islet_core::launcher::AppsFolderEntry;
-use islet_core::status::ShellPanel;
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{
     BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, KF_FLAG_DEFAULT,
@@ -19,13 +17,11 @@ use crate::apps::display_name;
 /// How many entries to ask the folder for at a time.
 const BATCH: usize = 64;
 
-/// Errors from reading the installed apps or opening Start.
+/// Errors from reading the installed apps.
 #[derive(Debug, thiserror::Error)]
 pub enum LauncherError {
     #[error("failed to open the shell's apps folder")]
     AppsFolder(#[source] windows::core::Error),
-    #[error("windows did not take the key press that opens start")]
-    StartMenu,
 }
 
 /// Every entry of the shell's Apps folder, in the folder's own order.
@@ -86,17 +82,6 @@ fn parsing_name(item: &IShellItem) -> Option<String> {
         CoTaskMemFree(Some(name.0.cast_const().cast()));
         text.filter(|text| !text.trim().is_empty())
     }
-}
-
-/// Opens the Start menu, as a press of the Windows key would. See
-/// [`crate::shell`].
-///
-/// # Errors
-///
-/// Returns an error if Windows did not take the key press, which happens
-/// when another app's window with higher rights is in front.
-pub fn open_start_menu() -> Result<(), LauncherError> {
-    crate::shell::open(ShellPanel::Start).map_err(|_| LauncherError::StartMenu)
 }
 
 #[cfg(test)]

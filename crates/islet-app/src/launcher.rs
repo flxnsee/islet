@@ -1,5 +1,5 @@
-//! The launcher: the installed apps to search, keyboard focus while it is
-//! open, and the way to the real Start menu.
+//! The launcher: the installed apps to search, and keyboard focus while it
+//! is open.
 //!
 //! The island never takes focus, so clicks on it leave the app you work in
 //! alone. The launcher is the one exception: to type a search the island
@@ -77,13 +77,4 @@ pub fn launcher_focus(
         }
         Ok(())
     }
-}
-
-/// Opens the real Start menu.
-#[tauri::command]
-pub fn open_start_menu() -> Result<(), String> {
-    islet_windows::launcher::open_start_menu().map_err(|err| {
-        tracing::warn!(error = %err, "failed to open start");
-        err.to_string()
-    })
 }

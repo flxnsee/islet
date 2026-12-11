@@ -155,6 +155,9 @@ fn take_effect(app: &AppHandle, before: &Settings, after: &Settings) {
         crate::taskbar::set_take_over(after.taskbar.take_over);
         crate::tray::refresh(app);
     }
+    if before.show.hidden_icons != after.show.hidden_icons {
+        crate::tray_icons::refresh(app);
+    }
     if before.island.place != after.island.place {
         crate::window::schedule_place(app);
     }
