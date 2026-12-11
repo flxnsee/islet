@@ -6,6 +6,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### Changed
 
 - Everything the taskbar offers now opens inside the island instead of in
@@ -25,6 +27,30 @@ project uses [Semantic Versioning](https://semver.org/).
     again first.
   - An app's right-click menu lists the files it opened lately.
 - The launcher's "Start menu" button became "Power and tools".
+
+### Fixed
+
+- Starting Islet while it already runs no longer starts a second copy that
+  fights the first over the taskbar. The second one quits at once, and the
+  one already running opens its settings to show it is there.
+- A light strip no longer flashes around the island, in its notches and
+  around the settings, when Windows painted an old-style title bar into
+  the transparent window as it became active or inactive.
+- A tooltip that glides from one icon to the next is no longer cut off,
+  showing only a sliver of its text, because the window kept showing the
+  spot where the glide began.
+- Start's highlight is now a circle that follows the island's round end,
+  with an even rim around it, instead of a square whose corners pressed
+  into the curve.
+- The island no longer hides as if a fullscreen app opened when the
+  window in front only briefly changes, such as when the launcher gives
+  the keyboard back to the desktop.
+- A dropdown no longer closes right after opening when the click that
+  opened it brings another window to the front.
+
+## [0.1.0] - 2026-12-10
+
+### Changed
 
 - The island is redesigned as one soft, pastel line instead of a black pill
   that expands into pages. Pinned apps, a notch and running apps sit in the
@@ -46,26 +72,6 @@ project uses [Semantic Versioning](https://semver.org/).
 - The click-through region can now hold several shapes (the line, an open
   dropdown and the tooltip), and the island window is 1200 by 300 logical
   pixels to leave room for them.
-
-### Fixed
-
-- Starting Islet while it already runs no longer starts a second copy that
-  fights the first over the taskbar. The second one quits at once, and the
-  one already running opens its settings to show it is there.
-- A light strip no longer flashes around the island, in its notches and
-  around the settings, when Windows painted an old-style title bar into
-  the transparent window as it became active or inactive.
-- A tooltip that glides from one icon to the next is no longer cut off,
-  showing only a sliver of its text, because the window kept showing the
-  spot where the glide began.
-- Start's highlight is now a circle that follows the island's round end,
-  with an even rim around it, instead of a square whose corners pressed
-  into the curve.
-- The island no longer hides as if a fullscreen app opened when the
-  window in front only briefly changes, such as when the launcher gives
-  the keyboard back to the desktop.
-- A dropdown no longer closes right after opening when the click that
-  opened it brings another window to the front.
 
 ### Added
 
@@ -254,3 +260,7 @@ project uses [Semantic Versioning](https://semver.org/).
   Islet's config folder (`%APPDATA%\app.islet.desktop`); a file that
   cannot be read is kept as `pins.json.bak` (`islet-core` pins,
   `islet-windows` apps). The `?demo` page starts with two pins.
+
+[Unreleased]: https://github.com/flxnsee/islet/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/flxnsee/islet/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/flxnsee/islet/releases/tag/v0.1.0
