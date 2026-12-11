@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-labelledby="title desc">
+  <title id="title">The island up close</title>
+  <desc id="desc">A hand-drawn close-up of the island: one soft line with labelled parts. Start and search, pinned apps, running apps with a highlight on the one in front, notches between them, a peach now-playing capsule, a yellow timer capsule, the tray and input language, the clock and calendar, and quick settings. Below, short popups: Charging 82%, Volume 60%, Microphone · Discord and Pomodoro break.</desc>
+  <style>
+    .hand { font-family: 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', 'Comic Neue', cursive; }
+    .ui { font-family: 'Segoe UI', system-ui, sans-serif; font-weight: 600; }
+    .ink { stroke: #2b2d42; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+    .call { font-size: 15px; fill: #5c5f77; text-anchor: middle; }
+    .arrow { fill: none; stroke: #9775fa; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1 5; }
+  </style>
+  <defs>
+    <filter id="rough" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="hatch-pink" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)">
+      <rect width="7" height="7" fill="#ffe3ec"/>
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#f06595" stroke-width="2.6"/>
+    </pattern>
+    <marker id="head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L8,5 L1,9" fill="none" stroke="#9775fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <!-- paper card -->
+  <g filter="url(#rough)">
+    <rect x="12" y="12" width="936" height="296" rx="22" fill="#fffbf2" stroke="#2b2d42" stroke-width="3"/>
+    <rect x="430" y="2" width="100" height="24" rx="3" fill="#b2f2bb" opacity="0.8" transform="rotate(-3 480 14)"/>
+  </g>
+
+  <!-- heading -->
+  <text class="hand" x="44" y="62" font-size="27" fill="#2b2d42" textLength="252" lengthAdjust="spacingAndGlyphs">the island up close</text>
+  <path d="M44,74 q20,-8 40,0 t40,0 t40,0 t40,0 t40,0 t40,0" class="ink" stroke="#9775fa" stroke-width="3" filter="url(#rough)"/>
+
+  <!-- the line -->
+  <g filter="url(#rough)">
+    <rect x="120" y="118" width="720" height="40" rx="20" fill="#fbfafe" stroke="#2b2d42" stroke-width="2.4"/>
+    <!-- notches: a bite out of each edge, joined by a perforation -->
+    <g fill="#fffbf2">
+      <path d="M163,114 L163,118 A7,7 0 0 0 177,118 L177,114 Z"/>
+      <path d="M163,162 L163,158 A7,7 0 0 1 177,158 L177,162 Z"/>
+      <path d="M239,114 L239,118 A7,7 0 0 0 253,118 L253,114 Z"/>
+      <path d="M239,162 L239,158 A7,7 0 0 1 253,158 L253,162 Z"/>
+      <path d="M349,114 L349,118 A7,7 0 0 0 363,118 L363,114 Z"/>
+      <path d="M349,162 L349,158 A7,7 0 0 1 363,158 L363,162 Z"/>
+    </g>
+    <g class="ink" stroke-width="2">
+      <path d="M163,118 A7,7 0 0 0 177,118 M163,158 A7,7 0 0 1 177,158"/>
+      <path d="M239,118 A7,7 0 0 0 253,118 M239,158 A7,7 0 0 1 253,158"/>
+      <path d="M349,118 A7,7 0 0 0 363,118 M349,158 A7,7 0 0 1 363,158"/>
+    </g>
+    <g stroke="#bdbacd" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.5 5">
+      <path d="M170,129 L170,148 M246,129 L246,148 M356,129 L356,148"/>
+    </g>
+
+    <!-- start -->
+    <g fill="none" stroke="#9a88dc" stroke-width="1.8">
+      <rect x="137.5" y="129.5" width="7.5" height="7.5" rx="2"/>
+      <rect x="147" y="129.5" width="7.5" height="7.5" rx="2"/>
+      <rect x="137.5" y="139" width="7.5" height="7.5" rx="2"/>
+      <rect x="147" y="139" width="7.5" height="7.5" rx="2"/>
+    </g>
+    <!-- pinned apps -->
+    <rect x="182" y="127" width="22" height="22" rx="6.5" fill="#ffd8a8" stroke="#2b2d42" stroke-width="1.6"/>
+    <rect x="212" y="127" width="22" height="22" rx="6.5" fill="#a5d8ff" stroke="#2b2d42" stroke-width="1.6"/>
+    <!-- running apps, with the highlight on the one in front -->
+    <rect x="257" y="122" width="34" height="32" rx="10" fill="#e6defa"/>
+    <rect x="264" y="127" width="20" height="20" rx="6" fill="#d0bfff" stroke="#2b2d42" stroke-width="1.6"/>
+    <rect x="296" y="127" width="20" height="20" rx="6" fill="#b2f2bb" stroke="#2b2d42" stroke-width="1.6"/>
+    <rect x="324" y="127" width="20" height="20" rx="6" fill="#fcc2d7" stroke="#2b2d42" stroke-width="1.6"/>
+    <rect x="268" y="150" width="12" height="2.6" rx="1.3" fill="#9a88dc"/>
+    <g fill="#8b88a0">
+      <circle cx="306" cy="151.3" r="1.5"/>
+      <circle cx="334" cy="151.3" r="1.5"/>
+    </g>
+
+    <!-- now playing: a peach capsule -->
+    <rect x="368" y="124" width="156" height="28" rx="14" fill="#ffdcd2" stroke="#2b2d42" stroke-width="1.6"/>
+    <circle cx="383" cy="138" r="9.5" fill="url(#hatch-pink)" stroke="#2b2d42" stroke-width="1.4"/>
+    <g stroke="#a3503d" stroke-width="2.6" stroke-linecap="round">
+      <path d="M500,144 L500,134 M506,144 L506,131 M512,144 L512,137"/>
+    </g>
+    <!-- a timer: a yellow capsule -->
+    <rect x="532" y="124" width="90" height="28" rx="14" fill="#fff0bf" stroke="#2b2d42" stroke-width="1.6"/>
+    <g fill="none" stroke="#85640c" stroke-width="1.8" stroke-linecap="round">
+      <circle cx="549" cy="139" r="6.5"/>
+      <path d="M549,135.5 L549,139 L551.5,140.5 M547,130.5 L551,130.5"/>
+    </g>
+    <!-- tray chevron -->
+    <path d="M636,141 L641,136 L646,141" fill="none" stroke="#8b88a0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- quick settings: Wi-Fi, sound, battery -->
+    <g fill="none" stroke="#3a3850" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M757,136 Q764,130 771,136 M759.5,139 Q764,135.5 768.5,139"/>
+      <circle cx="764" cy="142.5" r="0.9" fill="#3a3850"/>
+      <path d="M781,136 L784,136 L788,132.5 L788,144.5 L784,141 L781,141 Z M791.5,135.5 Q794,138.5 791.5,141.5"/>
+      <rect x="802" y="134.5" width="16" height="8.5" rx="2.4"/>
+      <path d="M820,137 L820,140.5"/>
+    </g>
+    <rect x="804" y="136.5" width="9" height="4.5" rx="1" fill="#3fae74"/>
+  </g>
+  <text class="ui" x="398" y="142.5" font-size="12" fill="#a3503d">Midnight Drive</text>
+  <text class="ui" x="562" y="142.5" font-size="12" fill="#85640c">24:59</text>
+  <text class="ui" x="672" y="142" font-size="10.5" fill="#8b88a0" text-anchor="middle">ENG</text>
+  <text class="ui" x="720" y="143" font-size="13" fill="#3a3850" text-anchor="middle">10:59</text>
+
+  <!-- callouts above -->
+  <g class="hand call">
+    <text x="186" y="96">pinned apps</text>
+    <text x="318" y="96">running apps</text>
+    <text x="446" y="96">now playing</text>
+    <text x="590" y="96">tray and language</text>
+    <text x="740" y="96">clock &amp; calendar</text>
+  </g>
+  <g filter="url(#rough)">
+    <path class="arrow" d="M196,102 Q200,110 205,121" marker-end="url(#head)"/>
+    <path class="arrow" d="M300,102 Q296,110 288,119" marker-end="url(#head)"/>
+    <path class="arrow" d="M446,102 Q442,110 446,119" marker-end="url(#head)"/>
+    <path class="arrow" d="M612,102 Q632,110 638,128" marker-end="url(#head)"/>
+    <path class="arrow" d="M730,102 Q724,112 722,124" marker-end="url(#head)"/>
+  </g>
+
+  <!-- callouts below -->
+  <g class="hand call">
+    <text x="146" y="198">start and search</text>
+    <text x="250" y="198">notches</text>
+    <text x="577" y="198">timers</text>
+    <text x="790" y="198">quick settings</text>
+  </g>
+  <g filter="url(#rough)">
+    <path class="arrow" d="M146,180 Q150,170 146,158" marker-end="url(#head)"/>
+    <path class="arrow" d="M248,180 Q252,172 247,165" marker-end="url(#head)"/>
+    <path class="arrow" d="M577,180 Q581,168 577,156" marker-end="url(#head)"/>
+    <path class="arrow" d="M788,180 Q792,166 788,152" marker-end="url(#head)"/>
+  </g>
+
+  <!-- popups -->
+  <text class="hand" x="44" y="256" font-size="17" fill="#2b2d42">and short popups:</text>
+  <g filter="url(#rough)" stroke="#2b2d42" stroke-width="1.6">
+    <rect x="236" y="237" width="120" height="28" rx="14" fill="#d3f1de"/>
+    <rect x="370" y="237" width="112" height="28" rx="14" fill="#d8e9f8"/>
+    <rect x="496" y="237" width="170" height="28" rx="14" fill="#fbd6de"/>
+    <rect x="680" y="237" width="140" height="28" rx="14" fill="#ffe3c7"/>
+  </g>
+  <g class="ui" font-size="12" text-anchor="middle">
+    <text x="296" y="255.5" fill="#2c7550">Charging 82%</text>
+    <text x="426" y="255.5" fill="#2f5f88">Volume 60%</text>
+    <text x="581" y="255.5" fill="#a33a55">Microphone · Discord</text>
+    <text x="750" y="255.5" fill="#94551a">Pomodoro: break</text>
+  </g>
+
+  <!-- doodles -->
+  <path d="M30,290 q8,-10 16,0 t16,0" class="ink" stroke="#74c0fc" stroke-width="2.5"/>
+  <path d="M900,40 q8,-10 16,0 t16,0" class="ink" stroke="#ffa94d" stroke-width="2.5"/>
+  <circle cx="880" cy="250" r="3.5" fill="#ffd43b"/>
+  <circle cx="700" cy="60" r="3.5" fill="#ff8787"/>
+</svg>
