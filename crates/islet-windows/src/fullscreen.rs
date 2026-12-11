@@ -262,8 +262,11 @@ unsafe extern "system" fn subclass_proc(
         if u32::try_from(wparam.0).ok() == Some(ABN_FULLSCREENAPP) {
             // SAFETY: plain query without arguments.
             let front = unsafe { GetForegroundWindow() };
+            // The report can come while another window is briefly in
+            // front, such as the island giving the keyboard back to the
+            // desktop. Only a window that covers its monitor counts.
             (watch.on_report)(FullscreenReport {
-                fullscreen: lparam.0 != 0,
+                fullscreen: lparam.0 != 0 && covers_its_monitor(front),
                 foreground: foreground(hwnd, front),
             });
         }
