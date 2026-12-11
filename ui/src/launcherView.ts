@@ -20,8 +20,8 @@ export interface LauncherOptions {
    * window that had it before.
    */
   onFocus: (focus: boolean, restore: boolean) => Promise<void>;
-  /** Opens the real Start menu. */
-  onStartMenu: () => void;
+  /** Opens the menu with Windows' tools and the power buttons. */
+  onMenu: () => void;
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -37,7 +37,8 @@ function element<K extends keyof HTMLElementTagNameMap>(
 
 /**
  * The Start button at the head of the line, and the launcher it opens: a
- * search over the installed apps, with a way to the real Start menu.
+ * search over the installed apps, with a way to Windows' tools and the
+ * power buttons.
  *
  * The launcher is the one part of the island that takes the keyboard, so
  * you can type right away. Arrow keys move through the results, Enter
@@ -57,7 +58,7 @@ export class LauncherView {
   private input: HTMLInputElement | null = null;
   private list: HTMLElement | null = null;
   private observer: IntersectionObserver | null = null;
-  /** Set when an app or Start takes the keyboard, so it is not given back. */
+  /** Set when an app takes the keyboard, so it is not given back. */
   private handedOff = false;
 
   /** @param button the Start button. */
@@ -122,8 +123,8 @@ export class LauncherView {
     this.observer = null;
     this.input = null;
     this.list = null;
-    // Give the keyboard back unless an app or Start took it, or another
-    // window already has it.
+    // Give the keyboard back unless an app took it, or another window
+    // already has it.
     const restore = !this.handedOff && document.hasFocus();
     this.options
       .onFocus(false, restore)
@@ -156,12 +157,8 @@ export class LauncherView {
     const actions = element("div", "actions", el);
     const start = element("button", "", actions);
     start.type = "button";
-    start.innerHTML = `${icon("start")}<span>Start menu</span>`;
-    start.addEventListener("click", () => {
-      this.handedOff = true;
-      this.options.dropdown.close();
-      this.options.onStartMenu();
-    });
+    start.innerHTML = `${icon("power")}<span>Power and tools</span>`;
+    start.addEventListener("click", () => this.options.onMenu());
 
     this.search(false);
   }

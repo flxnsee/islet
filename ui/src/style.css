@@ -424,7 +424,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .level .num { min-width: 22px; justify-content: flex-end; }
 .level.is-muted .level-track { opacity: 0.5; }
 
-/* Status marks beside the clock */
+/* Status marks */
 
 .battery-glyph { width: 21px; }
 .battery-fill { fill: currentColor; }
@@ -487,7 +487,22 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .tray .i { width: 15px; height: 15px; transition: transform var(--pop-ms) var(--pop); }
 .tray:hover .i { transform: translateY(-1.5px); }
 .tray:active .i { transform: scale(0.86); transition-duration: 0.12s; }
-.status { display: flex; align-items: center; gap: 6px; color: var(--ink-2); }
+
+/* The status marks, which open the quick settings. */
+.status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 17px;
+  color: var(--ink-2);
+  transition: background-color 0.2s ease;
+}
+
+.status:hover,
+.status.open { background: var(--surface-2); }
 
 /* Rolling digits: each changed digit slides up and out as the new one
    slides in, softened at the edges. */
@@ -664,35 +679,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .gear:hover .i { transform: rotate(45deg); }
 .gear:active .i { transform: rotate(45deg) scale(0.86); transition-duration: 0.12s; }
 
-/* Network, sound and battery, each opening quick settings. */
-.tiles { display: flex; gap: 4px; padding: 0 2px 4px; }
-/* Sound and battery keep their width; a long network name is cut short. */
-.tile { flex: 1 0 auto; }
-.tile[data-kind="network"] { flex: 1 1 auto; max-width: 150px; }
-
-.tile {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: 8px;
-  min-width: 0;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: var(--surface-2);
-  color: var(--ink-2);
-  font-size: 11px;
-  text-align: left;
-  transition: background-color 0.2s ease, transform var(--pop-ms) var(--pop);
-}
-
-.tile .i { grid-row: span 2; width: 17px; height: 17px; color: var(--ink); }
-.tile .battery-glyph { width: 21px; }
-.tile b { color: var(--ink); font-size: 12.5px; font-weight: 600; }
-.tile b,
-.tile span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tile:hover { background: color-mix(in oklab, var(--accent) 16%, var(--surface)); transform: translateY(-1px); }
-.tile:active { transform: scale(0.95); transition-duration: 0.1s; }
-
 .presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 0 2px 2px; }
 
 .preset {
@@ -729,6 +715,228 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .actions button:hover { background: var(--surface-2); color: var(--ink); }
 .actions .i { width: 14px; height: 14px; }
 .actions .quit { flex: none; }
+
+/* Panels with rows keep one width, whatever is in them. */
+.drop:has(> .toggles, > .slide, > .networks, > .cal) { width: 300px; }
+.drop:has(> .power) { width: 240px; }
+
+.drop .empty { padding: 4px 10px 10px; color: var(--ink-2); white-space: normal; }
+
+/* Hidden icons */
+
+.tray-icons { display: grid; grid-template-columns: repeat(5, 38px); gap: 2px; justify-content: center; }
+.tray-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  transition: background-color 0.2s ease;
+}
+
+.tray-icon:hover { background: var(--surface-2); }
+.tray-icon .app-art { width: 20px; height: 20px; }
+.tray-icons .empty { grid-column: 1 / -1; padding: 8px 10px; text-align: center; }
+.tray-icon:hover .app-art { transform: translateY(-1.5px) scale(1.08); }
+
+/* Small captions between groups of rows */
+.cap-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+
+.cap-row span { flex: 1; }
+.cap-row button { height: 24px; padding: 0 9px; border-radius: 12px; }
+.cap-row button:hover { background: var(--surface-2); color: var(--ink); }
+
+/* Input languages */
+.li .code {
+  flex: none;
+  width: 34px;
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.li.is-on .t { font-weight: 600; }
+.li.is-on .code { color: var(--accent); }
+.li .end { flex: none; padding-right: 8px; color: var(--ink-2); font-size: 11.5px; }
+
+/* Quick settings */
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 2px 2px 6px; }
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  height: 46px;
+  padding: 0 10px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  text-align: left;
+  transition: background-color 0.25s ease, color 0.25s ease, transform var(--pop-ms) var(--pop);
+}
+
+.toggle .text { flex: 1; min-width: 0; font-size: 11px; }
+.toggle .text > * { display: block; overflow: hidden; text-overflow: ellipsis; }
+.toggle b { font-size: 12.5px; font-weight: 600; }
+.toggle .more { display: grid; place-items: center; width: 26px; height: 26px; margin-right: -5px; border-radius: 50%; }
+.toggle .more:hover { background: color-mix(in oklab, currentColor 12%, transparent); }
+.toggle .more .i { width: 14px; height: 14px; }
+.toggle.is-on { background: var(--tb); color: var(--ti); }
+.toggle:hover { transform: translateY(-1px); }
+.toggle:active { transform: scale(0.96); transition-duration: 0.1s; }
+
+.slide { display: flex; align-items: center; gap: 4px; height: 38px; padding: 0 12px 0 2px; }
+.slide > button {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-2);
+}
+
+.slide > button:enabled:hover { background: var(--surface-2); color: var(--ink); }
+.slide input { flex: 1; min-width: 0; height: 20px; margin: 0; appearance: none; background: none; }
+.slide input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--accent) var(--at, 50%), var(--surface-2) var(--at, 50%));
+}
+
+.slide input::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 1px 3px rgb(70 60 120 / 30%);
+  transition: transform var(--pop-ms) var(--pop);
+}
+
+.slide input::-webkit-slider-thumb:hover { transform: scale(1.15); }
+.slide .num {
+  flex: none;
+  width: 24px;
+  color: var(--ink-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Calendar */
+.cal { padding: 0 8px 6px; }
+.cal-head { display: flex; align-items: center; height: 32px; }
+.cal-head b { flex: 1; padding-left: 2px; font-weight: 600; }
+.cal-head button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-2);
+}
+
+.cal-head button:hover { background: var(--surface-2); color: var(--ink); }
+.cal-head .i { width: 14px; height: 14px; }
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-grid span { height: 27px; line-height: 27px; }
+.cal-grid .wd { color: var(--ink-2); font-size: 11px; }
+.cal-grid .out { color: var(--ink-3); }
+.cal-grid .now { position: relative; z-index: 0; color: var(--ti); font-weight: 600; }
+.cal-grid .now::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 27px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--tb);
+}
+
+/* Notifications */
+
+/* A column, so the list takes what room is left and only it scrolls. */
+.drop.on:has(> .notes) { display: flex; flex-direction: column; overflow: hidden; }
+.drop:has(> .notes) > :not(.notes) { flex: none; }
+.presets + .cap-row { margin-top: 6px; }
+.notes { min-height: 0; max-height: 168px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+.note {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 7px 34px 7px 10px;
+  border-radius: 12px;
+  white-space: normal;
+  transition: background-color 0.15s ease;
+}
+
+.note:hover { background: var(--surface-2); }
+.note .app-art { width: 18px; height: 18px; margin-top: 1px; }
+.note b, .note p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  margin: 0;
+}
+
+.note b { font-weight: 600; }
+.note p { color: var(--ink-2); font-size: 12px; -webkit-line-clamp: 2; }
+.note .x {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-3);
+  opacity: 0;
+}
+
+.note:hover .x { opacity: 1; }
+.note .x:hover { background: var(--surface); color: var(--ink); }
+.note .x .i { width: 12px; height: 12px; }
+
+/* Power */
+.power { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px; }
+.power button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 9px 4px 7px;
+  border-radius: 12px;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.power button:hover { background: var(--surface-2); color: var(--ink); }
+.power button.is-sure { background: var(--tb); color: var(--ti); font-weight: 600; }
+.li > .i { flex: none; width: 16px; height: 16px; color: var(--ink-2); }
+.rule { height: 1px; margin: 5px 4px; background: var(--surface-2); }
 
 /* The launcher: a search box over the installed apps. */
 

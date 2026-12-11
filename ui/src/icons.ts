@@ -32,6 +32,19 @@ const PATHS = {
   globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/>',
   display: '<rect x="3.5" y="4.5" width="17" height="11" rx="2.5"/><path d="M9 19.5h6M12 15.5v4"/>',
   chevronUp: '<path d="M7 14.5l5-5 5 5"/>',
+  chevronLeft: '<path d="M14.5 7l-5 5 5 5"/>',
+  chevronRight: '<path d="M9.5 7l5 5-5 5"/>',
+  bluetooth: '<path d="M7 7.5l10 9-5 4v-17l5 4-10 9"/>',
+  plane:
+    '<path d="M12 3.5c1 0 1.5 1 1.5 2.5v4l7 4v2l-7-2v4l2 1.5v1.5l-3.5-1-3.5 1v-1.5l2-1.5v-4l-7 2v-2l7-4V6c0-1.5.5-2.5 1.5-2.5z"/>',
+  lock: '<rect x="5.5" y="11" width="13" height="9" rx="2.5"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
+  moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
+  restart: '<path d="M18.5 8.5A7.5 7.5 0 1 0 19.5 13M19 4.5V9h-4.5"/>',
+  views:
+    '<rect x="3.5" y="6" width="10" height="12" rx="2.5"/><path d="M17 7.5h1a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-2.5 2.5h-1"/>',
+  folder: '<path d="M4 8a2 2 0 0 1 2-2h3.5l2 2H18a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
+  pulse: '<path d="M3.5 12.5h4l2.5-6 4 11 2.5-5h4"/>',
+  file: '<path d="M7 4h6.5L18 8.5V18a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/>',
 } as const;
 

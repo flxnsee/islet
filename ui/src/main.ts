@@ -12,7 +12,6 @@ import {
 import { AppsView } from "./appsView";
 import {
   type BatteryAlert,
-  type BatteryReading,
   type BatteryStatus,
   alertDuration,
   watchBattery,
@@ -22,13 +21,14 @@ import { ClockView } from "./clock";
 import { Dropdown } from "./dropdown";
 import { type HitShape, layoutRect, trackHitArea, withMargin } from "./hitArea";
 import { quitIsland } from "./island";
-import { type InstalledApp, loadInstalledApps, openStartMenu, setLauncherFocus } from "./launcher";
+import { type InstalledApp, loadInstalledApps, setLauncherFocus } from "./launcher";
 import { LAUNCHER, LauncherView } from "./launcherView";
 import { LEVEL_DURATION, type Level, watchLevels } from "./level";
 import { LevelView } from "./levelView";
 import { type MediaCommand, type NowPlaying, sendMediaCommand, watchMedia } from "./media";
 import { animate, installEasings, kick, onMotionFrame } from "./motion";
 import { updateNotches } from "./notch";
+import { NotificationsView } from "./notificationsView";
 import { NowPlayingView } from "./nowPlaying";
 import { ParticleView } from "./particleView";
 import { PopupSlot } from "./popup";
@@ -41,6 +41,7 @@ import {
   watchPrivacy,
 } from "./privacy";
 import { PrivacyView } from "./privacyView";
+import { QuickView } from "./quickView";
 import {
   DEFAULT_SETTINGS,
   type Settings,
@@ -48,8 +49,10 @@ import {
   openSettings,
   watchSettings,
 } from "./settings";
-import { type ShellPanel, type StatusPayload, openPanel, watchStatus } from "./status";
+import { StartMenu } from "./startMenu";
+import { type StatusPayload, watchStatus } from "./status";
 import { StatusView } from "./statusView";
+import { logFailure, systemCalls, watchTray } from "./system";
 import { type ThemePayload, ThemeView, loadTheme, watchDay } from "./theme";
 import {
   NO_TIMER,
@@ -85,13 +88,28 @@ const tip = byId("tip");
 const clockButton = byId("clock");
 const trayButton = byId("tray");
 const langButton = byId("lang");
+const statusButton = byId("status");
 const startButton = byId("start");
 const mediaSlot = byId("media");
 const timerSlot = byId("timer");
 const popupSlot = byId("popup");
 const particleCanvas = byId("particles");
 
-if (line && host && row && drop && tip && clockButton && startButton && mediaSlot && timerSlot && popupSlot) {
+if (
+  line &&
+  host &&
+  row &&
+  drop &&
+  tip &&
+  clockButton &&
+  trayButton &&
+  langButton &&
+  statusButton &&
+  startButton &&
+  mediaSlot &&
+  timerSlot &&
+  popupSlot
+) {
   installEasings();
   const theme = new ThemeView();
   const particles =
@@ -109,7 +127,7 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
   let onTimerCommand: (command: TimerCommand) => void = sendTimerCommand;
   let loadIcon: (app: string) => Promise<string | null> = loadAppIcon;
   let loadInstalled: () => Promise<InstalledApp[]> = loadInstalledApps;
-  let onPanel: (panel: ShellPanel) => void = openPanel;
+  const calls = systemCalls();
 
   // Only what is drawn catches the mouse: the line, an open dropdown and
   // the tooltip, each with room for its shadow.
@@ -172,33 +190,46 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
     icons,
     dropdown,
     onPreviewsChange: refreshPreviews,
+    loadRecent: (app) => calls.recentFiles(app),
+    onRecent: (path) => {
+      calls.openRecent(path).catch(logFailure("open_recent"));
+    },
   });
+  const startMenu = new StartMenu(startButton, dropdown, calls);
   new LauncherView(startButton, {
     dropdown,
     icons,
     loadApps: () => loadInstalled(),
     onLaunch: (app) => onAppsCommand({ type: "launch", app }),
     onFocus: setLauncherFocus,
-    onStartMenu: openStartMenu,
+    onMenu: () => startMenu.open(),
   });
-  let batteryReading: BatteryReading | null = null;
-  const clock = new ClockView(clockButton, {
+  const quick = new QuickView(statusButton, dropdown, calls);
+  const notifications = new NotificationsView(
+    calls,
+    (tool) => {
+      dropdown.close();
+      calls.openTool(tool).catch(logFailure("open_tool"));
+    },
+    () => dropdown.close(),
+  );
+  new ClockView(clockButton, {
     dropdown,
     onTimerCommand: (command) => onTimerCommand(command),
-    onPanel: (panel) => onPanel(panel),
+    notifications,
+    onQuickSettings: (anchor) => quick.toggle(anchor),
+    needsQuickSettings: () => !quick.reachable,
     onSettings: openSettings,
     onQuit: quitIsland,
-    tiles: () => statusView.tiles(batteryReading),
   });
   const nowPlaying = new NowPlayingView(mediaSlot, (command) => onMediaCommand(command));
   const timerView = new TimerActivityView(timerSlot, (command) => onTimerCommand(command));
-  // The marks beside the clock, in the taskbar's order.
-  const privacy = new PrivacyView(clock.status);
-  const statusView = new StatusView(clock.status);
-  const battery = new BatteryView(clock.status);
+  // The status marks, in the taskbar's order.
+  const privacy = new PrivacyView(statusButton);
+  const statusView = new StatusView(statusButton);
+  const battery = new BatteryView(statusButton);
   // The hidden icons and the input language, before the clock.
-  const tray =
-    trayButton && langButton ? new TrayView(trayButton, langButton, (panel) => onPanel(panel)) : null;
+  const tray = new TrayView(trayButton, langButton, dropdown, calls);
   const levels = new LevelView();
   // A click on a popup closes it; on an app asking for attention it also
   // switches to that app.
@@ -298,9 +329,8 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
 
   const showBattery = (status: BatteryStatus, alert: BatteryAlert | null): void => {
     battery.setReading(status.battery);
-    batteryReading = status.battery;
+    quick.setBattery(status.battery);
     theme.setActive("charging", status.battery?.charging === true);
-    clock.refresh();
     tooltip.refresh();
     if (alert !== null && status.battery !== null && shows("battery")) {
       battery.setAlert(alert);
@@ -310,13 +340,15 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
 
   const showStatus = (status: StatusPayload): void => {
     statusView.set(status);
-    tray?.setLanguage(status.language);
-    clock.refresh();
+    quick.setStatus(status);
+    tray.setLanguage(status.language);
     tooltip.refresh();
   };
 
   const showLevel = (level: Level): void => {
-    if (!shows("levels")) {
+    quick.setLevel(level);
+    // The quick settings have sliders that show it.
+    if (!shows("levels") || quick.isOpen) {
       return;
     }
     levels.render(level);
@@ -399,7 +431,7 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
     renderPrivacy();
     battery.setShown(next.show.battery);
     statusView.setShown(next.show.status);
-    tray?.setShown(next.show.hiddenIcons, next.show.language);
+    tray.setShown(next.show.hiddenIcons, next.show.language);
     const item = popup.kind === null ? undefined : POPUPS[popup.kind];
     if (item !== undefined && !next.show[item]) {
       popup.dismiss();
@@ -442,6 +474,9 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
   watchStatus(showStatus).catch((err: unknown) => {
     console.error("failed to watch the network and sound", err);
   });
+  watchTray((icons) => tray.setIcons(icons)).catch((err: unknown) => {
+    console.error("failed to watch the tray", err);
+  });
   watchLevels(showLevel).catch((err: unknown) => {
     console.error("failed to watch volume and brightness", err);
   });
@@ -474,14 +509,18 @@ if (line && host && row && drop && tip && clockButton && startButton && mediaSlo
     void import("./batteryDemo").then(({ startBatteryDemo }) => {
       startBatteryDemo(showBattery);
     });
-    void Promise.all([import("./levelDemo"), import("./statusDemo")]).then(
-      ([{ startLevelDemo }, { startStatusDemo }]) => {
+    void Promise.all([
+      import("./levelDemo"),
+      import("./statusDemo"),
+      import("./systemDemo"),
+    ]).then(
+      ([{ startLevelDemo }, { startStatusDemo }, { startSystemDemo }]) => {
         const demo = startStatusDemo(showStatus);
-        onPanel = demo.onPanel;
         startLevelDemo((level) => {
           showLevel(level);
           demo.onLevel(level);
         });
+        startSystemDemo(calls, demo, (icons) => tray.setIcons(icons));
       },
     );
     void import("./themeDemo").then(({ startThemeDemo }) => {
