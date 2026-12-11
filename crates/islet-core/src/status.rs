@@ -1,5 +1,4 @@
-//! Status: the network, sound and input language marks beside the clock,
-//! and the Windows panels the island opens.
+//! Status: the network, sound and input language marks beside the clock.
 //!
 //! The Windows layer reads the network connection, the master volume and
 //! the input language and hands a [`NetworkReading`], a [`SoundReading`]
@@ -7,15 +6,12 @@
 //! when it changes. The battery has its own
 //! module, since it also pops up the island.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::level::{Level, LevelKind};
 
 /// The most signal bars Windows reports for a wireless connection.
 pub const MAX_BARS: u8 = 5;
-
-/// The first Windows 11 build. Earlier builds are Windows 10.
-pub const WINDOWS_11_BUILD: u32 = 22_000;
 
 /// How the PC reaches the network.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -147,54 +143,16 @@ impl InputLanguage {
     }
 }
 
-/// A Windows panel the island opens for the user.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// An input language the user can switch to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub enum ShellPanel {
-    Start,
-    /// Wi-Fi, sound and the other toggles.
-    QuickSettings,
-    /// The notification center with the calendar.
-    Notifications,
-    /// The tray's hidden icons: the flyout behind the taskbar's chevron.
-    HiddenIcons,
-    /// The input language switcher, which also moves to the next
-    /// language.
-    InputSwitcher,
-}
-
-/// The keys pressed with the Windows key to open a panel.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShellShortcut {
-    /// The Windows key alone.
-    WinKey,
-    /// The Windows key with this key, such as `'A'` or `' '`.
-    WinPlus(char),
-    /// The Windows key with this letter, which moves the keyboard focus to
-    /// the taskbar, then Enter once the taskbar has it, which presses the
-    /// focused button.
-    WinPlusThenEnter(char),
-}
-
-impl ShellPanel {
-    /// The shortcut that opens the panel on Windows `build`.
-    ///
-    /// Windows 11 has a key for each panel. Windows 10 keeps both in the
-    /// Action Center (Windows+A), and Windows+N there can start another
-    /// app instead, so both panels open the Action Center.
-    #[must_use]
-    pub fn shortcut(self, build: u32) -> ShellShortcut {
-        match self {
-            Self::Start => ShellShortcut::WinKey,
-            Self::QuickSettings => ShellShortcut::WinPlus('A'),
-            Self::Notifications if build >= WINDOWS_11_BUILD => ShellShortcut::WinPlus('N'),
-            Self::Notifications => ShellShortcut::WinPlus('A'),
-            // Windows+B focuses the first button of the notification area,
-            // the chevron for the hidden icons.
-            Self::HiddenIcons => ShellShortcut::WinPlusThenEnter('B'),
-            Self::InputSwitcher => ShellShortcut::WinPlus(' '),
-        }
-    }
+pub struct InputChoice {
+    /// Which keyboard layout it is.
+    pub id: u32,
+    #[serde(flatten)]
+    pub language: InputLanguage,
+    /// Whether the window in front uses it.
+    pub active: bool,
 }
 
 #[cfg(test)]
@@ -235,44 +193,6 @@ mod tests {
     }
 
     #[test]
-    fn picks_the_shortcut_for_each_windows() {
-        let win10 = 19_045;
-        let win11 = 26_100;
-        assert_eq!(ShellPanel::Start.shortcut(win10), ShellShortcut::WinKey);
-        assert_eq!(
-            ShellPanel::QuickSettings.shortcut(win11),
-            ShellShortcut::WinPlus('A')
-        );
-        assert_eq!(
-            ShellPanel::Notifications.shortcut(win11),
-            ShellShortcut::WinPlus('N')
-        );
-        assert_eq!(
-            ShellPanel::Notifications.shortcut(win10),
-            ShellShortcut::WinPlus('A')
-        );
-        // An unknown build counts as Windows 10, the safe choice.
-        assert_eq!(
-            ShellPanel::Notifications.shortcut(0),
-            ShellShortcut::WinPlus('A')
-        );
-    }
-
-    #[test]
-    fn opens_the_tray_and_the_language_switcher() {
-        for build in [19_045, 26_100] {
-            assert_eq!(
-                ShellPanel::HiddenIcons.shortcut(build),
-                ShellShortcut::WinPlusThenEnter('B')
-            );
-            assert_eq!(
-                ShellPanel::InputSwitcher.shortcut(build),
-                ShellShortcut::WinPlus(' ')
-            );
-        }
-    }
-
-    #[test]
     fn names_the_input_language() {
         assert_eq!(
             InputLanguage::new("eng", "English (United States)", "en-US"),
@@ -301,10 +221,6 @@ mod tests {
             json,
             serde_json::json!({"connection": "wifi", "internet": false, "bars": 3, "name": "Home"})
         );
-        let panel: ShellPanel = serde_json::from_str("\"quickSettings\"").expect("deserialize");
-        assert_eq!(panel, ShellPanel::QuickSettings);
-        let panel: ShellPanel = serde_json::from_str("\"hiddenIcons\"").expect("deserialize");
-        assert_eq!(panel, ShellPanel::HiddenIcons);
         let language = InputLanguage::new("ukr", "Ukrainian (Ukraine)", "uk-UA");
         assert_eq!(
             serde_json::to_value(language).expect("serialize"),

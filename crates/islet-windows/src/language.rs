@@ -15,13 +15,16 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::Duration;
 
-use islet_core::status::InputLanguage;
+use islet_core::status::{InputChoice, InputLanguage};
+use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::Globalization::{
     GetLocaleInfoEx, LCIDToLocaleName, LOCALE_ALLOW_NEUTRAL_NAMES, LOCALE_SISO639LANGNAME2,
     LOCALE_SLOCALIZEDDISPLAYNAME,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardLayoutList};
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardLayoutList, HKL};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetForegroundWindow, GetWindowThreadProcessId, PostMessageW, WM_INPUTLANGCHANGEREQUEST,
+};
 use windows::core::PCWSTR;
 
 /// How often the language is read. Fast enough that the mark follows a
@@ -36,6 +39,10 @@ const MAX_LOCALE_NAME: usize = 85;
 pub enum LanguageError {
     #[error("failed to start the language thread")]
     Thread(#[source] std::io::Error),
+    #[error("the input language is not installed")]
+    Unknown,
+    #[error("the window in front does not switch its input language")]
+    Refused(#[source] windows::core::Error),
 }
 
 /// Watches the input language of the window in front.
@@ -107,6 +114,60 @@ fn read_language_id() -> Option<u16> {
 fn layout_count() -> i32 {
     // SAFETY: with no buffer the call only counts.
     unsafe { GetKeyboardLayoutList(None) }
+}
+
+/// The input languages the user can switch to, in Windows' order.
+#[must_use]
+pub fn choices() -> Vec<InputChoice> {
+    // SAFETY: with no buffer the call only counts; then it writes at most
+    // the length of the buffer. The queries about the window in front
+    // take plain numbers.
+    let (layouts, active) = unsafe {
+        let mut layouts = vec![HKL::default(); usize::try_from(layout_count()).unwrap_or(0)];
+        let count = GetKeyboardLayoutList(Some(&mut layouts));
+        layouts.truncate(usize::try_from(count).unwrap_or(0));
+        let thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
+        (layouts, GetKeyboardLayout(thread))
+    };
+    layouts
+        .into_iter()
+        .filter_map(|layout| {
+            Some(InputChoice {
+                id: layout_id(layout),
+                language: describe(u16::try_from(layout.0 as usize & 0xFFFF).ok()?)?,
+                active: layout == active,
+            })
+        })
+        .collect()
+}
+
+/// Layout handles use only their low 32 bits, sign-extended.
+fn layout_id(layout: HKL) -> u32 {
+    u32::try_from(layout.0 as usize & 0xFFFF_FFFF).unwrap_or(0)
+}
+
+/// Asks the window in front to switch to the input language `id`, one of
+/// [`choices`]. This is what Windows' own switcher does.
+///
+/// # Errors
+///
+/// Returns an error if there is no such language, or the window runs with
+/// higher rights than Islet.
+pub fn switch_to(id: u32) -> Result<(), LanguageError> {
+    if !choices().iter().any(|choice| choice.id == id) {
+        return Err(LanguageError::Unknown);
+    }
+    // SAFETY: posting plain numbers to the window in front. If it is gone
+    // the call fails.
+    unsafe {
+        PostMessageW(
+            Some(GetForegroundWindow()),
+            WM_INPUTLANGCHANGEREQUEST,
+            WPARAM(0),
+            LPARAM(id.cast_signed() as isize),
+        )
+    }
+    .map_err(LanguageError::Refused)
 }
 
 /// The code and name Windows has for language `id`.

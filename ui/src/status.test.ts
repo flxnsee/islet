@@ -8,7 +8,6 @@ import {
   describeSound,
   signalLevel,
   soundWaves,
-  statusTiles,
 } from "./status";
 
 const wifi = (bars: number | null, internet = true): NetworkReading => ({
@@ -91,27 +90,5 @@ describe("sound", () => {
   it("describes the volume", () => {
     expect(describeSound({ percent: 40, muted: false })).toBe("Volume 40%");
     expect(describeSound({ percent: 40, muted: true })).toBe("Muted");
-  });
-});
-
-describe("statusTiles", () => {
-  it("lists network, sound and battery", () => {
-    const tiles = statusTiles(wifi(5), { percent: 40, muted: false }, {
-      percent: 80,
-      pluggedIn: true,
-      charging: true,
-    });
-    expect(tiles).toEqual([
-      { kind: "network", title: "Lighthouse", detail: "Connected" },
-      { kind: "sound", title: "40%", detail: "Sound" },
-      { kind: "battery", title: "80%", detail: "Charging" },
-    ]);
-  });
-
-  it("leaves out what is not known", () => {
-    expect(statusTiles(null, null, null)).toEqual([]);
-    expect(statusTiles(null, { percent: 0, muted: true }, null)).toEqual([
-      { kind: "sound", title: "Muted", detail: "Sound" },
-    ]);
   });
 });

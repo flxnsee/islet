@@ -49,7 +49,16 @@ enum Message {
         muted: bool,
     },
     DefaultDeviceChanged,
+    Set(VolumeChange),
     Shutdown,
+}
+
+/// A change to the volume.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VolumeChange {
+    /// Sets the level, from 0 to 100. Above 0 it also ends muting.
+    Percent(u8),
+    Mute(bool),
 }
 
 /// What the volume watcher reports.
@@ -110,6 +119,15 @@ impl VolumeWatcher {
             .map_err(VolumeError::Thread)?;
         ready_rx.recv().map_err(|_| VolumeError::Stopped)??;
         Ok(Self { tx })
+    }
+}
+
+impl VolumeWatcher {
+    /// Changes the volume of the default output, if there is one. The
+    /// change is reported like one made anywhere else.
+    pub fn set(&self, change: VolumeChange) {
+        // The worker is gone only while shutting down; nothing to do then.
+        let _ = self.tx.send(Message::Set(change));
     }
 }
 
@@ -217,6 +235,27 @@ impl Endpoint {
     }
 }
 
+impl Endpoint {
+    fn set(&self, change: VolumeChange) -> windows::core::Result<()> {
+        // SAFETY: plain COM setters on a live object. The event context
+        // may be left out.
+        unsafe {
+            match change {
+                VolumeChange::Percent(percent) => {
+                    let scalar = f32::from(percent.min(100)) / 100.0;
+                    self.volume
+                        .SetMasterVolumeLevelScalar(scalar, std::ptr::null())?;
+                    if percent > 0 && self.volume.GetMute()?.as_bool() {
+                        self.volume.SetMute(false, std::ptr::null())?;
+                    }
+                    Ok(())
+                }
+                VolumeChange::Mute(on) => self.volume.SetMute(on, std::ptr::null()),
+            }
+        }
+    }
+}
+
 impl Drop for Endpoint {
     fn drop(&mut self) {
         // SAFETY: `callback` was registered with this endpoint in `attach`.
@@ -307,10 +346,12 @@ fn run(
         // Take everything that queued up meanwhile and keep the latest.
         let mut device_changed = false;
         let mut latest = None;
+        let mut wanted = None;
         for message in std::iter::once(first).chain(rx.try_iter()) {
             match message {
                 Message::Shutdown => return,
                 Message::DefaultDeviceChanged => device_changed = true,
+                Message::Set(change) => wanted = Some(change),
                 Message::Volume {
                     generation: from,
                     scalar,
@@ -321,6 +362,12 @@ fn run(
             }
         }
 
+        if let Some(change) = wanted
+            && let Some(endpoint) = &endpoint
+            && let Err(err) = endpoint.set(change)
+        {
+            tracing::warn!(error = %err, ?change, "the volume did not change");
+        }
         if device_changed {
             // Release the old subscription before taking the new one.
             drop(endpoint.take());

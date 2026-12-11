@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Islet: taskbar panels prototype</title>
+<!-- The island's own look, so the prototype cannot drift from it. -->
+<link rel="stylesheet" href="../../ui/src/style.css" />
+<style>
+/* ---------- The panels: what style.css would gain ---------- */
+
+/* Hidden icons */
+.tray-icons { display: grid; grid-template-columns: repeat(5, 38px); gap: 2px; justify-content: center; }
+.tray-icon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; transition: background-color 0.2s ease; }
+.tray-icon:hover { background: var(--surface-2); }
+.tray-icon .app-art { width: 20px; height: 20px; }
+.tray-icon:hover .app-art { transform: translateY(-1.5px) scale(1.08); }
+
+/* Small captions between groups of rows */
+.cap-row { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 10px; color: var(--ink-2); font-size: 11.5px; }
+.cap-row span { flex: 1; }
+.cap-row button { height: 24px; padding: 0 9px; border-radius: 12px; }
+.cap-row button:hover { background: var(--surface-2); color: var(--ink); }
+
+/* Input languages */
+.li .code { flex: none; width: 34px; color: var(--ink-2); font-size: 11px; font-weight: 600; letter-spacing: 0.05em; }
+.li.is-on .t { font-weight: 600; }
+.li.is-on .code { color: var(--accent); }
+.li .end { flex: none; padding-right: 8px; color: var(--ink-2); font-size: 11.5px; }
+
+/* Quick settings */
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 2px 2px 6px; }
+.toggle { display: flex; align-items: center; gap: 9px; min-width: 0; height: 46px; padding: 0 10px; border-radius: 14px; background: var(--surface-2); color: var(--ink-2); text-align: left; transition: background-color 0.25s ease, color 0.25s ease, transform var(--pop-ms) var(--pop); }
+.toggle .i { flex: none; }
+.toggle > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.toggle b { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 600; }
+.toggle.is-on { background: var(--tb); color: var(--ti); }
+.toggle:hover { transform: translateY(-1px); }
+.toggle:active { transform: scale(0.96); transition-duration: 0.1s; }
+
+.slide { display: flex; align-items: center; gap: 4px; height: 38px; padding: 0 12px 0 2px; }
+.slide > button { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: var(--ink-2); }
+.slide > button:hover { background: var(--surface-2); color: var(--ink); }
+.slide input { flex: 1; min-width: 0; height: 20px; margin: 0; appearance: none; background: none; }
+.slide input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--at, 50%), var(--surface-2) var(--at, 50%)); }
+.slide input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 3px solid var(--surface); border-radius: 50%; background: var(--accent); box-shadow: 0 1px 3px rgb(70 60 120 / 30%); transition: transform var(--pop-ms) var(--pop); }
+.slide input::-webkit-slider-thumb:hover { transform: scale(1.15); }
+.slide .num { flex: none; width: 24px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Calendar */
+.cal { padding: 0 8px 6px; }
+.cal-head { display: flex; align-items: center; height: 32px; }
+.cal-head b { flex: 1; padding-left: 2px; font-weight: 600; }
+.cal-head button { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; color: var(--ink-2); }
+.cal-head button:hover { background: var(--surface-2); color: var(--ink); }
+.cal-head .i { width: 14px; height: 14px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.cal-grid span { height: 27px; line-height: 27px; }
+.cal-grid .wd { color: var(--ink-2); font-size: 11px; }
+.cal-grid .out { color: var(--ink-3); }
+.cal-grid .now { position: relative; z-index: 0; color: var(--ti); font-weight: 600; }
+.cal-grid .now::before { content: ""; position: absolute; inset: 0; z-index: -1; width: 27px; margin: auto; border-radius: 50%; background: var(--tb); }
+
+/* Notifications */
+.note { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 10px; padding: 7px 34px 7px 10px; border-radius: 12px; white-space: normal; transition: background-color 0.15s ease; }
+.note:hover { background: var(--surface-2); }
+.note .app-art { width: 18px; height: 18px; margin-top: 1px; }
+.note b, .note p { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; margin: 0; }
+.note b { font-weight: 600; }
+.note p { color: var(--ink-2); font-size: 12px; -webkit-line-clamp: 2; }
+.note .x { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; color: var(--ink-3); opacity: 0; }
+.note:hover .x { opacity: 1; }
+.note .x:hover { background: var(--surface); color: var(--ink); }
+.note .x .i { width: 12px; height: 12px; }
+
+/* Power */
+.power { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px; }
+.power button { display: grid; justify-items: center; gap: 4px; padding: 9px 4px 7px; border-radius: 12px; color: var(--ink-2); font-size: 11.5px; transition: background-color 0.2s ease, color 0.2s ease; }
+.power button:hover { background: var(--surface-2); color: var(--ink); }
+.power button.is-sure { background: var(--tb); color: var(--ti); font-weight: 600; }
+.li > .i { flex: none; width: 16px; height: 16px; color: var(--ink-2); }
+.rule { height: 1px; margin: 5px 4px; background: var(--surface-2); }
+
+/* ---------- The page ---------- */
+
+html { overflow: auto; }
+body { overflow: auto; height: auto; min-height: 100%; background: linear-gradient(160deg, #dfe6f0, #ebe8ef 55%, #f1e6dc); }
+.board { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 28px 26px; max-width: 1240px; margin: 92px auto 40px; padding: 0 20px; }
+figure { margin: 0; }
+figcaption { margin: 0 0 9px 8px; color: #6d6a85; font-size: 12px; }
+.board .drop { position: static; display: block; max-height: none; max-width: none; width: var(--w); }
+.line { max-width: none; }
+.dot { width: 22px; height: 22px; border-radius: 7px; background: var(--c); }
+.app-art.dot { width: 18px; height: 18px; border-radius: 6px; }
+.tray-icon .dot { width: 18px; height: 18px; }
+@media (prefers-color-scheme: dark) {
+  body { background: linear-gradient(160deg, #171b26, #232637 55%, #2c2838); }
+  figcaption { color: #a7a3bd; }
+}
+</style>
+</head>
+<body>
+<div class="host"><div class="line" id="line"></div></div>
+<main class="board" id="board"></main>
+<script type="module">
+const P = {
+  start: '<rect x="4.5" y="4.5" width="6.5" height="6.5" rx="2"/><rect x="13" y="4.5" width="6.5" height="6.5" rx="2"/><rect x="4.5" y="13" width="6.5" height="6.5" rx="2"/><rect x="13" y="13" width="6.5" height="6.5" rx="2"/>',
+  up: '<path d="M7 14.5l5-5 5 5"/>', left: '<path d="M14.5 7l-5 5 5 5"/>', right: '<path d="M9.5 7l5 5-5 5"/>',
+  close: '<path d="M7 7l10 10M17 7L7 17"/>',
+  wifi: '<circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/><path d="M8.5 15.5a5 5 0 0 1 7 0M5.6 12.6a9 9 0 0 1 12.8 0M2.8 9.8a13 13 0 0 1 18.4 0"/>',
+  blue: '<path d="M7 7.5l10 9-5 4v-17l5 4-10 9"/>',
+  speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9.5a3.5 3.5 0 0 1 0 5M17.8 7.2a7 7 0 0 1 0 9.6"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/>',
+  battery: '<rect x="2" y="7" width="18" height="10" rx="3.2"/><path d="M22.5 10.5v3"/><rect x="4.6" y="9.6" width="9" height="4.8" rx="1.4" fill="currentColor" stroke="none"/>',
+  plane: '<path d="M12 3.5c1 0 1.5 1 1.5 2.5v4l7 4v2l-7-2v4l2 1.5v1.5l-3.5-1-3.5 1v-1.5l2-1.5v-4l-7 2v-2l7-4V6c0-1.500.5-2.500 1.500-2.500z"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/>',
+  lock: '<rect x="5.5" y="11" width="13" height="9" rx="2.5"/><path d="M8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>',
+  moon: '<path d="M19 14.500A7.500 7.500 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z"/>',
+  again: '<path d="M18.500 8.500A7.500 7.500 0 1 0 19.500 13M19 4.500v4.500h-4.500"/>',
+  power: '<path d="M12 3.500v8M7 6.500a7.500 7.500 0 1 0 10 0"/>',
+  desk: '<rect x="3.500" y="4.500" width="17" height="11" rx="2.500"/><path d="M9 19.500h6M12 15.500v4"/>',
+  views: '<rect x="3.500" y="6" width="10" height="12" rx="2.500"/><path d="M17 7.500h1a2.500 2.500 0 0 1 2.500 2.500v4a2.500 2.500 0 0 1-2.500 2.500h-1"/>',
+  folder: '<path d="M4 8a2 2 0 0 1 2-2h3.500l2 2H18a2 2 0 0 1 2 2v6.500a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
+  pulse: '<path d="M3.500 12.500h4l2.500-6 4 11 2.500-5h4"/>',
+  file: '<path d="M7 4h6.500L18 8.500V18a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>',
+};
+const i = (n) => `<svg class="i" viewBox="0 0 24 24">${P[n]}</svg>`;
+const C = ["#f3a6b6", "#8fc7e8", "#9fd8b4", "#f2c879", "#b9a6ee", "#f0a884", "#7fb6d9", "#c7d98a"];
+const dot = (n) => `<div class="app-art dot" style="--c:${C[n % C.length]}"></div>`;
+
+document.getElementById("line").innerHTML =
+  `<button class="start">${i("start")}</button><span class="sep"></span><div class="row">` +
+  [0, 1, 2, 3, 4].map((n) => `<button class="app is-running"><div class="app-art dot" style="--c:${C[n]}"></div><i class="run"></i></button>`).join("") +
+  `</div><span class="sep"></span><button class="tray">${i("up")}</button><button class="lang"><b>ENG</b></button>` +
+  `<button class="clock"><b class="time">10:24</b></button><button class="clock" style="margin-left:0"><span class="status">${i("wifi")}${i("speaker")}${i("battery")}</span></button>`;
+
+const li = (icon, text, end = "", cls = "") =>
+  `<button class="li ${cls}">${icon}<span class="t">${text}</span>${end ? `<span class="end">${end}</span>` : ""}</button>`;
+const slide = (icon, value) =>
+  `<div class="slide"><button>${i(icon)}</button><input type="range" value="${value}"><span class="num">${value}</span></div>`;
+const toggle = (icon, title, sub, tint, on) =>
+  `<button class="toggle ${on ? "is-on" : ""}" data-tint="${tint}">${i(icon)}<span><b>${title}</b>${sub}</span></button>`;
+const note = (n, title, text) =>
+  `<div class="note">${dot(n)}<div><b>${title}</b><p>${text}</p></div><button class="x">${i("close")}</button></div>`;
+const days = [...Array(35).keys()].map((n) => n - 0);
+const cal =
+  `<div class="cal"><div class="cal-head"><b>December 2026</b><button>${i("left")}</button><button>${i("right")}</button></div><div class="cal-grid">` +
+  ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<span class="wd">${d}</span>`).join("") +
+  days.map((n) => (n < 1 ? `<span class="out">30</span>` : n > 31 ? `<span class="out">${n - 31}</span>` : `<span class="${n === 11 ? "now" : ""}" data-tint="lilac">${n}</span>`)).join("") +
+  `</div></div>`;
+const timers = `<div class="presets">${[["5", "min", "butter"], ["15", "min", "butter"], ["Focus", "pomodoro", "rose"], ["0:00", "stopwatch", "sky"]].map(([v, c, t]) => `<button class="preset" data-tint="${t}"><b>${v}</b>${c}</button>`).join("")}</div>`;
+
+const panels = [
+  ["Arrow: hidden icons", 216, `<div class="tray-icons">${[0, 1, 2, 3, 4, 5, 6].map((n) => `<button class="tray-icon">${dot(n)}</button>`).join("")}</div>`],
+  ["Language", 240, li('<span class="code">ENG</span>', "English (United States)", "", "is-on") + li('<span class="code">UKR</span>', "Ukrainian (Ukraine)")],
+  ["Wi-Fi, sound and battery: quick settings", 300,
+    `<div class="toggles">${toggle("wifi", "Lighthouse", "Connected", "sky", true)}${toggle("blue", "Bluetooth", "On", "lilac", true)}${toggle("plane", "Airplane mode", "Off", "apricot", false)}${toggle("battery", "72%", "On battery", "mint", false)}</div>` +
+    slide("speaker", 64) + slide("sun", 80) +
+    `<div class="actions"><button>${i("gear")}Windows settings</button></div>`],
+  ["Wi-Fi: networks", 300,
+    `<div class="cap-row"><button style="padding:0 6px">${i("left")}</button><span>Networks</span><button>More</button></div>` +
+    li(i("wifi"), "Lighthouse", "Connected", "is-on") + li(i("wifi"), "Cafe Guest", "Saved") + li(i("wifi"), "Neighbour 5G", "Locked")],
+  ["Time: calendar, timers, notifications", 300,
+    `<div class="date"><div><b>Friday</b><span>December 11, 2026</span></div><button class="gear">${i("gear")}</button></div>` + cal + timers +
+    `<div class="cap-row" style="margin-top:6px"><span>Notifications</span><button>Clear all</button></div>` +
+    note(2, "Olena", "Are we still on for tomorrow at seven?") + note(3, "Build finished", "All 214 checks passed.") +
+    `<div class="actions"><button class="quit">${i("power")}Quit Islet</button></div>`],
+  ["Start, right click", 240,
+    li(i("desk"), "Show desktop") + li(i("views"), "Task view") + li(i("folder"), "File Explorer") + li(i("pulse"), "Task Manager") + li(i("gear"), "Windows settings") +
+    `<div class="rule"></div><div class="power"><button>${i("lock")}Lock</button><button>${i("moon")}Sleep</button><button class="is-sure" data-tint="rose">${i("again")}Sure?</button><button>${i("power")}Shut down</button></div>`],
+  ["App, right click: recent files", 250,
+    `<div class="cap-row"><span>Recent</span></div>` + li(i("file"), "Budget 2026.xlsx") + li(i("file"), "Trip plan.xlsx") +
+    `<div class="actions"><button>New window</button><button>Unpin</button></div>`],
+];
+document.getElementById("board").innerHTML = panels
+  .map(([name, w, html]) => `<figure><figcaption>${name}</figcaption><div class="drop on" style="--w:${w}px">${html}</div></figure>`)
+  .join("");
+
+for (const input of document.querySelectorAll(".slide input")) {
+  const show = () => {
+    input.style.setProperty("--at", `${input.value}%`);
+    input.nextElementSibling.textContent = input.value;
+  };
+  input.addEventListener("input", show);
+  show();
+}
+for (const button of document.querySelectorAll(".toggle")) {
+  button.addEventListener("click", () => button.classList.toggle("is-on"));
+}
+</script>
+</body>
+</html>

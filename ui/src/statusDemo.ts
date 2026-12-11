@@ -2,13 +2,12 @@ import type { Level } from "./level";
 import type {
   InputLanguage,
   NetworkReading,
-  ShellPanel,
   SoundReading,
   StatusPayload,
 } from "./status";
 
-/** The input languages `l` and a click on the language step through. */
-const LANGUAGES: (InputLanguage | null)[] = [
+/** The input languages `l` steps through. */
+export const LANGUAGES: (InputLanguage | null)[] = [
   { code: "ENG", name: "English (United States)" },
   { code: "UKR", name: "Ukrainian (Ukraine)" },
   { code: "DEU", name: "German (Germany)" },
@@ -27,8 +26,10 @@ const NETWORKS: NetworkReading[] = [
 
 /** What the demo hands back to the island. */
 export interface StatusDemo {
-  /** Logs the panel instead of opening it. */
-  onPanel: (panel: ShellPanel) => void;
+  /** Sets the volume or mutes, as the quick settings do. */
+  setSound: (change: Partial<SoundReading>) => void;
+  /** Switches to the language with this code. */
+  setLanguage: (code: string) => void;
   /** Follows the volume demo, so the sound mark moves with the popup. */
   onLevel: (level: Level) => void;
 }
@@ -40,7 +41,7 @@ export interface StatusDemo {
  * - `i` steps through Wi-Fi, weak Wi-Fi, no internet, Ethernet, cellular
  *   and offline
  * - `l` steps through input languages, and none, as with one keyboard
- *   layout; a click on the language moves to the next one with a layout
+ *   layout
  * - the volume keys of the level demo move the sound mark
  */
 export function startStatusDemo(show: (status: StatusPayload) => void): StatusDemo {
@@ -74,13 +75,13 @@ export function startStatusDemo(show: (status: StatusPayload) => void): StatusDe
 
   emit();
   return {
-    onPanel: (panel) => {
-      console.info("open panel", panel);
-      if (panel === "inputSwitcher") {
-        // Windows moves among the languages that have a layout.
-        language = (language + 1) % (LANGUAGES.length - 1);
-        emit();
-      }
+    setSound: (change) => {
+      sound = { ...sound, ...change };
+      emit();
+    },
+    setLanguage: (code) => {
+      language = LANGUAGES.findIndex((entry) => entry?.code === code);
+      emit();
     },
     onLevel: (level) => {
       if (level.kind === "volume") {

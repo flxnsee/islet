@@ -24,6 +24,7 @@ use std::thread;
 use islet_core::apps::{AppKey, AppsCommand, RunningApp, RunningApps, WindowId};
 use islet_core::launcher::{self, InstalledApp};
 use islet_core::pins::{Pin, PinStore, PinnedApp, Pins};
+use islet_core::system::RecentFile;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -38,7 +39,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::w;
 
-use crate::apps::{AppSource, WindowLister, app_icon, foreground_window, launch, perform};
+use crate::apps::{
+    AppSource, WindowLister, app_icon, foreground_window, launch, perform, recent_files,
+};
 use crate::launcher::{LauncherError, apps_folder};
 
 /// How long to wait for more events after the first one before listing
@@ -87,6 +90,7 @@ enum Request {
     Command(AppsCommand),
     Icon(AppKey, Sender<Option<String>>),
     Installed(Sender<Result<Vec<InstalledApp>, LauncherError>>),
+    Recent(AppKey, Sender<Vec<RecentFile>>),
 }
 
 /// Follows running apps and acts on their windows.
@@ -168,6 +172,18 @@ impl AppsWatcher {
             .recv()
             .map_err(|_| AppsError::Stopped)?
             .map_err(AppsError::Installed)
+    }
+
+    /// The files the user opened lately in `app`. Blocks while the worker
+    /// thread reads them.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the worker thread has stopped.
+    pub fn recent(&self, app: AppKey) -> Result<Vec<RecentFile>, AppsError> {
+        let (reply_tx, reply_rx) = mpsc::channel();
+        self.request(Request::Recent(app, reply_tx))?;
+        reply_rx.recv().map_err(|_| AppsError::Stopped)
     }
 
     fn request(&self, request: Request) -> Result<(), AppsError> {
@@ -380,6 +396,13 @@ impl<F: Fn(AppsChange)> Worker<F> {
             }
             Request::Installed(reply) => {
                 let _ = reply.send(self.read_installed());
+            }
+            Request::Recent(app, reply) => {
+                let files = self
+                    .source(&app)
+                    .and_then(|source| source.aumid)
+                    .map_or_else(Vec::new, |aumid| recent_files(&aumid));
+                let _ = reply.send(files);
             }
         }
     }

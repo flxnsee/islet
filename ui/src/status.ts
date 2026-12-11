@@ -1,6 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { BatteryReading } from "./battery";
 
 /** How the PC reaches the network. */
 export type Connection = "offline" | "wifi" | "ethernet" | "cellular" | "other";
@@ -43,9 +42,6 @@ export interface StatusPayload {
 }
 
 export const NO_STATUS: StatusPayload = { revision: -1, network: null, sound: null, language: null };
-
-/** A Windows panel the island can open. */
-export type ShellPanel = "quickSettings" | "notifications" | "hiddenIcons" | "inputSwitcher";
 
 /** Most signal bars Windows reports, as `MAX_BARS` in `islet-core`. */
 const MAX_BARS = 5;
@@ -122,43 +118,6 @@ export function describeSound(sound: SoundReading): string {
   return sound.muted ? "Muted" : `Volume ${Math.round(sound.percent)}%`;
 }
 
-/** One tile of the clock's dropdown. */
-export interface StatusTile {
-  kind: "network" | "sound" | "battery";
-  /** Big text, such as the network name or "40%". */
-  title: string;
-  /** Small text under it. */
-  detail: string;
-}
-
-/** The tiles the clock's dropdown shows, leaving out what is not known. */
-export function statusTiles(
-  network: NetworkReading | null,
-  sound: SoundReading | null,
-  battery: BatteryReading | null,
-): StatusTile[] {
-  const tiles: StatusTile[] = [];
-  if (network !== null) {
-    const look = describeNetwork(network);
-    tiles.push({ kind: "network", title: look.title, detail: look.state });
-  }
-  if (sound !== null) {
-    tiles.push({
-      kind: "sound",
-      title: sound.muted ? "Muted" : `${Math.round(sound.percent)}%`,
-      detail: "Sound",
-    });
-  }
-  if (battery !== null) {
-    tiles.push({
-      kind: "battery",
-      title: `${battery.percent}%`,
-      detail: battery.charging ? "Charging" : battery.pluggedIn ? "Plugged in" : "Battery",
-    });
-  }
-  return tiles;
-}
-
 /**
  * Calls `onChange` with the network, sound and input language now and
  * whenever they change. Does nothing outside Tauri.
@@ -179,14 +138,4 @@ export async function watchStatus(onChange: (status: StatusPayload) => void): Pr
   // Listen first so no change between the two calls is lost.
   await listen<StatusPayload>("status-changed", (event) => apply(event.payload));
   apply(await invoke<StatusPayload>("status_state"));
-}
-
-/** Opens a Windows panel, such as quick settings. */
-export function openPanel(panel: ShellPanel): void {
-  if (!isTauri()) {
-    return;
-  }
-  invoke("open_panel", { panel }).catch((err: unknown) => {
-    console.error("open_panel failed", err);
-  });
 }

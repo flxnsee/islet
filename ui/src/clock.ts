@@ -1,8 +1,9 @@
+import { type Month, monthDays, monthOf, monthTitle, stepMonth, weekdayNames } from "./calendar";
+import { button, element } from "./dom";
 import type { Dropdown } from "./dropdown";
 import { icon } from "./icons";
 import { roll } from "./motion";
-import type { ShellPanel } from "./status";
-import type { DrawnTile } from "./statusView";
+import type { NotificationsView } from "./notificationsView";
 import { COUNTDOWN_PRESETS, type TimerCommand } from "./timer";
 
 /** The dropdown key of the clock. */
@@ -59,21 +60,21 @@ export interface ClockOptions {
   dropdown: Dropdown;
   /** Called when a quick timer is picked. */
   onTimerCommand: (command: TimerCommand) => void;
-  /** Opens a Windows panel. */
-  onPanel: (panel: ShellPanel) => void;
+  notifications: NotificationsView;
+  /** Opens the quick settings under `anchor`. */
+  onQuickSettings: (anchor: HTMLElement) => void;
+  /** Whether the quick settings need a way in here, with no marks in the line. */
+  needsQuickSettings: () => boolean;
   /** Opens the settings window. */
   onSettings: () => void;
   /** Quits Islet. */
   onQuit: () => void;
-  /** The network, sound and battery tiles to show in the dropdown. */
-  tiles: () => DrawnTile[];
 }
 
 /**
- * The end of the line: the time, with small status marks beside it. A
- * click opens the date, the network, sound and battery, quick timers, and
- * the way to Windows' quick settings and notification center, to Islet's
- * own settings, and to quit.
+ * The end of the line: the time. A click opens the calendar, quick
+ * timers, the notifications, and the way to Islet's own settings and to
+ * quit.
  *
  * The time is redrawn once a minute, on the minute, and only the digits
  * that change roll over.
@@ -84,22 +85,19 @@ export class ClockView {
   private readonly dropdown: Dropdown;
   private readonly options: ClockOptions;
   private tick: ReturnType<typeof setTimeout> | undefined;
+  private month: Month = monthOf(new Date());
 
-  /** @param button the clock button, holding `.time` and `.status`. */
-  constructor(button: HTMLElement, options: ClockOptions) {
-    this.button = button;
-    this.time = button.querySelector<HTMLElement>(".time") ?? button;
+  /** @param opener the clock button, holding `.time`. */
+  constructor(opener: HTMLElement, options: ClockOptions) {
+    this.button = opener;
+    this.time = opener.querySelector<HTMLElement>(".time") ?? opener;
     this.dropdown = options.dropdown;
     this.options = options;
-    button.addEventListener("click", () => this.toggle());
+    opener.addEventListener("click", () => this.toggle());
+    options.notifications.onChange = () => this.refresh();
     // Waking from sleep can skip the scheduled update.
     document.addEventListener("visibilitychange", () => this.update());
     this.update();
-  }
-
-  /** The element for status marks such as the battery. */
-  get status(): HTMLElement {
-    return this.button.querySelector<HTMLElement>(".status") ?? this.button;
   }
 
   private update(): void {
@@ -108,129 +106,125 @@ export class ClockView {
     roll(this.time, timeFormat.format(now));
     const date = `${weekdayFormat.format(now)}, ${dateFormat.format(now)}`;
     this.button.dataset.tip = date;
-    this.button.setAttribute("aria-label", `${timeFormat.format(now)}, ${date}. Status and timers`);
+    this.button.setAttribute("aria-label", `${timeFormat.format(now)}, ${date}. Calendar and notifications`);
     const next = 60_000 - (now.getTime() % 60_000) + MINUTE_SLACK;
     this.tick = setTimeout(() => this.update(), next);
+    this.refresh();
   }
 
-  /** Redraws the open dropdown when the network, sound or battery changed. */
-  refresh(): void {
+  /** Redraws the open dropdown if what it shows changed. */
+  private refresh(): void {
     if (this.dropdown.key === CLOCK) {
       this.dropdown.refresh(this.signature(), (el) => this.fill(el));
     }
   }
 
   private signature(): string {
-    const tiles = this.options.tiles().map((tile) => [tile.kind, tile.title, tile.detail, tile.icon]);
-    return JSON.stringify([dateFormat.format(new Date()), tiles]);
+    return JSON.stringify([
+      dateFormat.format(new Date()),
+      this.month,
+      this.options.needsQuickSettings(),
+      this.options.notifications.signature(),
+    ]);
   }
 
   private toggle(): void {
-    this.dropdown.toggle(CLOCK, this.button, this.signature(), (el) => this.fill(el));
-  }
-
-  private open(panel: ShellPanel): void {
-    this.dropdown.close();
-    this.options.onPanel(panel);
+    if (this.dropdown.key === CLOCK) {
+      this.dropdown.close();
+      return;
+    }
+    this.month = monthOf(new Date());
+    const notifications = this.options.notifications;
+    this.dropdown.open(CLOCK, this.button, this.signature(), (el) => this.fill(el), {
+      onClose: () => notifications.stop(),
+    });
+    notifications.start();
   }
 
   private fill(el: HTMLElement): void {
+    // A redraw keeps the notifications where they were scrolled to.
+    const scrolled = this.options.notifications.scrolled;
     const now = new Date();
-    const date = document.createElement("div");
-    date.className = "date";
-    const weekday = document.createElement("b");
-    weekday.textContent = weekdayFormat.format(now);
-    const day = document.createElement("span");
-    day.textContent = dateFormat.format(now);
-    const text = document.createElement("div");
-    text.append(weekday, day);
-    date.append(text, this.settingsButton());
+    const date = element("div", "date", el);
+    const text = element("div", "", date);
+    element("b", "", text).textContent = weekdayFormat.format(now);
+    element("span", "", text).textContent = dateFormat.format(now);
+    date.append(this.settingsButton());
 
-    const tiles = document.createElement("div");
-    tiles.className = "tiles";
-    for (const tile of this.options.tiles()) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "tile";
-      button.dataset.kind = tile.kind;
-      button.setAttribute("aria-label", `${tile.detail}: ${tile.title}. Open quick settings`);
-      button.innerHTML = tile.icon;
-      const title = document.createElement("b");
-      title.textContent = tile.title;
-      const detail = document.createElement("span");
-      detail.textContent = tile.detail;
-      button.append(title, detail);
-      button.addEventListener("click", () => this.open("quickSettings"));
-      tiles.append(button);
-    }
+    this.fillCalendar(element("div", "cal", el), now);
 
-    const presets = document.createElement("div");
-    presets.className = "presets";
+    const presets = element("div", "presets", el);
     for (const preset of PRESETS) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "preset";
-      button.dataset.tint = preset.tint;
-      button.setAttribute("aria-label", preset.label);
-      const value = document.createElement("b");
-      value.textContent = preset.value;
-      button.append(value, preset.caption);
-      button.addEventListener("click", () => {
+      const start = button("preset", presets);
+      start.dataset.tint = preset.tint;
+      start.setAttribute("aria-label", preset.label);
+      element("b", "", start).textContent = preset.value;
+      start.append(preset.caption);
+      start.addEventListener("click", () => {
         this.options.onTimerCommand(preset.command);
         this.dropdown.close();
       });
-      presets.append(button);
     }
 
-    const actions = document.createElement("div");
-    actions.className = "actions";
-    actions.append(
-      this.action("sliders", "Quick settings", "quickSettings"),
-      this.action("bell", "Notifications", "notifications"),
-      this.quitButton(),
-    );
+    this.options.notifications.fill(el, scrolled);
 
-    el.append(date);
-    if (tiles.childElementCount > 0) {
-      el.append(tiles);
+    const actions = element("div", "actions", el);
+    if (this.options.needsQuickSettings()) {
+      const quick = button("", actions);
+      quick.innerHTML = `${icon("sliders")}<span>Quick settings</span>`;
+      quick.addEventListener("click", () => this.options.onQuickSettings(this.button));
     }
-    el.append(presets, actions);
+    actions.append(this.quitButton());
   }
 
-  private action(name: "sliders" | "bell", text: string, panel: ShellPanel): HTMLElement {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.innerHTML = icon(name);
-    button.append(text);
-    button.addEventListener("click", () => this.open(panel));
-    return button;
+  private fillCalendar(el: HTMLElement, now: Date): void {
+    const head = element("div", "cal-head", el);
+    element("b", "", head).textContent = monthTitle(this.month);
+    const step = (by: number): void => {
+      const turn = button("", head);
+      turn.innerHTML = icon(by < 0 ? "chevronLeft" : "chevronRight");
+      turn.setAttribute("aria-label", by < 0 ? "Previous month" : "Next month");
+      turn.addEventListener("click", () => {
+        this.month = stepMonth(this.month, by);
+        this.refresh();
+      });
+    };
+    step(-1);
+    step(1);
+
+    const grid = element("div", "cal-grid", el);
+    for (const name of weekdayNames()) {
+      element("span", "wd", grid).textContent = name;
+    }
+    for (const { day, inside, today } of monthDays(this.month, now)) {
+      const cell = element("span", today ? "now" : inside ? "" : "out", grid);
+      cell.textContent = String(day);
+      if (today) {
+        cell.dataset.tint = "lilac";
+        cell.setAttribute("aria-current", "date");
+      }
+    }
   }
 
   private settingsButton(): HTMLElement {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "gear";
-    button.innerHTML = icon("gear");
-    button.setAttribute("aria-label", "Islet settings");
-    button.addEventListener("click", () => {
+    const gear = button("gear");
+    gear.innerHTML = icon("gear");
+    gear.setAttribute("aria-label", "Islet settings");
+    gear.addEventListener("click", () => {
       this.dropdown.close();
       this.options.onSettings();
     });
-    return button;
+    return gear;
   }
 
   /** Quits Islet, which also brings back the native taskbar. */
   private quitButton(): HTMLElement {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "quit";
-    button.innerHTML = icon("power");
-    button.append("Quit");
-    button.setAttribute("aria-label", "Quit Islet");
-    button.addEventListener("click", () => {
+    const quit = button("quit");
+    quit.innerHTML = `${icon("power")}<span>Quit Islet</span>`;
+    quit.addEventListener("click", () => {
       this.dropdown.close();
       this.options.onQuit();
     });
-    return button;
+    return quit;
   }
 }

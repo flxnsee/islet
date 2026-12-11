@@ -14,6 +14,7 @@ import {
   taskbarItems,
   windowTitle,
 } from "./apps";
+import { listRow } from "./dom";
 import type { Dropdown } from "./dropdown";
 import { layoutRect } from "./hitArea";
 import { icon } from "./icons";
@@ -26,6 +27,7 @@ import {
   fadeOpacity,
   hasPreviews,
 } from "./previews";
+import { type RecentFile, logFailure } from "./system";
 
 /** How far the pointer moves before a press on an icon becomes a drag. */
 const DRAG_THRESHOLD = 5;
@@ -35,6 +37,9 @@ const DROP_SETTLE = 400;
 
 /** Delay between icons springing in when the row first fills. */
 const FIRST_STAGGER = 26;
+
+/** How long an app's menu waits for its recent files before opening without. */
+const RECENT_WAIT = 200;
 
 /** Key of the divider between pinned apps and other running apps. */
 const DIVIDER = "~divider";
@@ -80,6 +85,10 @@ export interface AppsViewOptions {
   dropdown: Dropdown;
   /** Called when window previews open, move or close. */
   onPreviewsChange: () => void;
+  /** Reads the files opened lately in an app. */
+  loadRecent: (app: string) => Promise<RecentFile[]>;
+  /** Opens one of them. */
+  onRecent: (path: string) => void;
 }
 
 /**
@@ -90,7 +99,7 @@ export interface AppsViewOptions {
  * pinned app that is not running, switches to an app, or minimizes it if
  * it is already in front. A group of windows opens a menu of them instead.
  * A middle or Shift click opens a new window, a right click opens the
- * menu with pin and new window actions, and icons can be dragged to
+ * menu with recent files, pin and new window actions, and icons can be dragged to
  * reorder the pins; a running app dragged among them is pinned. Resting
  * on a running app shows live previews of its windows, and once they are
  * open, they follow the pointer from app to app.
@@ -111,6 +120,10 @@ export class AppsView {
   /** Set by a drop, so the click that follows it does nothing. */
   private dropped = false;
   private hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The recent files of the app whose menu is open. */
+  private recent: RecentFile[] = [];
+  /** The app whose menu is about to open. */
+  private menuFor: string | null = null;
   /** When the previews last opened, for fading their thumbnails in. */
   private previewsAt = 0;
 
@@ -303,12 +316,41 @@ export class AppsView {
   /* ---------- Menu of an app's windows ---------- */
 
   private toggleMenu(id: string, anchor: HTMLElement): void {
-    const item = findItem(this.items, id);
-    if (item !== undefined) {
-      this.options.dropdown.toggle(`${MENU}${id}`, anchor, menuSignature(item), (el) =>
-        this.fillMenu(el, id),
-      );
+    const key = `${MENU}${id}`;
+    if (this.options.dropdown.key === key) {
+      this.options.dropdown.close();
+      return;
     }
+    if (this.menuFor === id) {
+      return;
+    }
+    // The recent files go above the actions, so they are there before the
+    // menu opens instead of pushing the actions away from the pointer.
+    this.menuFor = id;
+    const open = (recent: RecentFile[]): void => {
+      if (this.menuFor !== id) {
+        return;
+      }
+      this.menuFor = null;
+      clearTimeout(timer);
+      const item = findItem(this.items, id);
+      if (item !== undefined) {
+        this.recent = recent;
+        this.options.dropdown.open(key, anchor, this.menuSignature(item), (el) =>
+          this.fillMenu(el, id),
+        );
+      }
+    };
+    const timer = setTimeout(() => open([]), RECENT_WAIT);
+    this.options.loadRecent(id).then(open, (err: unknown) => {
+      logFailure("recent_files")(err);
+      open([]);
+    });
+  }
+
+  /** Describes what the menu of `item` shows, to skip rebuilding it needlessly. */
+  private menuSignature(item: TaskbarItem): string {
+    return JSON.stringify([item.name, item.pinned, item.app?.windows ?? null, this.recent]);
   }
 
   /** Keeps an open menu or previews in step with the app's windows. */
@@ -329,7 +371,7 @@ export class AppsView {
     if (previews) {
       dropdown.refresh(previewSignature(item) + salt, (el) => this.fillPreviews(el, id));
     } else {
-      dropdown.refresh(menuSignature(item) + salt, (el) => this.fillMenu(el, id));
+      dropdown.refresh(this.menuSignature(item) + salt, (el) => this.fillMenu(el, id));
     }
   }
 
@@ -380,6 +422,18 @@ export class AppsView {
           { duration: 260, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" },
         );
       });
+    }
+
+    if (this.recent.length > 0) {
+      const caption = element("div", "cap-row", el);
+      element("span", "", caption).textContent = "Recent";
+      for (const file of this.recent) {
+        const row = listRow(el, icon("file"), file.name, () => {
+          this.options.dropdown.close();
+          this.options.onRecent(file.path);
+        });
+        row.title = file.path;
+      }
     }
 
     const actions = element("div", "actions", el);
@@ -684,9 +738,4 @@ function divider(): HTMLElement {
 /** Describes what the previews of `item` show, to skip rebuilding them needlessly. */
 function previewSignature(item: TaskbarItem): string {
   return JSON.stringify(["previews", item.name, item.app?.windows ?? null]);
-}
-
-/** Describes what the menu of `item` shows, to skip rebuilding it needlessly. */
-function menuSignature(item: TaskbarItem): string {
-  return JSON.stringify([item.name, item.pinned, item.app?.windows ?? null]);
 }

@@ -152,13 +152,3 @@ export function setLauncherFocus(focus: boolean, restore = false): Promise<void>
   }
   return invoke("launcher_focus", { focus, restore });
 }
-
-/** Opens the real Start menu. */
-export function openStartMenu(): void {
-  if (!isTauri()) {
-    return;
-  }
-  invoke("open_start_menu").catch((err: unknown) => {
-    console.error("open_start_menu failed", err);
-  });
-}

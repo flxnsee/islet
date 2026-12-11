@@ -36,9 +36,8 @@ export interface DropdownOptions {
 }
 
 /**
- * A small panel that opens under an item of the line: an app's windows,
- * their previews, or the date and timers under the clock. One is open at
- * a time.
+ * A small panel that opens under an item of the line, such as an app's
+ * windows, the quick settings, or the calendar. One is open at a time.
  *
  * It grows out of the item that opened it, its rows follow one after
  * another, and it closes on a click elsewhere in the island or when the
@@ -55,6 +54,8 @@ export class Dropdown {
   private options: DropdownOptions = {};
   private leaveTimer: ReturnType<typeof setTimeout> | undefined;
   private touched = 0;
+  /** Whether a press that began in the dropdown is still held. */
+  private pressed = false;
 
   /**
    * @param el the dropdown element.
@@ -73,10 +74,16 @@ export class Dropdown {
       }
       if (el.contains(target)) {
         this.touched = performance.now();
+        this.pressed = true;
       } else if (this.anchor === null || !this.anchor.contains(target)) {
         this.close();
       }
     });
+    for (const type of ["pointerup", "pointercancel"]) {
+      document.addEventListener(type, () => {
+        this.pressed = false;
+      });
+    }
     document.addEventListener("pointerout", (event) => {
       if (event.relatedTarget === null && this.current !== null && this.options.stayOnLeave !== true) {
         this.closeLater(this.options.hover === true ? HOVER_LEAVE_DELAY : LEAVE_DELAY);
@@ -105,7 +112,7 @@ export class Dropdown {
     return this.current === null ? null : this.el;
   }
 
-  /** Milliseconds since the dropdown was last clicked. */
+  /** Milliseconds since the dropdown was last clicked, or opened. */
   sinceTouched(): number {
     return performance.now() - this.touched;
   }
@@ -123,6 +130,10 @@ export class Dropdown {
     options: DropdownOptions = {},
   ): void {
     clearTimeout(this.leaveTimer);
+    // Opening counts as a touch: the click that opened it can make another
+    // window come to the front a moment later, such as the launcher giving
+    // the keyboard back.
+    this.touched = performance.now();
     this.endOptions();
     this.options = options;
     this.closing?.cancel();
@@ -217,7 +228,14 @@ export class Dropdown {
 
   private closeLater(delay: number): void {
     clearTimeout(this.leaveTimer);
-    this.leaveTimer = setTimeout(() => this.close(), delay);
+    this.leaveTimer = setTimeout(() => {
+      // A slider dragged past the edge is still in use.
+      if (this.pressed) {
+        this.closeLater(delay);
+      } else {
+        this.close();
+      }
+    }, delay);
   }
 
   /** Tells whoever opened the dropdown that it is closing, once. */
