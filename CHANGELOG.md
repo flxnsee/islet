@@ -55,6 +55,9 @@ project uses [Semantic Versioning](https://semver.org/).
 - A tooltip that glides from one icon to the next is no longer cut off,
   showing only a sliver of its text, because the window kept showing the
   spot where the glide began.
+- Start's highlight is now a circle that follows the island's round end,
+  with an even rim around it, instead of a square whose corners pressed
+  into the curve.
 - The island no longer hides as if a fullscreen app opened when the
   window in front only briefly changes, such as when the launcher gives
   the keyboard back to the desktop.
