@@ -14,18 +14,22 @@ It sits at the top of your screen as one soft pastel line that holds your apps,
 shows live activities (music, timers, battery, volume and brightness) as little
 capsules, and dresses up for the season all by itself.
 
+**[⬇️ Download the latest release](https://github.com/flxnsee/islet/releases/latest)**
+
 [What it does](#-what-it-does) ·
 [Taskbar](#-your-taskbar-up-top) ·
 [Seasonal themes](#-seasonal-themes) ·
+[Install](#-install) ·
 [Roadmap](#-roadmap) ·
-[Quick start](#-quick-start) ·
+[Build from source](#-build-from-source) ·
 [Contributing](#-contributing)
 
 </div>
 
 > [!NOTE]
-> Islet is in early development, which makes it a great time to get
-> involved. The roadmap and project rules live in [AGENTS.md](AGENTS.md), and
+> Islet is young: it does the taskbar's job every day, and there is still
+> plenty to shape, which makes it a great time to get involved. The roadmap
+> and project rules live in [AGENTS.md](AGENTS.md), and
 > [CONTRIBUTING.md](CONTRIBUTING.md) walks you through your first pull
 > request.
 
@@ -95,24 +99,45 @@ and tell us what you have in mind.
 
 <img src="docs/readme/divider.svg" width="100%" alt="">
 
+## 📦 Install
+
+1. Download **`Islet_<version>_x64_en-US.msi`** from the
+   [latest release](https://github.com/flxnsee/islet/releases/latest) and
+   run it. It installs for everyone on the PC, so Windows asks for an
+   administrator.
+2. The installer is not signed yet, so SmartScreen may say Windows
+   protected your PC. Choose **More info**, then **Run anyway**. Each
+   release lists the installer's SHA-256 if you want to check it.
+3. Islet starts from the Start menu or the desktop shortcut. Turn on
+   "Start with Windows" in its settings to have it there every time you
+   sign in.
+
+A newer installer upgrades Islet in place. To remove it, use
+**Settings > Apps**: the taskbar comes back as it was, and your Islet
+settings and themes stay. Islet needs Windows 10 or 11 with
+[WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), which
+Windows 11 already has.
+
+<img src="docs/readme/divider.svg" width="100%" alt="">
+
 ## 🧭 Roadmap
 
-<img src="docs/readme/roadmap.svg" width="100%" alt="A treasure map of the roadmap. 1 Foundations is done. 2 Live activities is in progress and most of it has landed. Next come 3 Taskbar, 4 Theme engine, 5 Polish and ship, and 6 Ecosystem.">
+<img src="docs/readme/roadmap.svg" width="100%" alt="A treasure map of the roadmap. 1 Foundations, 2 Live activities and 3 Taskbar are done, 4 Theme engine has its winter theme, and 5 Polish and ship is where we are, with the installer out. 6 Ecosystem comes later.">
 
 | | Milestone | What's on the island |
 |---|---|---|
 | ✅ | **1 · Foundations** | Overlay window, click-through, spring animation, multi-monitor and DPI |
-| 📍 | **2 · Live activities** | ✓ media controls · ✓ battery · ✓ volume and brightness · ✓ fullscreen-aware · ✓ timers · ✓ mic and camera indicator |
-| ✅ | **3 · Taskbar** | ✓ running apps · ✓ pinned apps · ✓ Start and app search · ✓ clock and status · ✓ window previews · ✓ taking over from the native taskbar |
-| 🎨 | **4 · Theme engine** | `theme.json`, date scheduler, particles, winter, Halloween and spring themes |
-| 🧰 | **5 · Polish and ship** | ✓ settings window · ✓ launch at login · ✓ tray icon · ✓ installer · notification peek |
+| ✅ | **2 · Live activities** | ✓ media controls · ✓ battery · ✓ volume and brightness · ✓ fullscreen-aware · ✓ timers · ✓ mic and camera indicator |
+| ✅ | **3 · Taskbar** | ✓ running apps · ✓ pinned apps · ✓ Start and app search · ✓ clock and status · ✓ window previews · ✓ taking over from the native taskbar · ✓ tray icons and input languages · ✓ every panel inside the island |
+| 🎨 | **4 · Theme engine** | ✓ `theme.json` · ✓ date scheduler · ✓ particles · ✓ winter theme · Halloween and spring themes |
+| 📍 | **5 · Polish and ship** | ✓ settings window · ✓ launch at login · ✓ tray icon · ✓ installer · notification peek |
 | 🌱 | **6 · Ecosystem** | Widget plugins, theme gallery, community packs |
 
 The full, always-current checklist is in [AGENTS.md](AGENTS.md#3-features-and-roadmap).
 
 <img src="docs/readme/divider.svg" width="100%" alt="">
 
-## 🚀 Quick start
+## 🚀 Build from source
 
 You will need:
 
