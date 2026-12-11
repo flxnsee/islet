@@ -44,6 +44,13 @@ pub fn run() -> anyhow::Result<()> {
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "starting islet");
 
     tauri::Builder::default()
+        // Registered first, so a second copy quits before it touches the
+        // taskbar: two copies would both hide it and restore it. The copy
+        // already running opens its settings instead, to show it is there.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            tracing::info!("islet is already running, opening its settings");
+            tauri::async_runtime::spawn(settings_window::open_settings(app.clone()));
+        }))
         .manage(hit_area::LastHitArea::default())
         .manage(media::Media::default())
         .manage(battery::Battery::default())

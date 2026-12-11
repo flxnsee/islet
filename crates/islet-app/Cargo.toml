@@ -25,6 +25,7 @@ islet-themes.workspace = true
 islet-windows.workspace = true
 serde.workspace = true
 tauri.workspace = true
+tauri-plugin-single-instance.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 
