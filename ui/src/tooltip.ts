@@ -7,6 +7,26 @@ const HIDE_DELAY = 140;
 /** Space between the line and the bubble. */
 const GAP = 8;
 
+/** A box in CSS pixels relative to the viewport. */
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The smallest box that holds both `a` and `b`. */
+export function unionBox(a: Box, b: Box): Box {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
+  };
+}
+
 /**
  * One tooltip bubble for everything in the line marked `data-tip`. The
  * first one shows after a short rest; moving on to the next item glides
@@ -18,6 +38,10 @@ export class Tooltip {
   private readonly onChange: () => void;
   private target: HTMLElement | null = null;
   private showing = false;
+  /** Where the bubble rests once it stops moving. */
+  private to: Box | null = null;
+  /** Where a glide started, while the bubble is on its way to `to`. */
+  private from: Box | null = null;
   private showTimer: ReturnType<typeof setTimeout> | undefined;
   private hideTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -33,6 +57,15 @@ export class Tooltip {
     area.addEventListener("pointerover", (event) => this.over(event));
     area.addEventListener("pointerleave", () => this.hide());
     area.addEventListener("pointerdown", () => this.hide());
+    // Once a glide ends, the bubble's area shrinks to where it rests.
+    const settle = (event: TransitionEvent): void => {
+      if (event.propertyName === "transform" && this.from !== null) {
+        this.from = null;
+        this.onChange();
+      }
+    };
+    tip.addEventListener("transitionend", settle);
+    tip.addEventListener("transitioncancel", settle);
   }
 
   /** Whether the bubble is on screen. */
@@ -40,9 +73,17 @@ export class Tooltip {
     return this.showing;
   }
 
-  /** The bubble element. */
-  get element(): HTMLElement {
-    return this.tip;
+  /**
+   * The space the bubble takes: where it rests, plus where it glides from
+   * while it moves, so the window shows all of it on the way. The bubble
+   * is placed with a transition, so its bounding rect is only where it
+   * happens to be right now.
+   */
+  get bounds(): Box | null {
+    if (!this.showing || this.to === null) {
+      return null;
+    }
+    return this.from === null ? this.to : unionBox(this.from, this.to);
   }
 
   hide(): void {
@@ -53,6 +94,8 @@ export class Tooltip {
       return;
     }
     this.showing = false;
+    this.to = null;
+    this.from = null;
     this.tip.classList.remove("on");
     this.onChange();
   }
@@ -100,6 +143,9 @@ export class Tooltip {
       this.hide();
       return;
     }
+    // Where the bubble is before its text and place change: a glide starts
+    // there, even from halfway through another one.
+    const before = this.tip.getBoundingClientRect();
     this.tip.textContent = text;
     const rect = target.getBoundingClientRect();
     const line = this.area.getBoundingClientRect();
@@ -112,6 +158,9 @@ export class Tooltip {
     this.tip.style.transition = glide ? "" : "opacity 0.16s ease";
     this.tip.style.transform = `translate(${x}px, ${y}px)`;
     this.tip.classList.add("on");
+    const moves = glide && this.showing && (Math.abs(before.x - x) > 0.5 || Math.abs(before.y - y) > 0.5);
+    this.from = moves ? { x: before.x, y: before.y, width: before.width, height: before.height } : null;
+    this.to = { x, y, width, height: this.tip.offsetHeight };
     this.showing = true;
     this.onChange();
   }
