@@ -108,7 +108,8 @@ pub struct ShowSettings {
     pub language: bool,
     /// The volume and brightness popups.
     pub levels: bool,
-    /// The button that opens the tray's hidden icons.
+    /// The button that shows the icons apps put in the tray. While it is
+    /// on, Islet receives those icons the way the taskbar does.
     pub hidden_icons: bool,
     /// The network and sound marks.
     pub status: bool,

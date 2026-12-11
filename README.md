@@ -53,13 +53,17 @@ your screen can get out of the way. From the island you can:
 
 - 🪟 **Switch apps:** see what's running, grouped by app, and switch to,
   minimize or close any window, with live previews.
-- 📌 **Launch apps:** keep your favourites pinned, open the Start menu, or
-  search your installed apps from Islet's own launcher.
-- 🕒 **Glance at status:** the date and time, network, sound and battery,
-  with shortcuts to quick settings and the notification center.
+- 📌 **Launch apps:** keep your favourites pinned, search your installed
+  apps from Islet's own launcher, and open files you used lately.
+- 🕒 **Glance at status:** the date and time with a calendar, network,
+  sound and battery, and your notifications.
+- 🎛️ **Change things:** Wi-Fi and its networks, Bluetooth, airplane mode,
+  volume and brightness, the input language, and the apps in the tray, all
+  without the old taskbar. A right click on Start has Windows' tools and
+  the power buttons.
 
 While Islet runs, the native taskbar is set to auto-hide, not removed, so it
-still slides in from the edge when you need another app's tray icon. Islet
+still slides in from the edge if you want it. Islet
 puts back your previous taskbar setting when it exits, and on the next launch
 after a crash. To keep the taskbar as it is, turn off "Hide the Windows
 taskbar" in the settings, which the gear in the clock's dropdown opens. Islet

@@ -8,6 +8,24 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Everything the taskbar offers now opens inside the island instead of in
+  the old taskbar or its flyouts:
+  - The chevron lists the icons apps put in the tray, and a click, double
+    click, right click or middle click on one goes to its app, so its menu
+    or window opens as it would from the taskbar.
+  - The language button lists the input languages to pick from.
+  - The status marks are a button of their own that opens quick settings:
+    Wi-Fi with the networks in range, Bluetooth, airplane mode, the
+    battery, and sliders for the volume and the screen's brightness.
+  - The time opens a calendar you can leaf through, the quick timers, and
+    the notifications waiting in Windows, which can be opened or cleared.
+  - A right click on Start, or "Power and tools" in the launcher, opens
+    Show desktop, Task view, File Explorer, Task Manager and Windows
+    settings, plus Lock, Sleep, Restart and Shut down; the last two ask
+    again first.
+  - An app's right-click menu lists the files it opened lately.
+- The launcher's "Start menu" button became "Power and tools".
+
 - The island is redesigned as one soft, pastel line instead of a black pill
   that expands into pages. Pinned apps, a notch and running apps sit in the
   line like on a taskbar, live activities are capsules inside it, and only
@@ -28,6 +46,14 @@ project uses [Semantic Versioning](https://semver.org/).
 - The click-through region can now hold several shapes (the line, an open
   dropdown and the tooltip), and the island window is 1200 by 300 logical
   pixels to leave room for them.
+
+### Fixed
+
+- The island no longer hides as if a fullscreen app opened when the
+  window in front only briefly changes, such as when the launcher gives
+  the keyboard back to the desktop.
+- A dropdown no longer closes right after opening when the click that
+  opened it brings another window to the front.
 
 ### Added
 

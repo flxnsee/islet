@@ -79,12 +79,13 @@ Follow **Conventional Commits**:
 1. **Taskbar replacement.** Islet takes over from the native taskbar, which it auto-hides while running. From the island you can:
    - see running apps and switch to, minimize, restore, or close them;
    - launch pinned apps;
-   - open the Start menu, or a built-in launcher with app search;
-   - check the date, time, network, sound, and battery, and open quick settings and the notification center.
+   - search installed apps from a built-in launcher, and reach Windows' tools and the power buttons;
+   - check the date, time, network, sound, and battery, change them in quick settings, and read notifications;
+   - use the icons apps put in the tray, and switch the input language.
 2. **Live activities.** Media, timers, battery, volume and brightness, and more, shown in the pill as they happen.
 3. **Seasonal themes.** Themes that change the island's look by date.
 
-The native taskbar is auto-hidden, not removed: it still slides in from its screen edge, so third-party tray icons stay reachable. Islet cannot show those icons itself, because reading another app's tray icons needs hooking (see 1.6).
+Everything opens in the island itself, never in the native taskbar or its flyouts. The native taskbar is auto-hidden, not removed, so it still slides in from its screen edge. Islet receives tray icons the way the taskbar does, as the messages apps send it, and forwards every message to the real taskbar, so nothing is hooked or injected (see 1.6).
 
 ### Target users
 Windows users who want a polished, minimal desktop with more screen space, streamers and creators, and productivity fans (Pomodoro, timers).
@@ -127,6 +128,7 @@ Islet takes over the native taskbar's job. `feat/taskbar-takeover` comes last on
 - [x] `feat/taskbar-takeover`: auto-hide the native taskbar while Islet runs, restore its previous state on exit and after a crash, setting to turn it off
 - [x] `feat/island-auto-hide`: slide the island out of the way when the window in front reaches under it, and bring it back on hover at the top edge
 - [x] `feat/tray-and-language`: a chevron that opens the tray's hidden icons, and the input language mark that switches languages
+- [x] `feat/taskbar-panels`: the tray's icons, input languages, quick settings with Wi-Fi networks, a calendar with notifications, Windows' tools and power buttons, and recent files, all inside the island
 
 ### Milestone 4: Theme engine
 - [x] `feat/theme-format`: `theme.json` schema, CSS and assets loader

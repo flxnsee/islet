@@ -31,10 +31,10 @@ commands.
 
 | Crate | What lives there | Runs on |
 |---|---|---|
-| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the bounds of the island's shapes into physical-pixel hit areas (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), the zone under the island and when the window in front covers it (`cover.rs`), the countdown, stopwatch and Pomodoro timer (`timer.rs`), the privacy model that names apps using the camera or microphone and decides when to pop up (`privacy.rs`), the running apps model that lists windows by the taskbar's rules, groups them by app and decides what a click does (`apps.rs`), pinned apps and the pins file (`pins.rs`), the launcher's catalog of installed apps without documents, links or uninstallers (`launcher.rs`), where a window preview's thumbnail goes in its frame and keeping one thumbnail per previewed window (`preview.rs`), the network and sound readings and which shortcut opens each Windows panel (`status.rs`), the taskbar takeover's startup and exit decisions with the saved taskbar state (`taskbar.rs`), the settings file (`settings.rs`), what Windows' records about startup apps mean (`autostart.rs`), when the tray icon shows and what its menu offers (`tray.rs`), and a small PNG encoder for app icons (`icon.rs`). Pure functions with unit tests. | any OS |
+| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the bounds of the island's shapes into physical-pixel hit areas (`hit_area.rs`), the now-playing model that decides what to show and filters out repeated updates (`media.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), the zone under the island and when the window in front covers it (`cover.rs`), the countdown, stopwatch and Pomodoro timer (`timer.rs`), the privacy model that names apps using the camera or microphone and decides when to pop up (`privacy.rs`), the running apps model that lists windows by the taskbar's rules, groups them by app and decides what a click does (`apps.rs`), pinned apps and the pins file (`pins.rs`), the launcher's catalog of installed apps without documents, links or uninstallers (`launcher.rs`), where a window preview's thumbnail goes in its frame and keeping one thumbnail per previewed window (`preview.rs`), the network and sound readings and the input languages to choose from (`status.rs`), tray icons and what a click on one tells its app (`tray_icons.rs`), quick settings commands, Wi-Fi signal bars and the list of networks (`quick.rs`), the notifications to list (`notifications.rs`), Windows' tools, the power buttons and recent files (`system.rs`), the taskbar takeover's startup and exit decisions with the saved taskbar state (`taskbar.rs`), the settings file (`settings.rs`), what Windows' records about startup apps mean (`autostart.rs`), when the tray icon shows and what its menu offers (`tray.rs`), and a small PNG encoder for app icons (`icon.rs`). Pure functions with unit tests. | any OS |
 | `islet-themes` | Theme packs: the `theme.json` manifest with every field checked as it is read (`manifest.rs`), days of the year and seasons that may run across the new year (`schedule.rs`), picking the chosen theme or the one in season (`scheduler.rs`), finding themes in the user's folder and the built-in one (`library.rs`), finding the `url(…)` references in a stylesheet (`css.rs`), and loading a pack from its folder with its files as `data:` URLs, never outside the pack (`pack.rs`). The format is documented in [themes.md](themes.md). | any OS |
-| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), built-in display brightness notifications (`brightness.rs`) fullscreen app notifications from the shell, with showing and hiding the island without focus (`fullscreen.rs`), following whether the window in front reaches under the island with out-of-context window events (`cover.rs`), camera and microphone use from the capability access records in the registry (`privacy.rs`), listing other apps' windows with their app, name and icon, switching to, minimizing or closing them, and starting apps (`apps.rs`), and following window changes through the shell hook and out-of-context window events, with the pinned apps and the launcher's installed apps (`apps_watch.rs`), reading the shell's Apps folder (`launcher.rs`), the network connection from `NetworkInformation` (`network.rs`), opening Start, quick settings and the notification center with their shortcuts (`shell.rs`), live window thumbnails from the window manager (`thumbnail.rs`), and the taskbar's auto-hide setting with Explorer restarts and the end of the session (`taskbar.rs`), starting with Windows through the `Run` key (`autostart.rs`), and where Windows keeps app settings (`folder.rs`). Never hooks or injects into other processes. | Windows |
-| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change, and the `quit` command (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `level-changed` event (`level.rs`), hiding the island behind fullscreen apps (`fullscreen.rs`), the `island-covered` event with the `cover_state` command (`cover.rs`), the `timer-changed` event with the `timer_state` and `timer_command` commands (`timer.rs`), the `privacy-changed` event with the `privacy_state` command (`privacy.rs`), the `apps-changed` event with the `apps_state`, `apps_command` and `app_icon` commands, with pins saved in the config folder (`apps.rs`), the `launcher_apps`, `launcher_focus` and `open_start_menu` commands (`launcher.rs`), the `status-changed` event with the `status_state` and `open_panel` commands (`status.rs`), the `set_previews` command that places live window thumbnails (`preview.rs`), keeping `settings.json` and putting its changes into effect, with the `settings-changed` event and the `settings_state` and `change_settings` commands (`settings.rs`), the settings window with the `open_settings` and `fit_settings` commands (`settings_window.rs`), launch at login with the `autostart_state`, `set_autostart` and `open_startup_apps` commands (`autostart.rs`), the theme for the day and the themes to choose from with the `theme_state`, `theme_list` and `open_themes_folder` commands (`theme.rs`), taking over the native taskbar and putting it back (`taskbar.rs`), and the icon in the system tray (`tray.rs`). Window settings live in `tauri.conf.json`. | Windows |
+| `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), the default output volume through Core Audio (`volume.rs`), built-in display brightness notifications (`brightness.rs`) fullscreen app notifications from the shell, with showing and hiding the island without focus (`fullscreen.rs`), following whether the window in front reaches under the island with out-of-context window events (`cover.rs`), camera and microphone use from the capability access records in the registry (`privacy.rs`), listing other apps' windows with their app, name and icon, switching to, minimizing or closing them, and starting apps (`apps.rs`), and following window changes through the shell hook and out-of-context window events, with the pinned apps and the launcher's installed apps (`apps_watch.rs`), reading the shell's Apps folder (`launcher.rs`), the network connection from `NetworkInformation` (`network.rs`), opening Windows' tools and settings pages (`shell.rs`), receiving tray icons as the taskbar does and passing clicks to their apps (`tray_host.rs`), the Wi-Fi and Bluetooth radios and the screen's brightness (`quick.rs`), Wi-Fi networks through the Native Wifi API (`wifi.rs`), notifications through `UserNotificationListener` (`notifications.rs`), lock, sleep, restart and shut down (`power.rs`), COM on a thread for a while (`com.rs`), live window thumbnails from the window manager (`thumbnail.rs`), and the taskbar's auto-hide setting with Explorer restarts and the end of the session (`taskbar.rs`), starting with Windows through the `Run` key (`autostart.rs`), and where Windows keeps app settings (`folder.rs`). Never hooks or injects into other processes. | Windows |
+| `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change, and the `quit` command (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `level-changed` event (`level.rs`), hiding the island behind fullscreen apps (`fullscreen.rs`), the `island-covered` event with the `cover_state` command (`cover.rs`), the `timer-changed` event with the `timer_state` and `timer_command` commands (`timer.rs`), the `privacy-changed` event with the `privacy_state` command (`privacy.rs`), the `apps-changed` event with the `apps_state`, `apps_command` and `app_icon` commands, with pins saved in the config folder (`apps.rs`), the `launcher_apps` and `launcher_focus` commands (`launcher.rs`), the `status-changed` event with the `status_state` command (`status.rs`), the `tray-changed` event with the `tray_state` and `tray_click` commands (`tray_icons.rs`), the `quick_state`, `quick_command`, `wifi_networks` and `wifi_connect` commands (`quick.rs`), the `notifications_state`, `dismiss_notification` and `open_notification` commands (`notifications.rs`), the `open_tool`, `power`, `input_languages`, `set_input_language`, `recent_files` and `open_recent` commands (`system.rs`), the `set_previews` command that places live window thumbnails (`preview.rs`), keeping `settings.json` and putting its changes into effect, with the `settings-changed` event and the `settings_state` and `change_settings` commands (`settings.rs`), the settings window with the `open_settings` and `fit_settings` commands (`settings_window.rs`), launch at login with the `autostart_state`, `set_autostart` and `open_startup_apps` commands (`autostart.rs`), the theme for the day and the themes to choose from with the `theme_state`, `theme_list` and `open_themes_folder` commands (`theme.rs`), taking over the native taskbar and putting it back (`taskbar.rs`), and the icon in the system tray (`tray.rs`). Window settings live in `tauri.conf.json`. | Windows |
 
 Rule of thumb: if logic can be written without calling Windows, it belongs in
 `islet-core` where it is easy to test. `islet-windows` should stay a thin,
@@ -54,9 +54,18 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/popup.ts` | The popup slot: a tinted capsule that springs in for a few seconds; a new one crossfades over the last, the same one updates in place. |
 | `ui/src/icons.ts` | The island's own stroke icons, plus the volume, battery and network glyphs. |
 | `ui/src/hitArea.ts` | Reports the line, an open dropdown and the tooltip, each with room for its shadow, to Rust at most once per frame. Does nothing outside Tauri, so the UI also runs in a normal browser. |
-| `ui/src/clock.ts` | The clock at the end of the line, redrawn on the minute, with status marks beside it; its dropdown shows the date, network, sound and battery tiles, quick timers, a gear for the settings window, buttons for quick settings and the notification center, and Quit. |
-| `ui/src/status.ts` | Listens for network and sound changes from Rust, merges them by revision, picks the glyphs and words, and asks Rust to open a Windows panel. |
-| `ui/src/statusView.ts` | The network and sound marks beside the clock, and the tiles for the clock's dropdown. |
+| `ui/src/clock.ts` | The clock at the end of the line, redrawn on the minute; its dropdown shows the date, a calendar to leaf through, quick timers, the notifications, a gear for the settings window, and Quit. |
+| `ui/src/calendar.ts` | The weeks of a month, Monday first, with today marked, and the names of the weekdays and the month. |
+| `ui/src/notificationsView.ts` | The notifications in the clock's dropdown, read every few seconds while they show, with dismiss, Clear all, and a way to ask for access. |
+| `ui/src/system.ts` | Every call the panels make to Rust, in one object the demo can replace, and the tray's icons merged by revision. |
+| `ui/src/systemDemo.ts` | Development only: stands in for Windows behind the panels in `?demo`: tray icons, radios, networks, notifications, languages and recent files. |
+| `ui/src/trayView.ts` | The chevron and the language button before the clock: the grid of tray icons, whose clicks go to their apps, and the list of input languages. |
+| `ui/src/quick.ts` | What the quick settings tiles say, airplane mode as every radio being off, how to join a network, and sending only the latest slider value. |
+| `ui/src/quickView.ts` | The quick settings under the status marks: tiles, the volume and brightness sliders, and the Wi-Fi networks. |
+| `ui/src/startMenu.ts` | The menu of a right click on Start: Windows' tools and the power buttons, with "Sure?" before restarting or shutting down. |
+| `ui/src/dom.ts` | Small helpers for building dropdown rows. |
+| `ui/src/status.ts` | Listens for network and sound changes from Rust, merges them by revision, and picks the glyphs and words. |
+| `ui/src/statusView.ts` | The network and sound marks in the status button. |
 | `ui/src/statusDemo.ts` | Development only: in `?demo`, `i` steps through network states, and the sound mark follows the volume keys of the level demo. |
 | `ui/src/media.ts` | Listens for media changes from Rust and merges them by revision, since the first `media_state` reply can arrive after newer events. Sends transport commands. |
 | `ui/src/nowPlaying.ts` | The media capsule: art, title and level meter, swapping to previous, play/pause and next on hover. |
@@ -74,7 +83,7 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/privacyView.ts` | The privacy dots beside the clock and the popup naming the app that started. |
 | `ui/src/privacyDemo.ts` | Development only: in `?demo`, `m`, `v` and `n` start and stop a fake voice chat, video call and browser. |
 | `ui/src/apps.ts` | Listens for running and pinned apps from Rust, merges them by revision, lays out the row (pins first), works out what a drop does, loads each app's icon once, and picks tooltips and window labels. Sends app commands. |
-| `ui/src/appsView.ts` | The app row in the line: pinned and running icons that spring in and out, a highlight that glides to the app in front, drag to reorder, the dropdown of an app's windows with minimize, close, new window and pin, the window previews that open on hover, and the attention popup. |
+| `ui/src/appsView.ts` | The app row in the line: pinned and running icons that spring in and out, a highlight that glides to the app in front, drag to reorder, the dropdown of an app's windows and recent files with minimize, close, new window and pin, the window previews that open on hover, and the attention popup. |
 | `ui/src/previews.ts` | When an app shows previews, how their thumbnails fade in, and reporting where each thumbnail goes to Rust at most once per frame. |
 | `ui/src/island.ts` | Asks Rust to quit Islet. |
 | `ui/src/theme.ts` | Asks Rust for the theme for the day, again whenever the date changes, puts its stylesheet over the island's own, and names the theme and the reactions that are on in `data-theme` and `data-reactions` on the root element. |
@@ -87,8 +96,8 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/settingsWindow.ts` | Wires up the settings window: each control makes one change, and the window is as tall as what is in it. |
 | `ui/src/settings.css` | The settings window's look, over `style.css`: one sheet with the island's notches on its side. |
 | `ui/src/themePreview.ts` | The small pictures of themes: the island's stylesheet and the theme's own in a shadow root. |
-| `ui/src/launcher.ts` | Ranks installed apps for a search (whole name, start of the name or of a word, initials, anywhere, letters in order) and moves the selection. Asks Rust for the apps, for keyboard focus and for the Start menu. |
-| `ui/src/launcherView.ts` | The Start button and the launcher it opens: the search box, results with icons drawn as they scroll into view, arrow keys, Enter and Escape, and the Start menu button. |
+| `ui/src/launcher.ts` | Ranks installed apps for a search (whole name, start of the name or of a word, initials, anywhere, letters in order) and moves the selection. Asks Rust for the apps and for keyboard focus. |
+| `ui/src/launcherView.ts` | The Start button and the launcher it opens: the search box, results with icons drawn as they scroll into view, arrow keys, Enter and Escape, and the "Power and tools" button. |
 | `ui/src/appsDemo.ts` | Development only: stand-in apps for `?demo`, two of them pinned, plus a list of installed apps for the launcher; `w` opens a window, `a` makes the chat app ask for attention. |
 | `ui/src/main.ts` | Wires it together, keeps the notches and the hit area on the moving line, and routes alerts to the popup slot. |
 
@@ -150,8 +159,9 @@ to try every state; its search field is a preview of the app launcher.
 ## How the clock and status work
 
 1. The clock in `ui/src/clock.ts` redraws once a minute, on the minute.
-   Beside it sit the privacy dots, then the network, sound and battery
-   marks, in the taskbar's order; each has its own tooltip.
+   After it, the status button holds the privacy dots, then the network,
+   sound and battery marks, in the taskbar's order; each has its own
+   tooltip.
 2. `islet-windows`'s `network.rs` subscribes to
    `NetworkInformation.NetworkStatusChanged`. The worker waits 400 ms for
    the rest of a burst, then reads the profile that reaches the internet,
@@ -164,15 +174,9 @@ to try every state; its search field is a preview of the app launcher.
 4. `islet-app`'s `status.rs` keeps the latest network and sound, gives
    each change a revision and emits `status-changed`; the UI also asks
    `status_state` once when it loads.
-5. The clock's dropdown shows the date, a tile each for the network,
-   sound and battery, the quick timers, and buttons for quick settings and
-   the notification center. It is redrawn in place when the status changes
-   while it is open.
-6. Windows has no call to open those panels, so `shell.rs` presses their
-   shortcuts with `SendInput`, as the Start button does: Windows+A for
-   quick settings and Windows+N for notifications. On Windows 10, read from
-   the `CurrentBuildNumber` registry value, both open the Action Center
-   with Windows+A, since Windows+N can start another app there.
+5. The clock's dropdown shows the date, a month calendar, the quick timers
+   and the notifications. The status button opens quick settings. Nothing
+   opens Windows' own flyouts; see "How the taskbar's panels work".
 
 ## How fullscreen awareness works
 
@@ -360,10 +364,8 @@ to try every state; its search field is a preview of the app launcher.
    (Escape, or the Start button again) while Islet still has the
    keyboard, that window gets the keyboard back. A click on another
    window takes the keyboard from Islet, which closes the launcher.
-5. The Start menu button sends a press of the Windows key with
-   `SendInput`, since Windows has no call to open Start. It goes through
-   the input queue like a real key, and nothing is loaded into another
-   process.
+5. The "Power and tools" button opens the same menu as a right click on
+   Start, with Windows' tools and the power buttons.
 
 ## How the island gets out of the way
 
@@ -410,7 +412,7 @@ taskbar does.
    with `ABM_SETSTATE`, the documented AppBar message behind the
    "Automatically hide the taskbar" switch. If the state cannot be saved,
    the taskbar is left as it is. The taskbar is auto-hidden, not removed,
-   so it still slides in from its edge with its tray icons.
+   so it still slides in from its edge.
 3. When Islet quits, through the Quit button in the clock's dropdown, it
    puts the saved setting back and removes `taskbar.json`. The same
    happens in a panic hook, since release builds abort on panic, and on
@@ -426,6 +428,71 @@ taskbar does.
 6. The island window hears `TaskbarCreated` when Explorer restarts, to
    take over a taskbar that was not running at startup, and to make sure
    a restarted one is still auto-hidden.
+
+## How the tray's icons work
+
+Apps put icons in the tray with `Shell_NotifyIcon`, which sends them to
+the first top-level window of class `Shell_TrayWnd` as `WM_COPYDATA`.
+Islet receives them the same way, without hooking anything.
+
+1. While `show.hiddenIcons` is on, `islet-windows`' `TrayHost` makes an
+   invisible window of that class on a thread of its own. It is topmost
+   and raised again every second, so apps find it before Explorer's
+   taskbar. It takes the taskbar's place and size and its `TaskbandHWND`
+   property, so apps that look for the taskbar still find what they
+   expect. Apps that ask where their icon is get the place of the last
+   click on it in the island.
+2. Every message is passed on to Explorer's own taskbar, found through the
+   process of `GetShellWindow`, so the native tray stays complete. When
+   the host starts it broadcasts `TaskbarCreated`, as Explorer does after
+   a restart, so running apps announce their icons again.
+3. `islet-core`'s `TrayIcons` keeps the icons that are added, changed and
+   removed, with their tooltips and pictures, turned into PNG data URLs.
+   Islet's own icon and the volume, network, battery and notification
+   icons that Windows puts there are left out, since the island shows those
+   itself.
+4. A click on an icon posts the messages the app asked for, in the version
+   of the tray protocol it chose, to the app's window, with the pointer
+   position the app uses to place its menu. `AllowSetForegroundWindow`
+   lets the app bring its menu or window to the front.
+5. The window dies with Islet, crash or not, and apps then talk to
+   Explorer directly again. The layout of the copied data is not
+   documented, but it has stayed the same since Windows XP, and Explorer
+   receives every message as before.
+
+## How the taskbar's panels work
+
+Every panel opens in the island's dropdown and changes Windows through
+documented APIs, so nothing opens the native taskbar or its flyouts.
+
+1. Quick settings read the Wi-Fi and Bluetooth radios with
+   `Windows.Devices.Radios` and the built-in screen's brightness through
+   its driver's documented control codes (`IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS`
+   and `IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS`), and change them the same way. Airplane mode turns every radio off
+   and remembers which were on to turn them back on. The volume goes
+   through the volume watcher's Core Audio endpoint. A slider sends only
+   its latest value, one at a time.
+2. The Wi-Fi list comes from the Native Wifi API (`WlanGetAvailableNetworkList`),
+   which also starts a scan, so the list is read again a few seconds later.
+   A saved or open network is joined with `WlanConnect`. A new locked
+   network needs a password, which is left to Windows' Wi-Fi settings, so
+   Islet never handles one. Listing networks can need the location
+   permission; the list says so when Windows refuses.
+3. Notifications are read with `UserNotificationListener` while the
+   clock's dropdown is open, every few seconds. Windows asks the user for
+   access the first time. A click starts the app a notification came from.
+4. The input languages are the keyboard layouts from `GetKeyboardLayoutList`.
+   Picking one posts `WM_INPUTLANGCHANGEREQUEST` to the window in front,
+   which is how the language switcher does it.
+5. The Start menu's tools open with the shell (`explorer.exe`,
+   `taskmgr.exe`, `ms-settings:` pages), or with the Windows key
+   shortcuts that have no other call: Windows+D for Show desktop and
+   Windows+Tab for Task view, sent with `SendInput`. Lock uses
+   `LockWorkStation`, Sleep `SetSuspendState`, Restart and Shut down
+   `ExitWindowsEx` after taking the shutdown privilege.
+6. An app's recent files are its jump list's recent documents, read with
+   `IApplicationDocumentLists` for the app's id. Islet only opens a file
+   it listed itself.
 
 ## How the tray icon works
 
