@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/readme/hero.svg" width="100%" alt="Islet: a tiny dynamic island for Windows. A black pill at the top of a doodled monitor springs open to show the song that is playing.">
+<img src="docs/readme/hero.svg" width="100%" alt="Islet: a tiny dynamic island for Windows. Across the top of a doodled monitor runs one soft pastel line with the start button, apps, a now-playing capsule and the clock, and a little dropdown with the song open under it.">
 
 [![CI](https://github.com/flxnsee/islet/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flxnsee/islet/actions/workflows/ci.yml)
 ![Platform: Windows 10 | 11](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4)
@@ -33,7 +33,7 @@ capsules, and dresses up for the season all by itself.
 
 ## 🫧 What it does
 
-<img src="docs/readme/moods.svg" width="100%" alt="The island's moods: resting as a tiny black pill, now playing with album art and a level meter, expanded with the song and playback buttons, and a battery banner that says Charging 82%.">
+<img src="docs/readme/up-close.svg" width="100%" alt="The island up close: one soft line with start and search, pinned apps, running apps, notches between them, a now-playing capsule, a timer, the tray and input language, the clock and calendar, and quick settings. Below it, short popups: Charging 82%, Volume 60%, Microphone · Discord and Pomodoro break.">
 
 | | |
 |---|---|
@@ -80,7 +80,7 @@ back.
 
 ## 🎨 Seasonal themes
 
-<img src="docs/readme/seasons.svg" width="100%" alt="Three islands in seasonal costumes: winter with a snow cap and a string of coloured lights, Halloween with a pumpkin and bats, and spring with daisies and falling petals. Coming soon.">
+<img src="docs/readme/seasons.svg" width="100%" alt="Three islands in seasonal costumes: winter with settled snow and a string of coloured lights, here now from December 1 to January 6, then Halloween with a pumpkin and bats and spring with daisies and falling petals, both coming soon.">
 
 Islet dresses itself by the date. **Winter** is here, from December 1 to
 January 6: icy colours, falling and settled snow, and fairy lights that

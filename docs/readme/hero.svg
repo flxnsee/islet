@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-labelledby="title desc">
   <title id="title">Islet: a tiny dynamic island for Windows</title>
-  <desc id="desc">A hand-drawn doodle: the word Islet in colourful marker letters next to a sketched monitor. A black pill at the top of the screen springs open to show the song that is playing.</desc>
+  <desc id="desc">A hand-drawn doodle: the word Islet in colourful marker letters next to a sketched monitor. Across the top of the screen runs one soft pastel line that holds the start button, pinned and running apps, a peach now-playing capsule and the clock, with notches between them.</desc>
   <style>
     .hand { font-family: 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', 'Comic Neue', cursive; }
     .ink { stroke: #2b2d42; stroke-linecap: round; stroke-linejoin: round; fill: none; }
@@ -100,7 +100,7 @@
       <circle r="17" fill="#ffd43b" stroke="#2b2d42" stroke-width="2.5"/>
       <path d="M0,-25 L0,-31 M0,25 L0,31 M-25,0 L-31,0 M25,0 L31,0 M-18,-18 L-22,-22 M18,18 L22,22 M-18,18 L-22,22 M18,-18 L22,-22" stroke="#fab005" stroke-width="3" stroke-linecap="round"/>
     </g>
-    <path d="M790,196 q0,-14 14,-14 q5,-12 19,-7 q12,-7 19,5 q12,0 12,12 z" fill="#fff" stroke="#2b2d42" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M816,216 q0,-14 14,-14 q5,-12 19,-7 q12,-7 19,5 q12,0 12,12 z" fill="#fff" stroke="#2b2d42" stroke-width="2.5" stroke-linejoin="round"/>
     <path d="M527,256 Q600,222 680,250 Q760,276 830,240 Q872,222 897,232 L897,300 L527,300 Z" fill="url(#hatch-green)" stroke="#2b2d42" stroke-width="2.5" stroke-linejoin="round"/>
     <!-- stand -->
     <path d="M692,332 L686,374 L738,374 L732,332" fill="#fff" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
@@ -108,40 +108,84 @@
     <circle cx="712" cy="318" r="4" fill="#ff6b6b"/>
   </g>
 
-  <!-- the island, expanded -->
+  <!-- the island: one soft line that holds the apps -->
   <g filter="url(#rough)">
-    <rect x="594" y="86" width="236" height="62" rx="28" fill="#141417" stroke="#2b2d42" stroke-width="2"/>
-    <rect x="604" y="94" width="46" height="46" rx="12" fill="url(#hatch-pink)" stroke="#fff" stroke-width="2"/>
-    <circle cx="627" cy="117" r="7" fill="#fff" opacity="0.9"/>
-    <path d="M662,104 Q690,100 724,104" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/>
-    <path d="M662,117 Q680,114 702,117" stroke="#868e96" stroke-width="4" stroke-linecap="round" fill="none"/>
-    <!-- prev, play, next -->
-    <g fill="#fff">
-      <path d="M672,128 L664,133 L672,138 Z M680,128 L672,133 L680,138 Z"/>
-      <path d="M692,126 L704,133 L692,140 Z"/>
-      <path d="M716,128 L724,133 L716,138 Z M724,128 L732,133 L724,138 Z"/>
+    <rect x="548" y="88" width="328" height="28" rx="14" fill="#fbfafe" stroke="#2b2d42" stroke-width="2.2"/>
+    <!-- notches: a bite out of each edge, joined by a perforation -->
+    <g fill="url(#hatch-sky)">
+      <path d="M577,85 L577,88 A5,5 0 0 0 587,88 L587,85 Z"/>
+      <path d="M577,119 L577,116 A5,5 0 0 1 587,116 L587,119 Z"/>
+      <path d="M635,85 L635,88 A5,5 0 0 0 645,88 L645,85 Z"/>
+      <path d="M635,119 L635,116 A5,5 0 0 1 645,116 L645,119 Z"/>
+      <path d="M707,85 L707,88 A5,5 0 0 0 717,88 L717,85 Z"/>
+      <path d="M707,119 L707,116 A5,5 0 0 1 717,116 L717,119 Z"/>
     </g>
-    <!-- level meter -->
-    <g stroke-width="5" stroke-linecap="round">
-      <path d="M770,128 L770,112" stroke="#3bc9db"/>
-      <path d="M781,128 L781,100" stroke="#ffd43b"/>
-      <path d="M792,128 L792,108" stroke="#f783ac"/>
-      <path d="M803,128 L803,96" stroke="#69db7c"/>
+    <g class="ink" stroke-width="1.8">
+      <path d="M577,88 A5,5 0 0 0 587,88 M577,116 A5,5 0 0 1 587,116"/>
+      <path d="M635,88 A5,5 0 0 0 645,88 M635,116 A5,5 0 0 1 645,116"/>
+      <path d="M707,88 A5,5 0 0 0 717,88 M707,116 A5,5 0 0 1 717,116"/>
+    </g>
+    <g stroke="#bdbacd" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0.5 4">
+      <path d="M582,96 L582,109 M640,96 L640,109 M712,96 L712,109"/>
+    </g>
+    <!-- start -->
+    <g fill="none" stroke="#9a88dc" stroke-width="1.5">
+      <rect x="558.5" y="96" width="5" height="5" rx="1.4"/>
+      <rect x="565.5" y="96" width="5" height="5" rx="1.4"/>
+      <rect x="558.5" y="103" width="5" height="5" rx="1.4"/>
+      <rect x="565.5" y="103" width="5" height="5" rx="1.4"/>
+    </g>
+    <!-- pinned apps -->
+    <rect x="593" y="95" width="14" height="14" rx="4" fill="#ffd8a8" stroke="#2b2d42" stroke-width="1.4"/>
+    <rect x="614" y="95" width="14" height="14" rx="4" fill="#a5d8ff" stroke="#2b2d42" stroke-width="1.4"/>
+    <!-- running apps, with the highlight on the one in front -->
+    <rect x="648" y="91" width="22" height="22" rx="7" fill="#e6defa"/>
+    <rect x="652.5" y="95" width="13" height="13" rx="4" fill="#d0bfff" stroke="#2b2d42" stroke-width="1.4"/>
+    <rect x="674.5" y="95" width="13" height="13" rx="4" fill="#b2f2bb" stroke="#2b2d42" stroke-width="1.4"/>
+    <rect x="692.5" y="95" width="13" height="13" rx="4" fill="#fcc2d7" stroke="#2b2d42" stroke-width="1.4"/>
+    <g fill="#8b88a0">
+      <rect x="655" y="110.5" width="8" height="2" rx="1" fill="#9a88dc"/>
+      <circle cx="681" cy="111.5" r="1.1"/>
+      <circle cx="699" cy="111.5" r="1.1"/>
+    </g>
+    <!-- now playing: a peach capsule -->
+    <rect x="722" y="93" width="86" height="18" rx="9" fill="#ffdcd2" stroke="#2b2d42" stroke-width="1.4"/>
+    <circle cx="731.5" cy="102" r="6" fill="url(#hatch-pink)" stroke="#2b2d42" stroke-width="1.2"/>
+    <path d="M742,101 Q759,98 776,101" stroke="#a3503d" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <g stroke="#a3503d" stroke-width="2.2" stroke-linecap="round">
+      <path d="M787,106 L787,99 M792,106 L792,97 M797,106 L797,101"/>
+    </g>
+    <!-- tray chevron and the clock -->
+    <path d="M815,104 L819,100 L823,104" fill="none" stroke="#8b88a0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="850" y="106" font-family="'Segoe UI', system-ui, sans-serif" font-size="11" font-weight="600" fill="#3a3850" text-anchor="middle">10:59</text>
+
+  <!-- a dropdown under the capsule: the song and its controls -->
+  <g filter="url(#rough)">
+    <rect x="704" y="124" width="118" height="54" rx="12" fill="#fbfafe" stroke="#2b2d42" stroke-width="2"/>
+    <rect x="713" y="132" width="28" height="28" rx="7" fill="url(#hatch-pink)" stroke="#2b2d42" stroke-width="1.4"/>
+    <path d="M750,139 Q772,136 808,139" stroke="#3a3850" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <path d="M750,149 Q764,147 780,149" stroke="#bdbacd" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    <g fill="#a3503d">
+      <path d="M757,163 L751,167 L757,171 Z M763,163 L757,167 L763,171 Z"/>
+      <path d="M772,161 L782,167 L772,173 Z"/>
+      <path d="M791,163 L797,167 L791,171 Z M797,163 L803,167 L797,171 Z"/>
     </g>
   </g>
+  <text class="hand" x="832" y="156" font-size="15" fill="#1098ad" transform="rotate(-8 832 156)">hover!</text>
 
-  <!-- motion marks around the pill -->
-  <g class="ink" stroke-width="3" filter="url(#rough)">
-    <path d="M582,100 Q574,117 582,134"/>
-    <path d="M570,94 Q558,117 570,140"/>
-    <path d="M842,100 Q850,117 842,134"/>
-    <path d="M854,94 Q866,117 854,140"/>
+  <!-- motion marks around the line -->
+  <g class="ink" stroke-width="2.6" filter="url(#rough)">
+    <path d="M540,94 Q535,102 540,110"/>
+    <path d="M533,90 Q526,102 533,114"/>
+    <path d="M884,94 Q889,102 884,110"/>
+    <path d="M891,90 Q898,102 891,114"/>
   </g>
 
   <!-- annotation -->
-  <text class="hand" x="520" y="40" font-size="20" fill="#e64980" transform="rotate(-4 520 40)" textLength="168" lengthAdjust="spacingAndGlyphs">springs open!</text>
-  <path d="M600,50 C612,64 600,72 610,84" class="ink" stroke="#e64980" stroke-width="2.5" filter="url(#rough)"/>
-  <path d="M602,78 L610,86 L614,75" class="ink" stroke="#e64980" stroke-width="2.5"/>
+  <text class="hand" x="520" y="40" font-size="20" fill="#e64980" transform="rotate(-4 520 40)" textLength="214" lengthAdjust="spacingAndGlyphs">your taskbar, up top!</text>
+  <path d="M600,50 C612,62 600,70 608,82" class="ink" stroke="#e64980" stroke-width="2.5" filter="url(#rough)"/>
+  <path d="M600,76 L608,84 L612,73" class="ink" stroke="#e64980" stroke-width="2.5"/>
 
   <!-- doodles -->
   <g filter="url(#rough)" stroke="#2b2d42" stroke-width="2" stroke-linejoin="round">
