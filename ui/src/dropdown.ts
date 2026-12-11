@@ -112,7 +112,7 @@ export class Dropdown {
     return this.current === null ? null : this.el;
   }
 
-  /** Milliseconds since the dropdown was last clicked. */
+  /** Milliseconds since the dropdown was last clicked, or opened. */
   sinceTouched(): number {
     return performance.now() - this.touched;
   }
@@ -130,6 +130,10 @@ export class Dropdown {
     options: DropdownOptions = {},
   ): void {
     clearTimeout(this.leaveTimer);
+    // Opening counts as a touch: the click that opened it can make another
+    // window come to the front a moment later, such as the launcher giving
+    // the keyboard back.
+    this.touched = performance.now();
     this.endOptions();
     this.options = options;
     this.closing?.cancel();

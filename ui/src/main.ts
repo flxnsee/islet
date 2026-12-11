@@ -278,7 +278,7 @@ if (
     tooltip.refresh();
     // Another app came to the front, most likely from a click outside the
     // island, which the island never sees. Unless the click was in the
-    // dropdown itself, it is time to close it. The launcher holds the
+    // dropdown itself, or just opened it, it is time to close it. The launcher holds the
     // keyboard instead, and closes when the island loses it.
     const active = next.apps.find((app) => app.active)?.id ?? null;
     const typing = dropdown.key === LAUNCHER && document.hasFocus();
