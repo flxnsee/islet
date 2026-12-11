@@ -47,6 +47,7 @@ const CHIPS: { item: ShowItem; label: string; tint: string; glyph: string }[] = 
   { item: "hiddenIcons", label: "Hidden icons", tint: "rose", glyph: icon("chevronUp") },
   { item: "status", label: "Network and sound", tint: "lilac", glyph: networkIcon("wifi", 3, false) },
   { item: "privacy", label: "Camera and mic", tint: "apricot", glyph: icon("camera") },
+  { item: "notifications", label: "Notifications", tint: "sky", glyph: icon("bell") },
 ];
 
 function byId(id: string): HTMLElement {

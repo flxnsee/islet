@@ -12,7 +12,8 @@ export type ShowItem =
   | "levels"
   | "hiddenIcons"
   | "status"
-  | "privacy";
+  | "privacy"
+  | "notifications";
 
 export interface ThemeSettings {
   /** The theme to wear whatever the date, or `null` to let `auto` decide. */
@@ -59,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
     hiddenIcons: true,
     status: true,
     privacy: true,
+    notifications: true,
   },
   updates: { check: true },
 };

@@ -408,6 +408,17 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .pop-face span[hidden] { display: none; }
 .pop-face .app-art { width: 18px; height: 18px; }
 .pop-face > span:first-child { display: grid; opacity: 1; }
+.pop-face > .i { flex: none; width: 16px; height: 16px; }
+
+/* A peek: the app's icon, its title, and as much of the text as fits. */
+.pop-face.peek { max-width: 340px; }
+.pop-face.peek .app-art { flex: none; }
+.pop-face.peek b { flex: none; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop-face.peek span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Popups that open something when clicked. */
+.cap.pop:has(> .opens) { cursor: pointer; }
+.cap.pop:has(> .opens):hover { filter: brightness(0.97); }
 
 .level-track {
   width: 110px;
