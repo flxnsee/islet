@@ -87,8 +87,8 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/previews.ts` | When an app shows previews, how their thumbnails fade in, and reporting where each thumbnail goes to Rust at most once per frame. |
 | `ui/src/island.ts` | Asks Rust to quit Islet. |
 | `ui/src/theme.ts` | Asks Rust for the theme for the day, again whenever the date changes, puts its stylesheet over the island's own, and names the theme and the reactions that are on in `data-theme` and `data-reactions` on the root element. |
-| `ui/src/particles.ts` | The particles a theme lets fall: how snow, confetti, petals and leaves look and move, and a field that brings them in and lets the last ones land. |
-| `ui/src/particleView.ts` | Draws the particles on a canvas in the line, behind everything else in it. Falls for a few seconds after something happens, then ends its frame loop, so an idle island draws nothing. |
+| `ui/src/particles.ts` | Defines how snow, confetti, petals, leaves and embers look and move. The particle field brings them in from either edge and tracks them until they leave. |
+| `ui/src/particleView.ts` | Draws particles on a canvas behind the controls for a few seconds after activity, then ends its frame loop when the last particle leaves. |
 | `ui/src/themeDemo.ts` | Development only: the built-in themes for the settings window, and in `?demo`, `y` goes through them. |
 | `ui/settings.html` | The settings window's page. Open `http://localhost:1420/settings.html` to try it in a normal browser, where changes are not saved. |
 | `ui/src/settings.ts` | The settings as Rust sends them, the changes the settings window makes, and a model that shows a change before it is saved. |
@@ -493,6 +493,34 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
 6. An app's recent files are its jump list's recent documents, read with
    `IApplicationDocumentLists` for the app's id. Islet only opens a file
    it listed itself.
+
+## How notification peeks work
+
+1. Windows only tells packaged apps when a notification comes:
+   `UserNotificationListener::NotificationChanged` fails with "Element not
+   found" for Islet. Reading the whole list costs about 20 ms of CPU, so
+   reading it every few seconds would keep Islet busy all the time.
+2. Islet follows Windows' own banner instead (`banner.rs` in
+   `islet-windows`). `ShellExperienceHost.exe` shows it in a
+   `Windows.UI.Core.CoreWindow`, which is named when the first banner makes
+   it, and is then cloaked between banners and uncloaked for each one. A
+   worker thread finds that process by name in a process snapshot, and
+   subscribes out of context to name changes and uncloaking in it only.
+   It looks for the process again every five minutes, in case Windows
+   started a new one. Nothing else wakes it.
+3. On such an event, `notifications.rs` waits 150 ms, reads the list once,
+   and sends the newest notification at most 15 seconds old that had no
+   peek yet as `notification-peek` (`to_peek` in `islet-core`). A banner
+   can raise more than one event, and the last 32 peeks are remembered so
+   none shows twice.
+4. Nothing is read without the user's permission to read notifications,
+   or while `show.notifications` is off. Since the peek follows the banner,
+   Do not disturb and the banners an app has turned off in Windows'
+   settings keep it quiet too.
+5. The UI shows it as a sky capsule in the popup slot for six seconds:
+   the app's icon or a bell, the title, and the first line of the text. A
+   click opens the app through `open_notification`. The prototype is
+   `docs/design/peek.html`.
 
 ## How the tray icon works
 

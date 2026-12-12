@@ -247,6 +247,7 @@ pub enum ParticleKind {
     Confetti,
     Petals,
     Leaves,
+    Embers,
 }
 
 /// How many particles to draw, from 0 (none) to 1 (as many as the island
@@ -611,7 +612,7 @@ mod tests {
 
     #[test]
     fn checks_particles_and_reactions() {
-        for kind in ["snow", "confetti", "petals", "leaves"] {
+        for kind in ["snow", "confetti", "petals", "leaves", "embers"] {
             let json = serde_json::json!({ "type": kind, "density": 1.0 });
             assert!(serde_json::from_value::<Particles>(json).is_ok(), "{kind}");
         }

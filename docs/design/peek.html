@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Islet: notification peek and what's new prototype</title>
+<!-- The island's own look, so the prototype cannot drift from it. -->
+<link rel="stylesheet" href="../../ui/src/style.css" />
+<style>
+/* ---------- What style.css would gain ---------- */
+
+/* A peek: the app's icon, its title, and as much of the text as fits. */
+.pop-face.peek { max-width: 340px; }
+.pop-face.peek b { flex: none; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop-face.peek span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop-face .i { flex: none; width: 16px; height: 16px; }
+.pop-face.peek .app-art { flex: none; }
+
+/* Popups that open something can be clicked. */
+.cap.pop.opens { cursor: pointer; }
+.cap.pop.opens:hover { filter: brightness(0.97); }
+
+/* ---------- The page ---------- */
+
+html { overflow: auto; }
+body { overflow: auto; height: auto; min-height: 100%; background: linear-gradient(160deg, #dfe6f0, #ebe8ef 55%, #f1e6dc); }
+.board { display: grid; gap: 26px; max-width: 760px; margin: 100px auto 40px; padding: 0 20px; }
+figure { margin: 0; }
+figcaption { margin: 0 0 9px 8px; color: #6d6a85; font-size: 12px; }
+figcaption small { display: block; margin-top: 2px; opacity: 0.8; }
+.stage { display: flex; align-items: center; min-height: 44px; }
+.dot { width: 22px; height: 22px; border-radius: 7px; background: var(--c); }
+.app-art.dot { width: 18px; height: 18px; border-radius: 6px; }
+.replay { margin-left: 12px; height: 26px; padding: 0 11px; border-radius: 13px; background: rgb(255 255 255 / 55%); color: #4b4866; font-size: 12px; }
+.replay:hover { background: rgb(255 255 255 / 85%); }
+@media (prefers-color-scheme: dark) {
+  body { background: linear-gradient(160deg, #171b26, #232637 55%, #2c2838); }
+  figcaption { color: #a7a3bd; }
+  .replay { background: rgb(255 255 255 / 8%); color: #c9c5df; }
+}
+/* Springs in like the island's popups: from small and blurred. */
+@keyframes in {
+  from { opacity: 0; transform: scale(0.6); filter: blur(6px); }
+  60% { opacity: 1; transform: scale(1.04); filter: blur(0); }
+  to { transform: none; }
+}
+.cap.pop.enter { animation: in 0.55s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+</style>
+</head>
+<body>
+<div class="host"><div class="line" id="line"></div></div>
+<main class="board" id="board"></main>
+<script type="module">
+const P = {
+  start: '<rect x="4.5" y="4.5" width="6.5" height="6.5" rx="2"/><rect x="13" y="4.5" width="6.5" height="6.5" rx="2"/><rect x="4.5" y="13" width="6.5" height="6.5" rx="2"/><rect x="13" y="13" width="6.5" height="6.5" rx="2"/>',
+  up: '<path d="M7 14.5l5-5 5 5"/>',
+  wifi: '<circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/><path d="M8.5 15.5a5 5 0 0 1 7 0M5.6 12.6a9 9 0 0 1 12.8 0M2.8 9.8a13 13 0 0 1 18.4 0"/>',
+  speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9.5a3.5 3.5 0 0 1 0 5M17.8 7.2a7 7 0 0 1 0 9.6"/>',
+  battery: '<rect x="2" y="7" width="18" height="10" rx="3.2"/><path d="M22.5 10.5v3"/><rect x="4.6" y="9.6" width="9" height="4.8" rx="1.4" fill="currentColor" stroke="none"/>',
+  bell: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5zM10 20.5h4"/>',
+  sparkle: '<path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/>',
+};
+const i = (n) => `<svg class="i" viewBox="0 0 24 24">${P[n]}</svg>`;
+const C = ["#f3a6b6", "#8fc7e8", "#9fd8b4", "#f2c879", "#b9a6ee"];
+const dot = (n) => `<div class="app-art dot" style="--c:${C[n % C.length]}"></div>`;
+
+const capsules = {
+  short: ["sky", true, `<div class="pop-face peek">${dot(0)}<b>Olena</b><span>Are we still on for tomorrow at seven?</span></div>`],
+  long: ["sky", true, `<div class="pop-face peek">${dot(1)}<b>Build finished on the main branch</b><span>All 214 checks passed, and the installer is ready to download from the release page.</span></div>`],
+  bare: ["sky", true, `<div class="pop-face peek">${i("bell")}<b>Calendar</b><span>Dentist in an hour</span></div>`],
+  updated: ["mint", true, `<div class="pop-face">${i("sparkle")}<b>Updated to 0.3.0</b><span>See what's new</span></div>`],
+};
+const cap = (name) => {
+  const [tint, opens, face] = capsules[name];
+  return `<div class="cap pop ${opens ? "opens" : ""}" data-tint="${tint}">${face}</div>`;
+};
+
+const line = document.getElementById("line");
+const renderLine = (name) => {
+  line.innerHTML =
+    `<button class="start">${i("start")}</button><span class="sep"></span><div class="row">` +
+    [0, 1, 2, 3].map((n) => `<button class="app is-running"><div class="app-art dot" style="--c:${C[n]}"></div><i class="run"></i></button>`).join("") +
+    `</div><span class="sep"></span><div class="slot" id="slot">${cap(name)}</div><button class="tray">${i("up")}</button><button class="lang"><b>ENG</b></button>` +
+    `<button class="clock"><b class="time">10:24</b></button><button class="clock" style="margin-left:0"><span class="status">${i("wifi")}${i("speaker")}${i("battery")}</span></button>`;
+  line.querySelector(".cap").classList.add("enter");
+};
+
+const figures = [
+  ["short", "Peek: a new notification, in the line for 6 seconds", "Click opens the app it came from. Tinted sky, like the notifications in the clock's dropdown."],
+  ["long", "Peek: a long title and text are cut to fit", "The title keeps up to 150 px, the text takes the rest, up to 340 px in all."],
+  ["bare", "Peek: an app without an icon", "A bell stands in."],
+  ["updated", "What's new: once, the first time the new version starts", "In mint for 10 seconds. Click opens the release notes on GitHub."],
+];
+document.getElementById("board").innerHTML = figures
+  .map(([name, title, note]) =>
+    `<figure><figcaption>${title}<small>${note}</small></figcaption><div class="stage">${cap(name)}<button class="replay" data-name="${name}">Show in the line</button></div></figure>`)
+  .join("");
+for (const button of document.querySelectorAll(".replay")) {
+  button.addEventListener("click", () => renderLine(button.dataset.name));
+}
+renderLine("short");
+</script>
+</body>
+</html>

@@ -8,6 +8,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Spring runs from March 20 to May 31. Pink petals drift over a leafy
+  vine, and two daisies open beside the clock when music plays. Pick
+  Spring in Settings to keep it all year.
+- Halloween runs from October 24 to 31. Bats flutter when you move onto
+  the island, embers drift up, and the pumpkin beside the clock lights
+  up while music plays. Theme authors can use `embers` in their own packs.
 - Islet updates itself, so a new version no longer has to be downloaded
   by hand. It looks for one a minute after it starts and every six hours,
   and when one is out the clock's dropdown offers it. One click downloads
@@ -17,8 +23,18 @@ project uses [Semantic Versioning](https://semver.org/).
   have a "Look for updates" switch to stop looking by itself.
 - Each release now carries `latest.json` and the installer's signature,
   made by the release workflow when a version is tagged.
+- A new notification peeks into the line for six seconds: the app's icon,
+  the title and the first line of the text. A click opens the app. It
+  shows whenever Windows shows its banner, so Do not disturb and the
+  banners turned off in Windows' settings keep it quiet too, and the new
+  "Notifications" capsule in the settings turns it off.
 - The first time a new version starts, an "Updated to" capsule shows in
   the line for a few seconds, and a click opens its release notes.
+
+### Fixed
+
+- The hidden track title and timer digits no longer block clicks on the
+  controls after the hover animation ends.
 
 ## [0.2.0] - 2026-12-11
 

@@ -41,7 +41,8 @@ capsules, and dresses up for the season all by itself.
 
 | | |
 |---|---|
-| 🎵 **Now playing** | Follows the media session Windows shows in its own media flyout. A peach capsule in the line shows the album art, the title and a level meter that only moves while music plays. Hover it for previous, play/pause and next. |
+| 🎵 **Now playing** | Follows the media session Windows shows in its own media flyout. A peach capsule in the line shows the album art, the title and a level meter that only moves while music plays. Hover over it to pause, resume or skip tracks. |
+| ⏱️ **Timers** | Click the clock to start a countdown, stopwatch or Pomodoro. Hover over the timer to pause, resume, stop or skip to the next Pomodoro phase. |
 | 🔋 **Battery popups** | A short capsule pops up when the charger goes in or out, when the battery is full, and at 20% and 10%. Mint on the charger, rose when low. PCs without a battery never see it. |
 | 🌀 **Spring physics** | Apps and capsules spring in and out, the line grows and shrinks, digits roll and the highlight glides, all with real spring physics. `prefers-reduced-motion` turns it off. |
 | 👻 **Stays out of your way** | No taskbar button, never steals keyboard focus, and only the line and its dropdowns catch the mouse: clicks anywhere else go straight to the apps below. |
@@ -60,7 +61,7 @@ your screen can get out of the way. From the island you can:
 - 📌 **Launch apps:** keep your favourites pinned, search your installed
   apps from Islet's own launcher, and open files you used lately.
 - 🕒 **Glance at status:** the date and time with a calendar, network,
-  sound and battery, and your notifications.
+  sound and battery, and your notifications, with a peek at each new one.
 - 🎛️ **Change things:** Wi-Fi and its networks, Bluetooth, airplane mode,
   volume and brightness, the input language, and the apps in the tray, all
   without the old taskbar. A right click on Start has Windows' tools and
@@ -84,14 +85,19 @@ back.
 
 ## 🎨 Seasonal themes
 
-<img src="docs/readme/seasons.svg" width="100%" alt="Three islands in seasonal costumes: winter with settled snow and a string of coloured lights, here now from December 1 to January 6, then Halloween with a pumpkin and bats and spring with daisies and falling petals, both coming soon.">
+<img src="docs/readme/seasons.svg" width="100%" alt="Winter with snow and fairy lights, Halloween with a pumpkin and bats, and Spring with daisies and falling petals.">
 
-Islet dresses itself by the date. **Winter** is here, from December 1 to
-January 6: icy colours, falling and settled snow, and fairy lights that
-twinkle while music plays. Pumpkins for October and petals for spring come
-next. You can also pick a theme by hand, or write your own: each one is a
-small folder with a `theme.json`, a stylesheet and a few assets, described
-in [docs/themes.md](docs/themes.md).
+Islet dresses itself by the date.
+
+- **Spring** (March 20 to May 31) brings a leafy vine and falling pink
+  petals. Play music and two daisies open beside the clock.
+- **Halloween** (October 24 to 31) brings rising embers and bats that
+  flutter as you move onto the island. Music lights up the pumpkin.
+- **Winter** (December 1 to January 6) brings icy colours, falling and
+  settled snow, and fairy lights that twinkle while music plays.
+
+Pick a theme in Settings to wear it all year, or [make your own](docs/themes.md)
+with a `theme.json`, a stylesheet and a few assets.
 
 Want to draw one? Open a
 [theme request](https://github.com/flxnsee/islet/issues/new?template=theme_request.yml)
@@ -126,15 +132,15 @@ Windows 11 already has.
 
 ## 🧭 Roadmap
 
-<img src="docs/readme/roadmap.svg" width="100%" alt="A treasure map of the roadmap. 1 Foundations, 2 Live activities and 3 Taskbar are done, 4 Theme engine has its winter theme, and 5 Polish and ship is where we are, with the installer out. 6 Ecosystem comes later.">
+<img src="docs/readme/roadmap.svg" width="100%" alt="A treasure map of the roadmap. 1 Foundations, 2 Live activities, 3 Taskbar and 4 Theme engine are done. 5 Polish and ship is where we are, with the installer out. 6 Ecosystem comes later.">
 
 | | Milestone | What's on the island |
 |---|---|---|
 | ✅ | **1 · Foundations** | Overlay window, click-through, spring animation, multi-monitor and DPI |
 | ✅ | **2 · Live activities** | ✓ media controls · ✓ battery · ✓ volume and brightness · ✓ fullscreen-aware · ✓ timers · ✓ mic and camera indicator |
 | ✅ | **3 · Taskbar** | ✓ running apps · ✓ pinned apps · ✓ Start and app search · ✓ clock and status · ✓ window previews · ✓ taking over from the native taskbar · ✓ tray icons and input languages · ✓ every panel inside the island |
-| 🎨 | **4 · Theme engine** | ✓ `theme.json` · ✓ date scheduler · ✓ particles · ✓ winter theme · Halloween and spring themes |
-| 📍 | **5 · Polish and ship** | ✓ settings window · ✓ launch at login · ✓ tray icon · ✓ installer · notification peek |
+| ✅ | **4 · Theme engine** | ✓ `theme.json` · ✓ date scheduler · ✓ particles · ✓ Winter · ✓ Halloween · ✓ Spring |
+| ✅ | **5 · Polish and ship** | ✓ settings window · ✓ launch at login · ✓ tray icon · ✓ installer · ✓ updates in place · ✓ notification peek |
 | 🌱 | **6 · Ecosystem** | Widget plugins, theme gallery, community packs |
 
 The full, always-current checklist is in [AGENTS.md](AGENTS.md#3-features-and-roadmap).

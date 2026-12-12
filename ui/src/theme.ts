@@ -3,7 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 /** What is happening on the island that a theme can react to. */
 export type Activity = "mediaPlaying" | "timerRunning" | "charging";
 
-export type ParticleKind = "snow" | "confetti" | "petals" | "leaves";
+export type ParticleKind = "snow" | "confetti" | "petals" | "leaves" | "embers";
 
 export interface ThemeParticles {
   type: ParticleKind;

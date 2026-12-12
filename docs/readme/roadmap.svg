@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-labelledby="title desc">
   <title id="title">Roadmap: island hopping</title>
-  <desc id="desc">A hand-drawn treasure map with six islands joined by a dotted path. 1 Foundations, 2 Live activities and 3 Taskbar are done. 4 Theme engine has its winter theme. 5 Polish and ship is marked you are here, with the installer out. 6 Ecosystem comes later.</desc>
+  <desc id="desc">A hand-drawn treasure map with six islands joined by a dotted path. 1 Foundations, 2 Live activities, 3 Taskbar and 4 Theme engine are done. 5 Polish and ship is marked you are here, with the installer out. 6 Ecosystem comes later.</desc>
   <style>
     .hand { font-family: 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', 'Comic Neue', cursive; }
     .ink { stroke: #2b2d42; stroke-linecap: round; stroke-linejoin: round; fill: none; }
@@ -107,7 +107,8 @@
     </g>
   </g>
   <text class="hand label" x="565" y="212">4 · theme engine</text>
-  <text class="hand note" x="565" y="234" fill="#e8590c">winter is here!</text>
+  <text class="hand note" x="565" y="234" fill="#2f9e44">all done!</text>
+  <path d="M507,228 l7,7 l13,-15" class="ink" stroke="#2f9e44" stroke-width="3.5"/>
 
   <!-- island 5: polish and ship (you are here) -->
   <g transform="translate(715 246)" filter="url(#rough)">

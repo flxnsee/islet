@@ -31,6 +31,7 @@ import { updateNotches } from "./notch";
 import { NotificationsView } from "./notificationsView";
 import { NowPlayingView } from "./nowPlaying";
 import { ParticleView } from "./particleView";
+import { PEEK_DURATION, peekFace, watchPeeks } from "./peek";
 import { PopupSlot } from "./popup";
 import { trackPreviews } from "./previews";
 import {
@@ -120,8 +121,7 @@ if (
     theme.apply(chosen);
     particles?.set(chosen?.particles ?? null);
   };
-  // Particles fall while the pointer moves over the line. One that only
-  // rests there lets them settle, so they cannot keep drawing for hours.
+  // Wake particles on movement so a resting pointer lets the line go idle.
   line.addEventListener("pointermove", () => particles?.wake());
 
   let onAppsCommand: (command: AppsCommand) => void = sendAppsCommand;
@@ -238,13 +238,19 @@ if (
   const levels = new LevelView();
   /** The version "Updated to" in the line is about. */
   let updatedTo: string | null = null;
+  /** The notification the peek in the line is about. */
+  let peekId: number | null = null;
   // A click on a popup closes it; on an app asking for attention it also
-  // switches to that app, and on "Updated to" it opens the release notes.
+  // switches to that app, on a peek it opens the notification's app, and
+  // on "Updated to" it opens the release notes.
   const popup = new PopupSlot(
     popupSlot,
     (kind) => {
       if (kind === "whatsNew" && updatedTo !== null) {
         openReleaseNotes(updatedTo);
+      }
+      if (kind === "peek" && peekId !== null) {
+        calls.openNotification(peekId).catch(logFailure("open_notification"));
       }
       if (kind === "apps") {
         apps.openAlert();
@@ -420,6 +426,7 @@ if (
     battery: "battery",
     level: "levels",
     privacy: "privacy",
+    peek: "notifications",
   };
 
   /** The place the line is drawn for, once the settings are known. */
@@ -496,6 +503,14 @@ if (
   }).catch((err: unknown) => {
     console.error("failed to watch for updates", err);
   });
+  watchPeeks((notification) => {
+    if (shows("notifications")) {
+      peekId = notification.id;
+      popup.show("peek", peekFace(notification), "sky", PEEK_DURATION);
+    }
+  }).catch((err: unknown) => {
+    console.error("failed to watch for new notifications", err);
+  });
   // Once the island has settled, say a new version just started.
   loadWhatsNew()
     .then((version) => {
@@ -518,8 +533,8 @@ if (
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
     document.body.classList.add("is-demo");
     update = { revision: 0, current: "0.2.0", state: { kind: "available", version: "0.3.0" } };
-    // T pretends a window went under the island, or left it, and U that
-    // Islet was just updated.
+    // T pretends a window went under the island, or left it, P that a
+    // notification came, and U that Islet was just updated.
     window.addEventListener("keydown", (event) => {
       if (event.target instanceof HTMLInputElement) {
         return;
@@ -529,6 +544,16 @@ if (
       }
       if (event.key === "u") {
         popup.show("whatsNew", whatsNewFace("0.3.0"), "mint", WHATS_NEW_DURATION);
+      }
+      if (event.key === "p") {
+        const notification = {
+          id: 0,
+          appName: "Messages",
+          title: "Olena",
+          text: "Are we still on for tomorrow at seven?",
+          image: null,
+        };
+        popup.show("peek", peekFace(notification), "sky", PEEK_DURATION);
       }
     });
     void import("./appsDemo").then(({ startAppsDemo }) => {

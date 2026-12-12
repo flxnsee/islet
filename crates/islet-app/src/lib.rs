@@ -138,6 +138,7 @@ pub fn run() -> anyhow::Result<()> {
             tray::refresh(app.handle());
             tray_icons::refresh(app.handle());
             update::start(app.handle());
+            notifications::start(app.handle());
             Ok(())
         })
         .build(context)

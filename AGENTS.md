@@ -135,8 +135,8 @@ Islet takes over the native taskbar's job. `feat/taskbar-takeover` comes last on
 - [x] `feat/theme-scheduler`: automatic switching by date ranges plus manual override
 - [x] `feat/particle-layer`: lightweight particles (snow, confetti, petals), paused when idle
 - [x] `feat/theme-winter`: Winter/Christmas built-in theme (first launch theme)
-- [ ] `feat/theme-halloween`: Halloween built-in theme
-- [ ] `feat/theme-spring`: Spring built-in theme
+- [x] `feat/theme-halloween`: Halloween built-in theme
+- [x] `feat/theme-spring`: Spring built-in theme
 
 ### Milestone 5: Polish and distribution
 - [x] `feat/settings-ui`: settings window (taskbar, theme, widgets, position, behavior)
@@ -144,7 +144,7 @@ Islet takes over the native taskbar's job. `feat/taskbar-takeover` comes last on
 - [x] `feat/tray-icon`: system tray menu, for when taskbar takeover is turned off
 - [x] `build/installer`: WiX installer (`.msi`)
 - [x] `feat/auto-update`: look for new releases, and download, verify and install one in place when asked
-- [ ] `feat/notifications-peek`: notification preview (permission-gated)
+- [x] `feat/notifications-peek`: notification preview (permission-gated)
 
 ### Milestone 6: Ecosystem (later)
 - [ ] Widget plugin API
