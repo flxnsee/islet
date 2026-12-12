@@ -31,6 +31,7 @@ import { updateNotches } from "./notch";
 import { NotificationsView } from "./notificationsView";
 import { NowPlayingView } from "./nowPlaying";
 import { ParticleView } from "./particleView";
+import { PEEK_DURATION, peekFace, watchPeeks } from "./peek";
 import { PopupSlot } from "./popup";
 import { trackPreviews } from "./previews";
 import {
@@ -234,11 +235,16 @@ if (
   // The hidden icons and the input language, before the clock.
   const tray = new TrayView(trayButton, langButton, dropdown, calls);
   const levels = new LevelView();
+  /** The notification the peek in the line is about. */
+  let peekId: number | null = null;
   // A click on a popup closes it; on an app asking for attention it also
-  // switches to that app.
+  // switches to that app, and on a peek it opens the notification's app.
   const popup = new PopupSlot(
     popupSlot,
     (kind) => {
+      if (kind === "peek" && peekId !== null) {
+        calls.openNotification(peekId).catch(logFailure("open_notification"));
+      }
       if (kind === "apps") {
         apps.openAlert();
       }
@@ -413,6 +419,7 @@ if (
     battery: "battery",
     level: "levels",
     privacy: "privacy",
+    peek: "notifications",
   };
 
   /** The place the line is drawn for, once the settings are known. */
@@ -489,6 +496,14 @@ if (
   }).catch((err: unknown) => {
     console.error("failed to watch for updates", err);
   });
+  watchPeeks((notification) => {
+    if (shows("notifications")) {
+      peekId = notification.id;
+      popup.show("peek", peekFace(notification), "sky", PEEK_DURATION);
+    }
+  }).catch((err: unknown) => {
+    console.error("failed to watch for new notifications", err);
+  });
   watchPrivacy(showPrivacy).catch((err: unknown) => {
     console.error("failed to watch camera and microphone use", err);
   });
@@ -498,10 +513,24 @@ if (
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
     document.body.classList.add("is-demo");
     update = { revision: 0, current: "0.2.0", state: { kind: "available", version: "0.3.0" } };
-    // T pretends a window went under the island, or left it.
+    // T pretends a window went under the island, or left it, and P that a
+    // notification came.
     window.addEventListener("keydown", (event) => {
-      if (event.key === "t" && !(event.target instanceof HTMLInputElement)) {
+      if (event.target instanceof HTMLInputElement) {
+        return;
+      }
+      if (event.key === "t") {
         tuck.setCovered(!tuck.covered);
+      }
+      if (event.key === "p") {
+        const notification = {
+          id: 0,
+          appName: "Messages",
+          title: "Olena",
+          text: "Are we still on for tomorrow at seven?",
+          image: null,
+        };
+        popup.show("peek", peekFace(notification), "sky", PEEK_DURATION);
       }
     });
     void import("./appsDemo").then(({ startAppsDemo }) => {

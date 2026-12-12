@@ -61,7 +61,7 @@ your screen can get out of the way. From the island you can:
 - 📌 **Launch apps:** keep your favourites pinned, search your installed
   apps from Islet's own launcher, and open files you used lately.
 - 🕒 **Glance at status:** the date and time with a calendar, network,
-  sound and battery, and your notifications.
+  sound and battery, and your notifications, with a peek at each new one.
 - 🎛️ **Change things:** Wi-Fi and its networks, Bluetooth, airplane mode,
   volume and brightness, the input language, and the apps in the tray, all
   without the old taskbar. A right click on Start has Windows' tools and
@@ -140,7 +140,7 @@ Windows 11 already has.
 | ✅ | **2 · Live activities** | ✓ media controls · ✓ battery · ✓ volume and brightness · ✓ fullscreen-aware · ✓ timers · ✓ mic and camera indicator |
 | ✅ | **3 · Taskbar** | ✓ running apps · ✓ pinned apps · ✓ Start and app search · ✓ clock and status · ✓ window previews · ✓ taking over from the native taskbar · ✓ tray icons and input languages · ✓ every panel inside the island |
 | ✅ | **4 · Theme engine** | ✓ `theme.json` · ✓ date scheduler · ✓ particles · ✓ Winter · ✓ Halloween · ✓ Spring |
-| 📍 | **5 · Polish and ship** | ✓ settings window · ✓ launch at login · ✓ tray icon · ✓ installer · notification peek |
+| ✅ | **5 · Polish and ship** | ✓ settings window · ✓ launch at login · ✓ tray icon · ✓ installer · ✓ updates in place · ✓ notification peek |
 | 🌱 | **6 · Ecosystem** | Widget plugins, theme gallery, community packs |
 
 The full, always-current checklist is in [AGENTS.md](AGENTS.md#3-features-and-roadmap).

@@ -23,6 +23,11 @@ project uses [Semantic Versioning](https://semver.org/).
   have a "Look for updates" switch to stop looking by itself.
 - Each release now carries `latest.json` and the installer's signature,
   made by the release workflow when a version is tagged.
+- A new notification peeks into the line for six seconds: the app's icon,
+  the title and the first line of the text. A click opens the app. It
+  shows whenever Windows shows its banner, so Do not disturb and the
+  banners turned off in Windows' settings keep it quiet too, and the new
+  "Notifications" capsule in the settings turns it off.
 
 ### Fixed
 

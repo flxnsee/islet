@@ -494,6 +494,34 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
    `IApplicationDocumentLists` for the app's id. Islet only opens a file
    it listed itself.
 
+## How notification peeks work
+
+1. Windows only tells packaged apps when a notification comes:
+   `UserNotificationListener::NotificationChanged` fails with "Element not
+   found" for Islet. Reading the whole list costs about 20 ms of CPU, so
+   reading it every few seconds would keep Islet busy all the time.
+2. Islet follows Windows' own banner instead (`banner.rs` in
+   `islet-windows`). `ShellExperienceHost.exe` shows it in a
+   `Windows.UI.Core.CoreWindow`, which is named when the first banner makes
+   it, and is then cloaked between banners and uncloaked for each one. A
+   worker thread finds that process by name in a process snapshot, and
+   subscribes out of context to name changes and uncloaking in it only.
+   It looks for the process again every five minutes, in case Windows
+   started a new one. Nothing else wakes it.
+3. On such an event, `notifications.rs` waits 150 ms, reads the list once,
+   and sends the newest notification at most 15 seconds old that had no
+   peek yet as `notification-peek` (`to_peek` in `islet-core`). A banner
+   can raise more than one event, and the last 32 peeks are remembered so
+   none shows twice.
+4. Nothing is read without the user's permission to read notifications,
+   or while `show.notifications` is off. Since the peek follows the banner,
+   Do not disturb and the banners an app has turned off in Windows'
+   settings keep it quiet too.
+5. The UI shows it as a sky capsule in the popup slot for six seconds:
+   the app's icon or a bell, the title, and the first line of the text. A
+   click opens the app through `open_notification`. The prototype is
+   `docs/design/peek.html`.
+
 ## How the tray icon works
 
 1. Islet has an icon in the system tray only while the taskbar takeover is
