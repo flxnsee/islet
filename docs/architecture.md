@@ -635,6 +635,13 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
    Islet starts again from the Start menu.
 6. The state, from `UpdateState` in `islet-core`, reaches both windows as
    `update-changed`, and each asks `update_state` once when it loads.
+7. `whats_new.rs` keeps the version that ran last in `last-version` next
+   to the settings. At startup, before the settings are read, a newer
+   version than that one is announced once: the island asks `whats_new`
+   when it loads, and shows a mint "Updated to" capsule for ten seconds,
+   whose click opens the release notes. A first install, with no settings
+   yet, and a downgrade announce nothing. Versions before 0.3.0 kept no
+   such file, so settings without it count as an upgrade.
 
 ## How themes work
 

@@ -69,6 +69,7 @@ import { Tooltip } from "./tooltip";
 import { TrayView } from "./trayView";
 import { Tuck, coveredHitHeight, watchCover } from "./tuck";
 import { NO_UPDATE, applyUpdatePayload, islandButton, runUpdate, watchUpdate } from "./update";
+import { WHATS_NEW_DURATION, loadWhatsNew, openReleaseNotes, whatsNewFace } from "./whatsNew";
 
 /** Room for the line's shadow in the click-through region. */
 const LINE_MARGIN = { x: 4, top: 3, bottom: 6 };
@@ -235,13 +236,19 @@ if (
   // The hidden icons and the input language, before the clock.
   const tray = new TrayView(trayButton, langButton, dropdown, calls);
   const levels = new LevelView();
+  /** The version "Updated to" in the line is about. */
+  let updatedTo: string | null = null;
   /** The notification the peek in the line is about. */
   let peekId: number | null = null;
   // A click on a popup closes it; on an app asking for attention it also
-  // switches to that app, and on a peek it opens the notification's app.
+  // switches to that app, on a peek it opens the notification's app, and
+  // on "Updated to" it opens the release notes.
   const popup = new PopupSlot(
     popupSlot,
     (kind) => {
+      if (kind === "whatsNew" && updatedTo !== null) {
+        openReleaseNotes(updatedTo);
+      }
       if (kind === "peek" && peekId !== null) {
         calls.openNotification(peekId).catch(logFailure("open_notification"));
       }
@@ -504,6 +511,19 @@ if (
   }).catch((err: unknown) => {
     console.error("failed to watch for new notifications", err);
   });
+  // Once the island has settled, say a new version just started.
+  loadWhatsNew()
+    .then((version) => {
+      if (version !== null) {
+        updatedTo = version;
+        const show = (): void =>
+          popup.show("whatsNew", whatsNewFace(version), "mint", WHATS_NEW_DURATION);
+        setTimeout(show, 1500);
+      }
+    })
+    .catch((err: unknown) => {
+      console.error("failed to ask what is new", err);
+    });
   watchPrivacy(showPrivacy).catch((err: unknown) => {
     console.error("failed to watch camera and microphone use", err);
   });
@@ -513,14 +533,17 @@ if (
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
     document.body.classList.add("is-demo");
     update = { revision: 0, current: "0.2.0", state: { kind: "available", version: "0.3.0" } };
-    // T pretends a window went under the island, or left it, and P that a
-    // notification came.
+    // T pretends a window went under the island, or left it, P that a
+    // notification came, and U that Islet was just updated.
     window.addEventListener("keydown", (event) => {
       if (event.target instanceof HTMLInputElement) {
         return;
       }
       if (event.key === "t") {
         tuck.setCovered(!tuck.covered);
+      }
+      if (event.key === "u") {
+        popup.show("whatsNew", whatsNewFace("0.3.0"), "mint", WHATS_NEW_DURATION);
       }
       if (event.key === "p") {
         const notification = {

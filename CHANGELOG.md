@@ -28,6 +28,8 @@ project uses [Semantic Versioning](https://semver.org/).
   shows whenever Windows shows its banner, so Do not disturb and the
   banners turned off in Windows' settings keep it quiet too, and the new
   "Notifications" capsule in the settings turns it off.
+- The first time a new version starts, an "Updated to" capsule shows in
+  the line for a few seconds, and a click opens its release notes.
 
 ### Fixed
 
