@@ -25,3 +25,4 @@ pub mod timer;
 pub mod tray;
 pub mod tray_icons;
 pub mod update;
+pub mod whats_new;

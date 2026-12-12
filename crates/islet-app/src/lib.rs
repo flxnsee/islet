@@ -24,6 +24,7 @@ mod timer;
 mod tray;
 mod tray_icons;
 mod update;
+mod whats_new;
 mod window;
 
 use anyhow::Context as _;
@@ -69,6 +70,7 @@ pub fn run() -> anyhow::Result<()> {
         .manage(system::RecentFiles::default())
         .manage(notifications::Notifications::default())
         .manage(update::Updates::default())
+        .manage(whats_new::WhatsNew::default())
         .invoke_handler(tauri::generate_handler![
             hit_area::set_hit_area,
             media::media_state,
@@ -113,9 +115,13 @@ pub fn run() -> anyhow::Result<()> {
             update::update_state,
             update::check_for_update,
             update::install_update,
+            whats_new::whats_new,
+            whats_new::open_release_notes,
             window::quit,
         ])
         .setup(|app| {
+            // Before the settings are read, which writes them on a first run.
+            whats_new::start(app.handle());
             let config = settings::Config::load(app.handle());
             app.manage(theme::Themes::new(app.handle(), &config));
             app.manage(config);
