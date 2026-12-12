@@ -84,13 +84,16 @@ back.
 
 ## 🎨 Seasonal themes
 
-<img src="docs/readme/seasons.svg" width="100%" alt="Winter with snow and fairy lights, Halloween with a pumpkin and bats, and a preview of Spring with daisies and falling petals.">
+<img src="docs/readme/seasons.svg" width="100%" alt="Winter with snow and fairy lights, Halloween with a pumpkin and bats, and Spring with daisies and falling petals.">
 
-Islet dresses itself by the date. **Halloween** runs from October 24 to 31.
-Bats flutter as you move onto the island, embers drift up, and the pumpkin
-beside the clock lights up while music plays. **Winter** brings icy colours,
-falling and settled snow, and twinkling fairy lights from December 1 to
-January 6. Spring is next.
+Islet dresses itself by the date.
+
+- **Spring** (March 20 to May 31) brings a leafy vine and falling pink
+  petals. Play music and two daisies open beside the clock.
+- **Halloween** (October 24 to 31) brings rising embers and bats that
+  flutter as you move onto the island. Music lights up the pumpkin.
+- **Winter** (December 1 to January 6) brings icy colours, falling and
+  settled snow, and fairy lights that twinkle while music plays.
 
 Pick a theme in Settings to wear it all year, or [make your own](docs/themes.md)
 with a `theme.json`, a stylesheet and a few assets.
@@ -128,14 +131,14 @@ Windows 11 already has.
 
 ## 🧭 Roadmap
 
-<img src="docs/readme/roadmap.svg" width="100%" alt="A treasure map of the roadmap. 1 Foundations, 2 Live activities and 3 Taskbar are done, 4 Theme engine has Winter and Halloween, and 5 Polish and ship is where we are, with the installer out. 6 Ecosystem comes later.">
+<img src="docs/readme/roadmap.svg" width="100%" alt="A treasure map of the roadmap. 1 Foundations, 2 Live activities, 3 Taskbar and 4 Theme engine are done. 5 Polish and ship is where we are, with the installer out. 6 Ecosystem comes later.">
 
 | | Milestone | What's on the island |
 |---|---|---|
 | ✅ | **1 · Foundations** | Overlay window, click-through, spring animation, multi-monitor and DPI |
 | ✅ | **2 · Live activities** | ✓ media controls · ✓ battery · ✓ volume and brightness · ✓ fullscreen-aware · ✓ timers · ✓ mic and camera indicator |
 | ✅ | **3 · Taskbar** | ✓ running apps · ✓ pinned apps · ✓ Start and app search · ✓ clock and status · ✓ window previews · ✓ taking over from the native taskbar · ✓ tray icons and input languages · ✓ every panel inside the island |
-| 🎨 | **4 · Theme engine** | ✓ `theme.json` · ✓ date scheduler · ✓ particles · ✓ Winter · ✓ Halloween · Spring |
+| ✅ | **4 · Theme engine** | ✓ `theme.json` · ✓ date scheduler · ✓ particles · ✓ Winter · ✓ Halloween · ✓ Spring |
 | 📍 | **5 · Polish and ship** | ✓ settings window · ✓ launch at login · ✓ tray icon · ✓ installer · notification peek |
 | 🌱 | **6 · Ecosystem** | Widget plugins, theme gallery, community packs |
 

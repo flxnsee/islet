@@ -8,8 +8,14 @@ images, fonts or other files.
 
 | Id | In season | What it does |
 |---|---|---|
+| `spring` | March 20 to May 31 | Pink petals fall over a leafy vine, and the daisies beside the clock bloom while music plays. |
 | `halloween` | October 24 to 31 | Bats flutter on hover, embers rise, and a carved pumpkin glows beside the clock while music plays. |
 | `winter` | December 1 to January 6 | Icy colours, falling and settled snow, and fairy lights while music plays. |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="themes/spring-dark.png">
+  <img src="themes/spring-light.png" width="719" alt="Spring with pink petals and two daisies in bloom beside the clock while music plays.">
+</picture>
 
 They come with Islet, from the [`themes`](../themes) folder of the repo,
 which is a good place to start from for your own. A theme of your own with

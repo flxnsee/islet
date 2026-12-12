@@ -1,0 +1,9 @@
+{
+  "id": "spring",
+  "name": "Spring",
+  "version": "1.0.0",
+  "schedule": { "from": "03-20", "to": "05-31" },
+  "styles": "style.css",
+  "particles": { "type": "petals", "density": 0.4 },
+  "reactions": { "mediaPlaying": "daisies-bloom" }
+}
