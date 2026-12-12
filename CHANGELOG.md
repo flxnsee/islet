@@ -8,6 +8,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Halloween runs from October 24 to 31. Bats flutter when you move onto
+  the island, embers drift up, and the pumpkin beside the clock lights
+  up while music plays. Theme authors can use `embers` in their own packs.
 - Islet updates itself, so a new version no longer has to be downloaded
   by hand. It looks for one a minute after it starts and every six hours,
   and when one is out the clock's dropdown offers it. One click downloads

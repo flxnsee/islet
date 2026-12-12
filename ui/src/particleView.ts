@@ -16,9 +16,9 @@ const CALM = 4_000;
  * They stay inside the line because the window region around it decides
  * both what is drawn and what takes clicks.
  *
- * They only fall for a while after {@link ParticleView.wake}. Then the
- * last ones land and the frame loop ends, so an idle island draws
- * nothing. With reduced motion nothing falls at all.
+ * Particles only appear for a while after {@link ParticleView.wake}.
+ * When the last ones leave, the frame loop ends. An idle island or
+ * one with reduced motion draws nothing.
  */
 export class ParticleView {
   private readonly canvas: HTMLCanvasElement;
@@ -39,7 +39,7 @@ export class ParticleView {
     new ResizeObserver(() => this.measure()).observe(canvas);
   }
 
-  /** Changes what falls, or clears the line for `null`. */
+  /** Changes the particles, or clears the line for `null`. */
   set(particles: ThemeParticles | null): void {
     this.field = null;
     if (particles !== null) {
@@ -51,7 +51,7 @@ export class ParticleView {
     this.wake();
   }
 
-  /** Something happened on the island: let particles fall for a while. */
+  /** Something happened on the island: draw particles for a while. */
   wake(): void {
     if (this.field === null || reducedMotion()) {
       return;
@@ -69,7 +69,7 @@ export class ParticleView {
     const seconds = (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     if (reducedMotion()) {
-      // Asked for less motion while something fell: clear it at once.
+      // Asked for less motion while particles were moving: clear them at once.
       this.field?.clear();
       this.awakeUntil = 0;
     }
@@ -134,6 +134,15 @@ function trace(context: CanvasRenderingContext2D, kind: ParticleKind, particle: 
   switch (kind) {
     case "snow":
       context.arc(0, 0, size, 0, Math.PI * 2);
+      break;
+    case "embers":
+      // A tiny spark that brightens and dims as it drifts.
+      context.globalAlpha *= 0.8 + 0.2 * Math.sin(phase + age * 5);
+      context.moveTo(0, -size * 1.4);
+      context.lineTo(size * 0.75, 0);
+      context.lineTo(0, size * 1.4);
+      context.lineTo(-size * 0.75, 0);
+      context.closePath();
       break;
     case "confetti":
       tumble(0.25, 3);

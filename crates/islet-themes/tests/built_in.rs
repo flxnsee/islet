@@ -36,21 +36,30 @@ fn the_seasons_have_their_themes() {
         let day: MonthDay = day.parse().expect("day");
         scheduler::in_season(&themes, day).map(ThemeId::as_str)
     };
+    for day in ["10-24", "10-28", "10-31"] {
+        assert_eq!(on(day), Some("halloween"), "{day}");
+    }
     for day in ["12-01", "12-25", "01-01", "01-06"] {
         assert_eq!(on(day), Some("winter"), "{day}");
     }
-    for day in ["11-30", "01-07", "07-15"] {
+    for day in ["10-23", "11-01", "11-30", "01-07", "07-15"] {
         assert_eq!(on(day), None, "{day}");
     }
 }
 
 #[test]
-fn winter_snows_and_lights_up_for_music() {
-    let pack = ThemePack::load(&folder().join("winter")).expect("pack");
-    let particles = pack.manifest.particles.expect("particles");
-    assert_eq!(particles.kind, ParticleKind::Snow);
-    let reaction = &pack.manifest.reactions[&Activity::MediaPlaying];
-    // A reaction only shows if the stylesheet answers to it.
-    let selector = format!("[data-reactions~=\"{}\"]", reaction.as_str());
-    assert!(pack.styles.contains(&selector), "{selector}");
+fn built_ins_have_particles_and_light_up_for_music() {
+    for (id, kind) in [
+        ("winter", ParticleKind::Snow),
+        ("halloween", ParticleKind::Embers),
+    ] {
+        let pack = ThemePack::load(&folder().join(id)).expect("pack");
+        let particles = pack.manifest.particles.expect("particles");
+        assert_eq!(particles.kind, kind, "{id}");
+        assert!(particles.density.get() > 0.0, "{id}");
+        let reaction = &pack.manifest.reactions[&Activity::MediaPlaying];
+        // A reaction only shows if the stylesheet answers to it.
+        let selector = format!("[data-reactions~=\"{}\"]", reaction.as_str());
+        assert!(pack.styles.contains(&selector), "{id}: {selector}");
+    }
 }

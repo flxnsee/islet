@@ -1,18 +1,18 @@
 /**
- * The particles a theme lets fall inside the line: where they are and how
+ * The particles a theme draws inside the line: where they are and how
  * they move. Drawing them is up to the particle view.
  */
 import type { ParticleKind } from "./theme";
 
-/** A range from its low to its high end. */
+/** A pair of values to interpolate between. */
 type Range = readonly [number, number];
 
-/** How a kind of particle looks and falls. */
+/** How a kind of particle looks and moves. */
 export interface ParticleStyle {
   /** Radius in CSS pixels. */
   size: Range;
-  /** Falling speed in CSS pixels per second. */
-  fall: Range;
+  /** Vertical velocity from far to near in CSS pixels per second. Negative values move up. */
+  velocityY: Range;
   /** How far it swings to each side, in CSS pixels. */
   sway: Range;
   /** How fast it turns, in radians per second. */
@@ -29,7 +29,7 @@ export interface ParticleStyle {
 export const PARTICLE_STYLES: Readonly<Record<ParticleKind, ParticleStyle>> = {
   snow: {
     size: [0.9, 2.1],
-    fall: [9, 17],
+    velocityY: [9, 17],
     sway: [2, 5],
     turn: 0,
     alpha: 0.9,
@@ -40,7 +40,7 @@ export const PARTICLE_STYLES: Readonly<Record<ParticleKind, ParticleStyle>> = {
   },
   confetti: {
     size: [1.6, 2.6],
-    fall: [15, 26],
+    velocityY: [15, 26],
     sway: [1, 3],
     turn: 3.2,
     alpha: 0.85,
@@ -50,7 +50,7 @@ export const PARTICLE_STYLES: Readonly<Record<ParticleKind, ParticleStyle>> = {
   },
   petals: {
     size: [2.2, 3.6],
-    fall: [9, 16],
+    velocityY: [9, 16],
     sway: [5, 11],
     turn: 0.9,
     alpha: 0.8,
@@ -60,13 +60,23 @@ export const PARTICLE_STYLES: Readonly<Record<ParticleKind, ParticleStyle>> = {
   },
   leaves: {
     size: [2.4, 3.8],
-    fall: [10, 18],
+    velocityY: [10, 18],
     sway: [6, 13],
     turn: 1.1,
     alpha: 0.75,
     perPixel: 0.075,
     light: ["#e8a66a", "#e3bd62", "#d68a6c"],
     dark: ["#f2bd88", "#ecd08c", "#e2a085"],
+  },
+  embers: {
+    size: [0.9, 2],
+    velocityY: [-11, -21],
+    sway: [3, 8],
+    turn: 0.7,
+    alpha: 0.85,
+    perPixel: 0.095,
+    light: ["#f27032", "#ed9725", "#d65342"],
+    dark: ["#ff964b", "#ffda80", "#ff7456"],
   },
 };
 
@@ -75,7 +85,7 @@ export interface Particle {
   readonly x: number;
   y: number;
   readonly size: number;
-  readonly fall: number;
+  readonly velocityY: number;
   readonly alpha: number;
   readonly sway: number;
   /** How fast it swings, in radians per second. */
@@ -96,7 +106,7 @@ export const PARTICLE_MARGIN = 5;
 /** Particles fade in and out over this much of the line's top and bottom. */
 const EDGE = 9;
 
-/** Longest step, so falling goes on after a pause instead of jumping. */
+/** Longest step, so particles resume smoothly after a pause. */
 const MAX_STEP = 0.05;
 
 const FULL_TURN = Math.PI * 2;
@@ -112,7 +122,7 @@ export function particleAlpha(particle: Particle, height: number): number {
   return particle.alpha * Math.max(0, fade);
 }
 
-/** The particles of one kind falling through a box. */
+/** The particles of one kind moving through a box. */
 export class ParticleField {
   private readonly list: Particle[] = [];
   private readonly style: ParticleStyle;
@@ -122,7 +132,7 @@ export class ParticleField {
   private height = 0;
 
   /**
-   * @param kind what falls.
+   * @param kind what to draw.
    * @param density from 0 (nothing) to 1.
    * @param random a number from 0 up to 1, for tests.
    */
@@ -136,7 +146,7 @@ export class ParticleField {
     return this.list;
   }
 
-  /** How many particles fall in a box this wide. */
+  /** How many particles fit in a box this wide. */
   get wanted(): number {
     return Math.round(this.style.perPixel * this.width * this.density);
   }
@@ -152,30 +162,27 @@ export class ParticleField {
   }
 
   /**
-   * Moves everything on by `seconds`. While `falling`, new particles come
-   * in at the top; otherwise the last ones land. Returns whether there is
-   * anything left to move.
+   * Moves everything on by `seconds`. While active, new particles replace
+   * those leaving the line. Returns whether there is anything left to move.
    */
-  step(seconds: number, falling: boolean): boolean {
+  step(seconds: number, active: boolean): boolean {
     const dt = Number.isFinite(seconds) ? Math.min(Math.max(seconds, 0), MAX_STEP) : 0;
     const wanted = this.wanted;
-    while (falling && this.list.length < wanted) {
-      // The first ones start at different heights above the line, so they
-      // do not arrive in a row.
+    while (active && this.list.length < wanted) {
+      // Stagger the first particles so they do not arrive in a row.
       this.list.push(this.spawn(this.random() * this.height));
     }
     for (let i = this.list.length - 1; i >= 0; i--) {
       const particle = this.list[i];
       particle.age += dt;
-      particle.y += particle.fall * dt;
+      particle.y += particle.velocityY * dt;
       particle.angle += particle.turn * dt;
-      const landed = particle.y > this.height + PARTICLE_MARGIN;
-      // Ones still above the line need not come any more.
-      const unneeded = !falling && particle.y < 0;
-      if (!landed && !unneeded) {
+      // Measure from the edge the particle entered, whichever way it moves.
+      const travel = particle.velocityY < 0 ? this.height - particle.y : particle.y;
+      if (travel <= this.height + PARTICLE_MARGIN && (active || travel >= 0)) {
         continue;
       }
-      if (falling && this.list.length <= wanted) {
+      if (active && this.list.length <= wanted) {
         this.list[i] = this.spawn(0);
       } else {
         this.list.splice(i, 1);
@@ -184,17 +191,19 @@ export class ParticleField {
     return this.list.length > 0;
   }
 
-  /** A new particle, `above` pixels higher than just out of sight. */
-  private spawn(above: number): Particle {
-    const { size, fall, sway, turn, alpha, light } = this.style;
+  /** A new particle starting `offset` pixels beyond the margin. */
+  private spawn(offset: number): Particle {
+    const { size, velocityY, sway, turn, alpha, light } = this.style;
     const between = ([low, high]: Range, at: number): number => low + (high - low) * at;
     // From 0, far away, to 1, near: near ones are larger, faster and bolder.
     const near = this.random();
+    const speed = between(velocityY, near);
+    const distance = PARTICLE_MARGIN + offset;
     return {
       x: this.random() * this.width,
-      y: -PARTICLE_MARGIN - above,
+      y: speed < 0 ? this.height + distance : -distance,
       size: between(size, near),
-      fall: between(fall, near),
+      velocityY: speed,
       alpha: alpha * between([0.55, 1], near),
       sway: between(sway, this.random()),
       swayRate: between([0.6, 1.5], this.random()),
