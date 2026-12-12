@@ -16,6 +16,7 @@ capsules, and dresses up for the season all by itself.
 
 **[⬇️ Download the latest release](https://github.com/flxnsee/islet/releases/latest)**
 
+[See it in action](#-see-it-in-action) ·
 [What it does](#-what-it-does) ·
 [Taskbar](#-your-taskbar-up-top) ·
 [Seasonal themes](#-seasonal-themes) ·
@@ -32,6 +33,21 @@ capsules, and dresses up for the season all by itself.
 > and project rules live in [AGENTS.md](AGENTS.md), and
 > [CONTRIBUTING.md](CONTRIBUTING.md) walks you through your first pull
 > request.
+
+<img src="docs/readme/divider.svg" width="100%" alt="">
+
+## 🎬 See it in action
+
+Recorded from the real app on Windows 11, in dark mode and wearing its
+Winter theme.
+
+<img src="docs/screenshots/tour.gif" width="100%" alt="Screen recording of Islet. The pointer rests on the browser in the line, live previews of its two windows open, and a click on one brings it to the front. A click on the code editor switches to it. Next it skips to the next track in the now-playing capsule, opens the clock's calendar and starts a Pomodoro, which joins the line as a capsule. Then the volume changes and its popup springs in and out.">
+
+<details>
+<summary><b>The whole desktop, with the Windows taskbar out of the way</b></summary>
+<br>
+<img src="docs/screenshots/desktop.png" width="100%" alt="Screenshot of a full Windows desktop with a code editor, a browser and a terminal open and no taskbar at the bottom. Islet's line sits at the top center with the running apps, a now-playing capsule, the input language, the clock and the status marks.">
+</details>
 
 <img src="docs/readme/divider.svg" width="100%" alt="">
 
@@ -67,6 +83,12 @@ your screen can get out of the way. From the island you can:
   without the old taskbar. A right click on Start has Windows' tools and
   the power buttons.
 
+<img src="docs/screenshots/launcher.gif" width="100%" alt="Screen recording of the launcher. A click on Start opens the search box, typing snip finds Snipping Tool, and Enter starts it. Its icon springs into the line.">
+
+| Calendar, timers and notifications | Quick settings |
+|:---:|:---:|
+| <img src="docs/screenshots/clock.png" width="400" alt="Screenshot of the clock's dropdown: the date, a calendar of the month, buttons for 5 and 15 minute timers, a Pomodoro and a stopwatch, and the latest notifications."> | <img src="docs/screenshots/quick-settings.png" width="400" alt="Screenshot of the quick settings: tiles for Wi-Fi, Bluetooth, airplane mode and the battery, and sliders for volume and brightness. The network's name is blurred."> |
+
 While Islet runs, the native taskbar is set to auto-hide, not removed, so it
 still slides in from the edge if you want it. Islet
 puts back your previous taskbar setting when it exits, and on the next launch
@@ -80,6 +102,8 @@ When a window reaches under the island, like a maximized browser with its
 tabs at the top edge, the island slides up out of the way and leaves a thin
 sliver at the top of the screen. Rest the pointer on the sliver to bring it
 back.
+
+<img src="docs/screenshots/slide-away.gif" width="100%" alt="Screen recording of a browser window moving up under the island. The island slides off the top of the screen, comes back over the window while the pointer is at the top edge, and returns for good when the window moves away.">
 
 <img src="docs/readme/divider.svg" width="100%" alt="">
 
@@ -98,6 +122,10 @@ Islet dresses itself by the date.
 
 Pick a theme in Settings to wear it all year, or [make your own](docs/themes.md)
 with a `theme.json`, a stylesheet and a few assets.
+
+<img src="docs/screenshots/themes.gif" width="100%" alt="Screen recording of the settings window. Picking Halloween, Spring, Islet's own look and Winter changes the island and the window's colours right away.">
+
+<img src="docs/screenshots/theme-lines.png" width="100%" alt="Screenshots of the island in each theme, from top to bottom: Winter with fairy lights and snow, Spring with a vine and daisies, Halloween with a glowing pumpkin and bats, and Islet's own look.">
 
 Want to draw one? Open a
 [theme request](https://github.com/flxnsee/islet/issues/new?template=theme_request.yml)
