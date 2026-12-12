@@ -87,8 +87,8 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/previews.ts` | When an app shows previews, how their thumbnails fade in, and reporting where each thumbnail goes to Rust at most once per frame. |
 | `ui/src/island.ts` | Asks Rust to quit Islet. |
 | `ui/src/theme.ts` | Asks Rust for the theme for the day, again whenever the date changes, puts its stylesheet over the island's own, and names the theme and the reactions that are on in `data-theme` and `data-reactions` on the root element. |
-| `ui/src/particles.ts` | The particles a theme lets fall: how snow, confetti, petals and leaves look and move, and a field that brings them in and lets the last ones land. |
-| `ui/src/particleView.ts` | Draws the particles on a canvas in the line, behind everything else in it. Falls for a few seconds after something happens, then ends its frame loop, so an idle island draws nothing. |
+| `ui/src/particles.ts` | Defines how snow, confetti, petals, leaves and embers look and move. The particle field brings them in from either edge and tracks them until they leave. |
+| `ui/src/particleView.ts` | Draws particles on a canvas behind the controls for a few seconds after activity, then ends its frame loop when the last particle leaves. |
 | `ui/src/themeDemo.ts` | Development only: the built-in themes for the settings window, and in `?demo`, `y` goes through them. |
 | `ui/settings.html` | The settings window's page. Open `http://localhost:1420/settings.html` to try it in a normal browser, where changes are not saved. |
 | `ui/src/settings.ts` | The settings as Rust sends them, the changes the settings window makes, and a model that shows a change before it is saved. |

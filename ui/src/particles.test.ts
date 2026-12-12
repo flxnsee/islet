@@ -28,9 +28,9 @@ function field(kind: ParticleKind = "snow", density = 0.4): ParticleField {
   return made;
 }
 
-function run(target: ParticleField, seconds: number, falling: boolean): void {
+function run(target: ParticleField, seconds: number, active: boolean): void {
   for (let time = 0; time < seconds; time += FRAME) {
-    target.step(FRAME, falling);
+    target.step(FRAME, active);
   }
 }
 
@@ -58,6 +58,18 @@ describe("ParticleField", () => {
     }
   });
 
+  it("brings embers in from below and carries them upwards", () => {
+    const embers = field("embers");
+    embers.step(0, true);
+    const start = embers.particles.map((particle) => particle.y);
+    expect(start.every((y) => y >= HEIGHT + PARTICLE_MARGIN)).toBe(true);
+    run(embers, 2, true);
+    expect(embers.particles.some((particle) => particleAlpha(particle, HEIGHT) > 0)).toBe(true);
+    embers.particles.forEach((particle, i) => {
+      expect(particle.y).toBeLessThan(start[i]);
+    });
+  });
+
   it("has more particles in a denser field and a wider line", () => {
     expect(field("snow", 1).wanted).toBeGreaterThan(field("snow", 0.4).wanted);
     const narrow = field();
@@ -72,26 +84,27 @@ describe("ParticleField", () => {
     expect(field("snow", -1).wanted).toBe(0);
   });
 
-  it.each(KINDS)("keeps the same number of %s while it falls", (kind) => {
-    const falling = field(kind);
-    run(falling, 30, true);
-    expect(falling.particles).toHaveLength(falling.wanted);
-    for (const particle of falling.particles) {
+  it.each(KINDS)("keeps the same number of %s while active", (kind) => {
+    const active = field(kind);
+    run(active, 30, true);
+    expect(active.particles).toHaveLength(active.wanted);
+    for (const particle of active.particles) {
+      expect(particle.y).toBeGreaterThanOrEqual(-PARTICLE_MARGIN);
       expect(particle.y).toBeLessThanOrEqual(HEIGHT + PARTICLE_MARGIN);
     }
   });
 
-  it.each(KINDS)("lets the last %s land, then has nothing to move", (kind) => {
-    const falling = field(kind, 1);
-    run(falling, 10, true);
-    run(falling, 6, false);
-    expect(falling.step(FRAME, false)).toBe(false);
+  it.each(KINDS)("lets the last %s leave, then has nothing to move", (kind) => {
+    const active = field(kind, 1);
+    run(active, 10, true);
+    run(active, 6, false);
+    expect(active.step(FRAME, false)).toBe(false);
   });
 
-  it("drops particles that had not come in yet as soon as it stops", () => {
-    const snow = field();
-    snow.step(0, true);
-    expect(snow.step(FRAME, false)).toBe(false);
+  it.each(KINDS)("drops unseen %s as soon as it stops", (kind) => {
+    const active = field(kind);
+    active.step(0, true);
+    expect(active.step(FRAME, false)).toBe(false);
   });
 
   it("takes everything away at once when cleared", () => {

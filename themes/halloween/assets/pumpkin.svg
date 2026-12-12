@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
+  <defs>
+    <linearGradient id="rind" x2="0" y2="1">
+      <stop stop-color="#ffbc51"/>
+      <stop offset="1" stop-color="#ed5a24"/>
+    </linearGradient>
+    <!-- The light behind the pumpkin shines through the carved face. -->
+    <mask id="carving">
+      <rect width="28" height="28" fill="white"/>
+      <path d="M6 14 8.5 9.5 12.5 14ZM15.5 14 19.5 9.5 22 14Z
+               M6 16Q8 17 10 17V19H12.5V17.5H18V16L22 15.5
+               Q20.5 19.5 17 21V19H14.5V21.5Q8 21.5 6 16Z"/>
+    </mask>
+  </defs>
+  <path d="M12 7Q11.5 3 16.5 1L19 3Q15 4 15.5 8Z" fill="#71874b" stroke="#503249" stroke-width="1.2" stroke-linejoin="round"/>
+  <g mask="url(#carving)">
+    <path d="M14 6C7 3 1 7 1 15S6.5 26.5 11 25Q14 26.5 17 25C21.5 26.5 27 23 27 15S21 3 14 6Z"
+          fill="url(#rind)" stroke="#803444" stroke-width="1.4"/>
+    <path d="M10 6C2 8 2 22 10 24Q5 15 10 6M18 6C26 8 26 22 18 24Q23 15 18 6" fill="#de4721" opacity=".55"/>
+    <ellipse cx="14" cy="15" rx="5.5" ry="9.7" fill="#ffad32" opacity=".57"/>
+    <path d="M4 12Q4.5 9 7 8M11 8Q13 6.5 15 7" fill="none" stroke="#ffe49b" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+</svg>

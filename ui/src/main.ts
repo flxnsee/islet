@@ -120,8 +120,7 @@ if (
     theme.apply(chosen);
     particles?.set(chosen?.particles ?? null);
   };
-  // Particles fall while the pointer moves over the line. One that only
-  // rests there lets them settle, so they cannot keep drawing for hours.
+  // Wake particles on movement so a resting pointer lets the line go idle.
   line.addEventListener("pointermove", () => particles?.wake());
 
   let onAppsCommand: (command: AppsCommand) => void = sendAppsCommand;

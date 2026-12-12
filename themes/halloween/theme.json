@@ -1,0 +1,9 @@
+{
+  "id": "halloween",
+  "name": "Halloween",
+  "version": "1.0.0",
+  "schedule": { "from": "10-24", "to": "10-31" },
+  "styles": "style.css",
+  "particles": { "type": "embers", "density": 0.35 },
+  "reactions": { "mediaPlaying": "pumpkin-glow" }
+}

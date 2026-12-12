@@ -329,7 +329,13 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   pointer-events: none;
 }
 
-.cap.live:hover > .face:not(.alt) { opacity: 0; transform: translateY(-10px) scale(0.9); filter: blur(3px); }
+.cap.live:hover > .face:not(.alt) {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.9);
+  filter: blur(3px);
+  pointer-events: none;
+}
+
 .cap.live:hover > .face.alt { opacity: 1; transform: none; filter: none; pointer-events: auto; }
 
 .cbtn {

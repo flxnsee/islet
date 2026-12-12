@@ -1,0 +1,79 @@
+/* Spring. Mint leaves, rose accents and two daisies beside the time. */
+:root {
+  --surface: #f2faf0;
+  --surface-2: #dfefdf;
+  --glide: #fbd6de;
+  --ink: #233f36;
+  --ink-2: #496d5f;
+  --ink-3: #95b6a2;
+  --accent: #aa385e;
+  --line-shadow: drop-shadow(0 1px 1px rgb(42 89 66 / 12%))
+    drop-shadow(0 2px 4px rgb(42 89 66 / 14%));
+  --drop-shadow: 0 1px 2px rgb(42 89 66 / 10%), 0 6px 14px -4px rgb(42 89 66 / 22%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #192f2b;
+    --surface-2: #2b453c;
+    --glide: #5a3948;
+    --ink: #f1f9e9;
+    --ink-2: #b0d2be;
+    --ink-3: #729884;
+    --accent: #ffadc5;
+    --line-shadow: drop-shadow(0 1px 1px rgb(3 15 11 / 35%)) drop-shadow(0 2px 4px rgb(3 15 11 / 32%));
+    --drop-shadow: 0 1px 2px rgb(3 15 11 / 30%), 0 8px 20px -6px rgb(3 15 11 / 48%);
+  }
+}
+
+.line {
+  background-image: url(assets/vine.svg);
+  background-position: center bottom;
+  background-repeat: repeat-x;
+}
+
+/* The stems keep their space as the flowers open and close. */
+.clock { gap: 5px; padding-left: 8px; }
+.clock::before {
+  content: "";
+  width: 30px;
+  height: 28px;
+  background: url(assets/sprig.svg) center / contain no-repeat;
+}
+
+/* Anchor the flowers to the time, or its stand-in in Settings. */
+.time, .hand { position: relative; }
+.time::before, .time::after,
+.hand::before, .hand::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  background: url(assets/daisy.svg) center / contain no-repeat;
+  transition: transform var(--pop-ms) var(--pop);
+}
+
+.time::before, .hand::before {
+  left: -36px;
+  top: calc(50% - 15px);
+  width: 22px;
+  height: 22px;
+  transform: rotate(-26deg) scale(0.74);
+}
+
+.time::after, .hand::after {
+  left: -19px;
+  top: calc(50% - 4px);
+  width: 14px;
+  height: 14px;
+  transform: rotate(30deg) scale(0.62);
+}
+
+.hand::before, .hand::after,
+[data-reactions~="daisies-bloom"] .time::before,
+[data-reactions~="daisies-bloom"] .time::after {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-reactions~="daisies-bloom"] .time::after { transition-delay: 90ms; }
+}
