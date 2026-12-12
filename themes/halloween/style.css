@@ -1,0 +1,82 @@
+/* Halloween. A pumpkin lantern beside the time and bats in the eaves. */
+:root {
+  --surface: #fff4e9;
+  --surface-2: #f4e2da;
+  --glide: #ffdab4;
+  --ink: #392345;
+  --ink-2: #6f5178;
+  --ink-3: #b994aa;
+  --accent: #b14917;
+  --line-shadow: drop-shadow(0 1px 1px rgb(68 30 88 / 13%))
+    drop-shadow(0 2px 4px rgb(68 30 88 / 15%));
+  --drop-shadow: 0 1px 2px rgb(68 30 88 / 10%), 0 6px 14px -4px rgb(68 30 88 / 24%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #261936;
+    --surface-2: #3c2950;
+    --glide: #553460;
+    --ink: #fff1dd;
+    --ink-2: #d2b9e4;
+    --ink-3: #926fa4;
+    --accent: #ffab5e;
+    --line-shadow: drop-shadow(0 1px 1px rgb(11 4 26 / 35%)) drop-shadow(0 2px 4px rgb(11 4 26 / 32%));
+    --drop-shadow: 0 1px 2px rgb(11 4 26 / 30%), 0 8px 20px -6px rgb(11 4 26 / 48%);
+  }
+}
+
+.line {
+  background-image: linear-gradient(to top, color-mix(in oklab, var(--accent) 18%, transparent), transparent 9px);
+}
+
+/* The clock and its stand-in in the settings preview share the lantern.
+   Only the light behind the carving changes when music starts. */
+.clock { gap: 6px; padding-left: 8px; }
+.hand { position: relative; }
+.hand::before { position: absolute; right: 40px; top: 50%; translate: 0 -50%; }
+
+.clock::before,
+.hand::before {
+  content: "";
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+  color: #401e40;
+  background: url(assets/pumpkin.svg) center / contain no-repeat,
+    radial-gradient(ellipse 35% 30% at 50% 55%, currentColor 94%, transparent);
+  transition: color 0.4s ease, filter 0.4s ease;
+}
+
+[data-reactions~="pumpkin-glow"] .clock::before {
+  color: #fff8ab;
+  filter: drop-shadow(0 0 4px #ff8b35);
+}
+
+/* A short flutter on entry. A resting pointer leaves both bats still. */
+.line::before,
+.line::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 1px;
+  width: 16px;
+  height: 8px;
+  mask: url(assets/bat.svg) center / contain no-repeat;
+  background: var(--ink-2);
+  pointer-events: none;
+}
+
+.line::before { left: 23px; rotate: -9deg; }
+.line::after { right: 26px; rotate: 12deg; scale: 0.8; }
+
+.line:hover::before,
+.line:hover::after {
+  animation: halloween-flutter 0.32s ease-in-out 4;
+}
+
+.line:hover::after { animation-delay: 0.12s; }
+
+@keyframes halloween-flutter {
+  50% { transform: translateY(-1px) scaleY(0.4); }
+}
