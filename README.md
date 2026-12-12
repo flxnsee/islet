@@ -41,7 +41,8 @@ capsules, and dresses up for the season all by itself.
 
 | | |
 |---|---|
-| 🎵 **Now playing** | Follows the media session Windows shows in its own media flyout. A peach capsule in the line shows the album art, the title and a level meter that only moves while music plays. Hover it for previous, play/pause and next. |
+| 🎵 **Now playing** | Follows the media session Windows shows in its own media flyout. A peach capsule in the line shows the album art, the title and a level meter that only moves while music plays. Hover over it to pause, resume or skip tracks. |
+| ⏱️ **Timers** | Click the clock to start a countdown, stopwatch or Pomodoro. Hover over the timer to pause, resume, stop or skip to the next Pomodoro phase. |
 | 🔋 **Battery popups** | A short capsule pops up when the charger goes in or out, when the battery is full, and at 20% and 10%. Mint on the charger, rose when low. PCs without a battery never see it. |
 | 🌀 **Spring physics** | Apps and capsules spring in and out, the line grows and shrinks, digits roll and the highlight glides, all with real spring physics. `prefers-reduced-motion` turns it off. |
 | 👻 **Stays out of your way** | No taskbar button, never steals keyboard focus, and only the line and its dropdowns catch the mouse: clicks anywhere else go straight to the apps below. |
