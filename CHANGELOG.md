@@ -17,6 +17,8 @@ project uses [Semantic Versioning](https://semver.org/).
   have a "Look for updates" switch to stop looking by itself.
 - Each release now carries `latest.json` and the installer's signature,
   made by the release workflow when a version is tagged.
+- The first time a new version starts, an "Updated to" capsule shows in
+  the line for a few seconds, and a click opens its release notes.
 
 ## [0.2.0] - 2026-12-11
 
