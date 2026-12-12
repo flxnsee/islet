@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Islet Setup · Interactive prototype</title>
+<style>
+/* Open this file directly. The desktop, installer and its outcomes are all local simulations. */
+:root {
+  color-scheme: light;
+  --paper: light-dark(#fdfcff, #292838);
+  --soft: light-dark(#f1eff9, #39384c);
+  --ink: light-dark(#322f49, #f7f5ff);
+  --muted: light-dark(#6c6983, #bdb9d3);
+  --edge: light-dark(#d3cfe1, #56536a);
+  --accent: light-dark(#7354d5, #c2b2ff);
+  --on: light-dark(white, #302652);
+  --pop: cubic-bezier(.24, 1.5, .46, 1);
+  --ease: cubic-bezier(.22, .8, .25, 1);
+  font: 15px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+}
+:root.night { color-scheme: dark; }
+.night .day-only, :root:not(.night) .night-only, [hidden] { display: none !important; }
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; padding: 28px 16px;
+  display: grid; place-content: center; grid-template-columns: minmax(0, 600px);
+  background:
+    radial-gradient(ellipse at 86% 15%, light-dark(#fff2e3, #382e44), transparent 56%),
+    radial-gradient(ellipse at 10% 84%, light-dark(#dce8ff, #26334e), transparent 64%),
+    light-dark(#eeebfa, #1d1d2b);
+}
+h1, h2, p { margin: 0; }
+button, input { font: inherit; color: inherit; }
+button, label { cursor: pointer; }
+button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: none; border: 0; padding: 0; border-radius: 10px;
+  transition: background-color .18s, transform .25s var(--pop), box-shadow .18s;
+}
+button:active { transform: scale(.97); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+svg { display: block; flex: none; }
+.icon {
+  width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.frame {
+  filter: drop-shadow(0 2px 4px rgb(47 35 85 / 9%)) drop-shadow(0 22px 36px rgb(47 35 85 / 16%));
+}
+.night .frame { filter: drop-shadow(0 20px 34px rgb(2 2 12 / 34%)); }
+.window {
+  --pad: 34px;
+  position: relative; border-radius: 24px; overflow: hidden; background: var(--paper);
+  /* The perforation and two bites in the paper echo Islet's settings window. */
+  mask: radial-gradient(circle at left var(--tear), transparent 7px, #000 8px),
+        radial-gradient(circle at right var(--tear), transparent 7px, #000 8px);
+  mask-composite: intersect;
+}
+.desktop { position: relative; height: 252px; overflow: hidden; isolation: isolate; }
+.wallpaper {
+  position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+  height: 100%; width: min(640px, 124%); z-index: -1;
+}
+.titlebar { display: flex; align-items: center; padding: 9px 12px 0 20px; gap: 4px; }
+.titlebar b { margin: 0 auto 0 5px; font-size: 13px; font-weight: 600; }
+.round { border-radius: 50%; height: 32px; width: 32px; }
+.round:hover { background: rgb(255 255 255 / 30%); }
+#close:hover { background: #c43d50; color: white; }
+.round .icon { width: 18px; height: 18px; }
+.taskbar {
+  position: absolute; bottom: 0; width: 100%; height: 26px; gap: 9px;
+  display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--paper) 84%, transparent); backdrop-filter: blur(8px);
+  transition: transform .45s var(--ease);
+}
+.taskbar svg { width: 14px; height: 14px; }
+.window:not(.closed):has(#hide:checked) .taskbar { transform: translateY(100%); }
+
+/* The line is a working preview of the media capsule. No system audio is used. */
+.island {
+  position: relative; display: flex; align-items: center; width: fit-content; max-width: 96%; margin: 10px auto 0;
+  height: 46px; padding: 0 16px 0 13px; gap: 13px; border-radius: 24px; white-space: nowrap;
+  background: var(--paper);
+  mask: radial-gradient(circle at 45px 0, transparent 3px, black 4px),
+        radial-gradient(circle at 45px 100%, transparent 3px, black 4px);
+  mask-composite: intersect;
+}
+.line-wrap { filter: drop-shadow(0 3px 7px rgb(50 35 90 / 18%)); }
+.island::before {
+  content: ""; position: absolute; left: 44px; height: 22px; width: 2px;
+  background: radial-gradient(circle, var(--edge) 1px, transparent 1.3px) center / 2px 5px;
+}
+.start { color: light-dark(#9575e9, #bda9ff); width: 24px; height: 24px; }
+.apps, .status { display: flex; align-items: center; gap: 12px; }
+.apps { margin-left: 8px; }
+.apps svg { height: 24px; width: 24px; }
+.app { position: relative; }
+.app::after {
+  content: ""; width: 4px; height: 4px; border-radius: 4px; background: var(--muted);
+  position: absolute; top: 26px; left: calc(50% - 2px);
+}
+.app:first-child::after { width: 12px; left: 6px; background: var(--accent); }
+.status { gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.status svg { width: 17px; height: 17px; }
+#music, .activity {
+  height: 34px; gap: 8px; border-radius: 18px; font-size: 13px; font-weight: 600;
+  background: light-dark(#ffdfcf, #613e42); color: light-dark(#92412d, #ffdac6);
+  padding: 0 12px 0 5px;
+}
+#music:hover { transform: scale(1.045); }
+#music:active { transform: scale(.98); }
+.album { width: 24px; height: 24px; border-radius: 50%; }
+.meter { width: 17px; height: 18px; display: flex; gap: 2px; align-items: center; justify-content: center; }
+.meter i { height: 11px; width: 2.5px; border-radius: 2px; background: currentColor; animation: level .6s ease-in-out infinite alternate; }
+.meter i:nth-child(2) { height: 17px; animation-delay: -.5s; }
+.meter i:nth-child(3) { height: 13px; animation-delay: -.3s; }
+.meter i:last-child { height: 8px; animation-delay: -.1s; }
+@keyframes level { to { transform: scaleY(.32); } }
+#music .icon { width: 17px; height: 17px; }
+#music[aria-pressed="true"] .play, #music[aria-pressed="false"] .meter,
+#music[aria-pressed="false"] .pause, #music:not(:is(:hover,:focus-visible)) .pause,
+#music:is(:hover,:focus-visible) .meter { display: none; }
+.activity {
+  display: flex; align-items: center; justify-content: center; padding: 0 13px; min-width: 134px;
+  background: light-dark(#e9e1ff, #483b6a); color: light-dark(#5a4595, #e2d7ff);
+  animation: enter .4s var(--pop); font-variant-numeric: tabular-nums;
+}
+.activity.ready { background: light-dark(#d3f1de, #264c44); color: light-dark(#236543, #b9f6d4); }
+.activity .icon { width: 17px; height: 17px; }
+@keyframes enter { from { opacity: 0; transform: translateY(5px) scale(.95); } }
+
+/* The sheet stays in place as setup moves between steps. */
+section { padding: 24px var(--pad) 0; min-height: 248px; animation: enter .3s var(--ease); }
+h1, h2 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+h1 { font-size: 31px; font-weight: 700; line-height: 1.25; letter-spacing: -.9px; }
+h1:focus, h2:focus { outline: none; }
+h1 svg { display: inline; width: 31px; height: 31px; vertical-align: top; margin-left: 5px; }
+p { color: var(--muted); margin-top: 6px; text-wrap: pretty; }
+.options { margin-top: 17px; }
+.option {
+  display: flex; gap: 14px; align-items: center; padding: 9px 10px; margin: 0 -10px;
+  min-height: 64px; border-radius: 14px; transition: background .2s;
+}
+.option:hover, .location:hover, .quiet:hover { background: var(--soft); }
+.tile {
+  flex: none; border-radius: 13px; width: 40px; height: 40px; display: grid; place-items: center;
+  background: light-dark(#ede6ff, #483d66); color: light-dark(#7757be, #ccbcff);
+}
+.tile.sky { background: light-dark(#dff0ff, #304660); color: light-dark(#3978b4, #a9d6ff); }
+.tile.mint { background: light-dark(#d9f5e4, #264c44); color: light-dark(#257954, #abf4da); }
+.tile .icon { width: 22px; height: 22px; }
+b, strong { font-weight: 600; }
+small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+input[role=switch] {
+  appearance: none; flex: none; width: 42px; height: 24px; padding: 3px; border-radius: 22px;
+  background: light-dark(#cccbd8, #646179); margin: 0 0 0 auto; cursor: pointer;
+  transition: background .25s;
+}
+input[role=switch]::before {
+  content: ""; display: block; height: 18px; width: 18px; border-radius: 100%;
+  box-shadow: 0 1px 3px #21143530; background: white; transition: transform .35s var(--pop);
+}
+input[role=switch]:checked { background: var(--accent); }
+input[role=switch]:checked::before { transform: translateX(18px); background: var(--on); }
+footer {
+  display: flex; justify-content: space-between; gap: 10px; align-items: center;
+  margin: 0 var(--pad); padding: 23px 0 25px;
+}
+footer::before {
+  content: ""; position: absolute; top: var(--tear); left: 16px; right: 16px; height: 2px;
+  background: radial-gradient(circle, var(--edge) 1px, transparent 1.35px) 0 0 / 6px 2px repeat-x;
+}
+.location { min-width: 0; padding: 7px 10px; margin: -7px -10px; gap: 11px; text-align: left; }
+.location span { min-width: 0; }
+.location > .icon { color: var(--muted); width: 22px; height: 22px; }
+.location b { font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.location b .icon { width: 15px; height: 15px; color: var(--accent); }
+#path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.primary, .quiet { padding: 0 23px; height: 46px; font-weight: 600; border-radius: 14px; flex: none; }
+.primary {
+  color: var(--on); background: var(--accent); min-width: 158px;
+  box-shadow: inset 0 1px 0 #ffffff35, 0 3px 6px #492e9621;
+}
+.primary:hover { background: color-mix(in srgb, var(--accent) 89%, var(--ink)); box-shadow: 0 4px 14px #5538b736; }
+.primary:active { box-shadow: none; }
+.quiet { color: var(--muted); }
+.primary .icon { width: 18px; height: 18px; }
+.detail { margin-top: 32px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+progress { display: block; width: 100%; height: 10px; border: 0; border-radius: 10px; background: var(--soft); margin-top: 14px; overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--soft); }
+progress::-webkit-progress-value { background: var(--accent); border-radius: 10px; }
+progress::-moz-progress-bar { background: var(--accent); border-radius: 10px; }
+.tip { background: var(--soft); padding: 16px; display: flex; align-items: center; gap: 14px; border-radius: 16px; }
+.tip p { font-size: 14px; margin: 2px 0 0; }
+#failure .tile { color: light-dark(#9b3d57, #ffadc2); background: light-dark(#fbdce3, #633543); }
+#failure .detail { margin-top: 22px; }
+#destination { overflow-wrap: anywhere; }
+dialog {
+  border: 0; background: var(--paper); color: var(--ink); padding: 24px;
+  width: min(420px, 94%); border-radius: 20px; box-shadow: 0 16px 60px #18163842;
+}
+dialog[open] { animation: enter .25s var(--ease); }
+dialog::backdrop { background: #19143259; backdrop-filter: blur(4px); }
+h2 { font-size: 22px; letter-spacing: -.3px; }
+dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 24px; }
+dialog button:is(.quiet,.primary) { min-width: 0; height: 40px; padding: 0 16px; font-size: 14px; }
+dialog label { display: block; font-weight: 600; margin: 18px 0 7px; font-size: 14px; }
+#folder { padding: 10px; width: 100%; background: var(--soft); border: 1px solid var(--edge); border-radius: 9px; }
+#default { color: var(--accent); font-weight: 600; margin-top: 8px; font-size: 14px; }
+#error { color: light-dark(#a43250, #ffbcd0); }
+
+/* The two outcomes of closing the setup window are part of the prototype. */
+.window:is(.launched, .closed) { mask: none; }
+.window:is(.launched, .closed) .desktop { height: clamp(320px, 72vw, 390px); }
+.window:is(.launched, .closed) .wallpaper { width: 126%; }
+.window:is(.launched, .closed) .titlebar, .closed .line-wrap { display: none; }
+.launched .line-wrap { animation: enter .5s var(--pop); }
+.launched .island { margin-top: 10px; }
+.launched #clock { padding: 5px 7px; margin: -5px -7px; background: var(--soft); color: var(--accent); }
+#clock:disabled { cursor: default; opacity: 1; }
+.hint {
+  background: var(--paper); border-radius: 14px; box-shadow: 0 4px 10px #19143226;
+  margin: 10px auto 0; width: fit-content; max-width: 96%; text-align: center;
+  padding: 11px 16px; font-size: 14px;
+}
+.hint button { margin-top: 10px; background: var(--soft); padding: 7px 15px; font-weight: 600; }
+.hint button:hover { color: var(--accent); }
+.outcome {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: max-content;
+  max-width: 92%; padding: 18px 22px; background: var(--paper); border-radius: 20px;
+  box-shadow: 0 10px 36px rgb(30 22 80 / 15%); text-align: center;
+}
+.outcome .primary { margin-top: 16px; height: 40px; }
+.outcome p { max-width: 330px; font-size: 14px; }
+.review {
+  display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px 14px;
+  color: light-dark(#625e78, #c6c2da); font-size: 13px; margin: 18px 0 0;
+}
+.review button, .review label { padding: 5px; display: flex; gap: 6px; align-items: center; }
+.review button:hover { color: var(--accent); }
+.review .icon { width: 15px; height: 15px; }
+.review input { accent-color: var(--accent); margin: 0; }
+@media (max-width: 560px) {
+  body { padding: 12px; font-size: 14px; }
+  .window { --pad: 21px; border-radius: 20px; }
+  .titlebar { padding-left: 14px; }
+  .primary, .quiet { padding: 0 16px; min-width: 0; height: 42px; }
+  section { padding-top: 18px; min-height: 0; padding-bottom: 22px; }
+  h1 { font-size: 27px; }
+  footer { padding: 18px 0; }
+  .tile { width: 34px; height: 34px; border-radius: 11px; }
+  .option { gap: 10px; }
+  .island { gap: 9px; }
+  .apps { gap: 7px; }
+  .status svg { display: none; }
+  .desktop { height: 228px; }
+  .wallpaper { width: min(556px, 120%); }
+  .island { margin-top: 4px; }
+}
+@media (max-width: 420px) {
+  .apps > :not(:first-child), .location > .icon { display: none; }
+  .desktop { height: 213px; }
+  .island { height: 39px; margin-top: 2px; }
+  #music, .activity { height: 30px; }
+  .location b { font-size: 13px; }
+  .status { font-size: 13px; }
+  footer { flex-wrap: wrap; }
+  #welcome footer .primary { width: 100%; }
+  .location { margin-bottom: 0; }
+  dialog { padding: 18px; }
+}
+@media (max-width: 475px) {
+  .review span { text-align: center; width: 100%; }
+}
+@media (max-width: 345px) {
+  .apps { display: none; }
+  .start { margin-right: 9px; }
+  .option .tile { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<!-- Symbols shared by the desktop preview and the setup controls. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="files" viewBox="0 0 24 24">
+    <path fill="#ea9328" d="M1 5q0-2 2-2h6l3 3h9q2 0 2 2v10H1z"/>
+    <rect fill="#fff2c4" x="2" y="7" width="20" height="10" rx="1.5"/>
+    <path fill="#ffc541" d="M1 10h22v8q0 3-3 3H4q-3 0-3-3z"/>
+    <path fill="#df921f" d="M10 13h4a1 1 0 0 1 0 2h-4a1 1 0 0 1 0-2"/>
+  </symbol>
+  <symbol id="browser" viewBox="0 0 24 24">
+    <defs><linearGradient id="ocean" x2=".3" y2="1"><stop stop-color="#67d9ff"/><stop offset="1" stop-color="#3379ed"/></linearGradient></defs>
+    <circle fill="url(#ocean)" cx="12" cy="12" r="11.5"/>
+    <circle fill="none" stroke="white" stroke-width="1.4" cx="12" cy="12" r="8.5" opacity=".9"/>
+    <path fill="#ed5674" d="m6 18 4-8 8-4-4 8z"/><path fill="white" d="m6 18 4-8 4 4z"/>
+  </symbol>
+  <symbol id="chat" viewBox="0 0 24 24">
+    <rect fill="#9276eb" width="22" height="22" x="1" y="1" rx="7"/>
+    <path fill="#fff" d="M5 11.5a7 6.5 0 1 1 7 6.5q-1 0-2-.3l-3.7 1 1-2.4Q5 14.5 5 11.5Z"/>
+    <path fill="none" stroke="#9276eb" stroke-linecap="round" stroke-width="1.7" d="M9 11.6h.1m2.9 0h.1m2.9 0h.1"/>
+  </symbol>
+  <symbol id="folder-icon" viewBox="0 0 24 24">
+    <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/>
+  </symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+</svg>
+
+<main class="frame">
+<div class="window" style="--tear: 500px">
+  <div class="desktop">
+    <!-- One coast in daylight and moonlight, drawn in the preview so it scales with the window. -->
+    <svg class="wallpaper" viewBox="0 -330 600 566" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x2="0" y2="1">
+          <stop style="stop-color:light-dark(#a9ceff,#252653)"/>
+          <stop offset=".48" style="stop-color:light-dark(#d5d4ff,#514089)"/>
+          <stop offset=".79" style="stop-color:light-dark(#ffd6cb,#9a6aa8)"/>
+          <stop offset="1" style="stop-color:light-dark(#ffe49f,#f69d99)"/>
+        </linearGradient>
+        <radialGradient id="haze">
+          <stop stop-color="#fff2af" stop-opacity=".88"/>
+          <stop offset="1" stop-color="#ffafa1" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="water" x2=".08" y2="1">
+          <stop style="stop-color:light-dark(#ffc8ba,#a46fa8)"/>
+          <stop offset=".42" style="stop-color:light-dark(#a8b9f6,#5356a0)"/>
+          <stop offset="1" style="stop-color:light-dark(#729eee,#283877)"/>
+        </linearGradient>
+        <linearGradient id="shore" x1="0" x2=".2" y2="1">
+          <stop style="stop-color:light-dark(#736da4,#413874)"/>
+          <stop offset="1" style="stop-color:light-dark(#343c74,#191d42)"/>
+        </linearGradient>
+        <linearGradient id="glow" x2="0" y2="1">
+          <stop stop-color="#ffe59b"/>
+          <stop offset="1" stop-color="#ffd09b" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="beam">
+          <stop stop-color="#ffda76" stop-opacity=".55"/>
+          <stop offset="1" stop-color="#fff3ae" stop-opacity="0"/>
+        </linearGradient>
+        <g id="pine">
+          <path d="M0 0v-9M0-42l-5 16 2-1-5 11 3-1-6 11 11-2L11-6 5-17l3 1-5-11 2 1Z"/>
+          <path d="M0-14V0" stroke="currentColor" stroke-width="2.5"/>
+        </g>
+        <g id="trees">
+          <use href="#pine" transform="translate(0 2) scale(.58)"/>
+          <use href="#pine" transform="translate(8 0) scale(.9)"/>
+          <use href="#pine" transform="translate(18 2) scale(.75)"/>
+          <use href="#pine" transform="translate(28 0) scale(1.15)"/>
+          <use href="#pine" transform="translate(37 4) scale(.64)"/>
+        </g>
+        <path id="star" d="M0-4Q.4 0 3.5 0Q.4 0 0 4Q-.4 0-3.5 0Q-.4 0 0-4" fill="#fff9d6"/>
+        <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".86" numOctaves="2" stitchTiles="stitch"/></filter>
+      </defs>
+      <rect y="-330" width="600" height="332" style="fill:light-dark(#a9ceff,#252653)"/>
+      <rect width="600" height="186" fill="url(#sky)"/>
+      <g class="day-only">
+        <ellipse cx="367" cy="167" rx="193" ry="112" fill="url(#haze)"/>
+        <circle cx="367" cy="159" r="24" fill="#fffde1"/>
+      </g>
+      <g class="night-only" fill="#fff4d4">
+        <path d="M371 116a21 21 0 1 0 22 31 23 23 0 0 1-22-31Z"/>
+        <use href="#star" x="68" y="65"/><use href="#star" x="173" y="29"/>
+        <use href="#star" x="318" y="120"/><use href="#star" x="461" y="39"/>
+        <use href="#star" x="410" y="93"/><use href="#star" x="561" y="104"/>
+        <use href="#star" x="254" y="48"/><use href="#star" x="201" y="128"/>
+        <path stroke="#fff8d4" stroke-linecap="round" stroke-width="2" d="M31 82h.1M182 45h.1M131 95h.1M326 36h.1M344 97h.1M404 24h.1M253 119h.1M442 122h.1M517 69h.1M583 49h.1"/>
+      </g>
+      <!-- Long ribbons of cloud with warm lower edges. -->
+      <g style="fill:light-dark(#fff7edba,#d2a4e740)">
+        <path d="M0 95V73q16-5 28 7 14-4 20 6 28-1 30 5l29 4z"/>
+        <path d="M135 126q4-4 18-4 12-11 30-4 15-1 21 4l28 4zM425 115l22-4q11-6 20-3 13-11 31-1 16-3 19 4l25 4z"/>
+        <path d="M509 86l23-5q8-8 25-6 14-21 43-14v25zM16 135l50-5 18 2 21 3z"/>
+      </g>
+      <g fill="none" stroke-linecap="round" style="stroke:light-dark(#fff3d8,#ffc5c9)" opacity=".7">
+        <path d="M43 100h21m8 0h38m399-8h57M393 135h49m14 0h7m-220 16h50m10 0h21m13 10h20m20 2h34" stroke-width="2"/>
+        <path d="M479 120h51m-370 9h29m177 41h18"/>
+      </g>
+      <g fill="none" stroke-linecap="round" stroke="#59598c" stroke-width="1.7" class="day-only">
+        <path d="M225 135q6-1 9 4 2-6 9-7m13-12q5 0 7 3 2-5 8-5m-9 24q4 0 6 3 2-4 6-4"/>
+      </g>
+      <!-- Headlands recede towards the sun. -->
+      <path style="fill:light-dark(#c4a5cf,#78589a)" d="M0 161q46-7 76 1l45-12q43-10 99 11c29 12 62 4 86 12s70 11 97 0q27-12 59-11c32 2 57-34 98-33l40-11v72H0z"/>
+      <path style="fill:light-dark(#968fc8,#554584)" d="M0 141q22 0 54 18l53-5 41 22q45-14 84-3l25 4 22 8H0Zm402 43c48-15 58-9 99-26s65-16 99-23v53Z"/>
+      <path style="fill:light-dark(#727ab4,#37356d)" d="M0 125q24-3 73 31l98 27H0zm478 60 50-14 16-6 28-2 28-15v40Z"/>
+      <rect y="184" width="600" height="52" fill="url(#water)"/>
+      <path fill="url(#glow)" d="M348 184h38l43 52H300Z" opacity=".66"/>
+      <path d="M336 184h54m-39 4h29m-41 3h36m-10 5h31m-56 3h26m-8 6h25m-1 6h14m-70 3h37m-23 8h32m-10 8h44"
+            fill="none" stroke="#fff4c8" stroke-linecap="round" stroke-width="2" opacity=".88"/>
+      <path d="M7 187h232l-36 5 17 2-48 4 23 4-113 7 25 3-107 9zm503 3 90-5v26l-49-4 18-3-72-3 23-5-35-3z"
+            style="fill:light-dark(#7567b1,#313575)" opacity=".4"/>
+      <g fill="none" stroke-linecap="round">
+        <path d="M241 187h31m25 0h25m-126 8h68m-9 7h33m-168 5h52m10 0h25m13 11h47m-158 9h37m27 4h29m73-7h9m130-36h39m23 2h19m-82 9h33m22 3h43m-12 15h26m-111 6h17m15 6h46"
+              stroke="#ffedfb" stroke-width="1.6" opacity=".77"/>
+        <path d="M0 220h71m62-7h45m103 3h17m-35 15h31m119-20h15m62 13h40m5-17h33"
+              stroke="#5d6dac" stroke-width="2" opacity=".62"/>
+      </g>
+      <!-- A cottage, tower and lantern on the island. -->
+      <g style="color:light-dark(#4e568c,#2e2b5d);fill:currentColor">
+        <use href="#trees" transform="translate(16 178) scale(1.35)"/>
+        <use href="#trees" transform="translate(77 174) scale(.64)"/>
+        <use href="#trees" transform="translate(162 179) scale(.48)"/>
+        <use href="#trees" transform="translate(569 183) scale(.84)"/>
+        <use href="#trees" transform="translate(543 185) scale(.52)"/>
+      </g>
+      <path fill="url(#shore)" d="M0 163l34 3 24 5 35-5 41-2 8 3 30 10 20 2 12 7 21 3 7 4h-68l-12 4H67l-9 6H0Zm498 27 10-4 18-2 15-5 21 2 29-10 9 1v23h-64l-4-6Z"/>
+      <path style="fill:light-dark(#9287b5,#574579)" d="M51 171l42-5 41-2 8 3 30 10 20 2 12 7-22-3-17 1-19-4-17 1-13-6-20 1-12-3z"/>
+      <g transform="translate(130 165)">
+        <path d="M-30 1v-13l10-7 11 7V1" style="fill:light-dark(#ffe7cb,#e19996)"/>
+        <path fill="#be5156" d="m-35-11 13-11h17l1 11z"/>
+        <path d="M-26-7h4v6h-4zm8 0h4v6h-4z" style="fill:light-dark(#553e6a,#ffe296)"/>
+        <path d="M-11 3l5-48H6l5 48Z" style="fill:light-dark(#fff5de,#ecd1cd)"/>
+        <path d="M-7-34H7l1.2 11H-8.2z" fill="#f6675c"/>
+        <path d="M-11 3l5-48h6L-3 3z" fill="#705684" opacity=".33"/>
+        <g fill="#47385e">
+          <path d="M-2 3v-8a3 3 0 0 1 6 0v8zm2-21h3v5H0zm0-21h3v4H0z"/>
+          <rect x="-9" y="-47" width="18" height="4" rx="1.5"/>
+          <rect x="-6" y="-57" width="12" height="10" rx="1"/>
+        </g>
+        <path d="M-9-56 0-64l9 8z" fill="#ea585b"/>
+        <path d="M0-63v-5m-9 21v-4H9v4" stroke="#513b66" stroke-width="1.3" fill="none"/>
+        <path class="night-only" d="M1-55l160-30v63L1-52Z" fill="url(#beam)"/>
+        <rect x="-3.6" y="-55" width="7.2" height="6" fill="#ffe289"/>
+        <path d="M0-55v6" stroke="#fff8c3" stroke-width="2"/>
+      </g>
+      <path d="M69 170q23-8 45-6 30-3 58 13l-40-8-34 2z" style="fill:light-dark(#f9aa77,#bb6d86)"/>
+      <g style="color:light-dark(#384774,#1e2146);fill:currentColor">
+        <use href="#trees" transform="translate(-16 189) scale(1.65)"/>
+        <use href="#trees" transform="translate(49 181) scale(.89)"/>
+        <use href="#pine" transform="translate(154 172) scale(.7)"/>
+        <path d="M0 187l41-9 19 8 14-6 21 1 20 8 14 1 8 9H0Zm145 10 8-6 13 2 7 4zm63 2 7-4 9 4zm25-7 5-3 6 3zM525 212l18-9 13-2 17-13 27-3v51h-95l-8-9 26 1 18-11z"/>
+        <use href="#trees" transform="translate(564 208) scale(1.38)"/>
+      </g>
+      <!-- The sailboat and its reflection. -->
+      <g transform="translate(454 201)">
+        <path fill="#655594" opacity=".5" d="M-12 4h23l-7 3 9 3H-8l6 3-5 4-4-5 4-4z"/>
+        <path d="M-16-3h32l-5 5h-22zM-2-34h1v31h-1z" fill="#493f77"/>
+        <path d="M0-34Q10-19 12-6H0Z" style="fill:light-dark(#fff8e4,#fbdddc)"/>
+        <path d="M-4-26v20h-10z" fill="#ff9978"/>
+        <path d="M-1-35v5l-8-3z" fill="#f46463"/>
+        <path stroke="white" opacity=".8" d="M-23 2h18M5 2h22"/>
+      </g>
+      <path d="M0 222l24-12 28 7 12-1 27 15 29 5H0Zm478 14 16-6 13 1 12-8h17l20-15 15 2 29-15v41z" style="fill:light-dark(#434375,#1c1c3b)"/>
+      <rect width="600" height="236" filter="url(#grain)" opacity=".095" style="mix-blend-mode:soft-light"/>
+    </svg>
+    <div class="titlebar">
+      <svg width="21" height="21" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="7" fill="#10131b"/>
+        <rect x="5" y="12" width="22" height="8" rx="4" fill="#000" stroke="#4f5869"/>
+        <circle cx="23" cy="16" r="2" fill="#5ee38a"/>
+      </svg>
+      <b>Islet Setup</b>
+      <button class="round" id="appearance" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg class="icon day-only" viewBox="0 0 24 24"><path d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/></svg>
+        <svg class="icon night-only" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      </button>
+      <button class="round" id="close" aria-label="Close setup" title="Close setup">
+        <svg class="icon" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg>
+      </button>
+    </div>
+    <div class="line-wrap">
+      <div class="island" role="group" aria-label="Islet preview">
+        <svg class="icon start" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/>
+          <rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>
+        </svg>
+        <div class="apps" aria-hidden="true">
+          <span class="app"><svg><use href="#files"/></svg></span>
+          <span class="app"><svg><use href="#browser"/></svg></span>
+          <svg><use href="#chat"/></svg>
+        </div>
+        <button id="music" aria-pressed="true" aria-label="Daydream playback preview" title="Pause the animation">
+          <svg class="album" viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="24" height="24" fill="#ff9983"/><circle cx="16" cy="10" r="6" fill="#ffe094"/>
+            <path fill="#bd5262" d="M0 9q9 1 18 10l6 5H0Z"/><path fill="#754470" d="M24 11Q8 13 2 24h22Z"/>
+          </svg>
+          Daydream
+          <span class="meter"><i></i><i></i><i></i><i></i></span>
+          <svg class="icon pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg>
+          <svg class="icon play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 5v14l13-7z"/></svg>
+        </button>
+        <div class="activity" hidden>
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+          <span id="capsule"></span>
+        </div>
+        <div class="status">
+          <button id="clock" disabled aria-controls="clock-panel" aria-expanded="false">10:24</button>
+          <svg class="icon" viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5 12q7-6 14 0M8 16q4-4 8 0m-4 3.5h.1"/></svg>
+          <svg class="icon" viewBox="0 0 24 24"><rect x="1" y="6" width="19" height="12" rx="3"/><path d="M23 10v4"/><rect x="4" y="9" width="11" height="6" rx="1" fill="currentColor" stroke="none"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="taskbar" aria-hidden="true">
+      <svg viewBox="0 0 16 16" fill="#3285ec"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>
+      <svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <svg><use href="#files"/></svg><svg><use href="#browser"/></svg><svg><use href="#chat"/></svg>
+    </div>
+    <div class="hint" hidden>
+      <span id="guide">Click the clock to open Islet’s menu.</span>
+      <div id="clock-panel" hidden>
+        <b></b>
+        <small></small>
+        <button id="quit">Quit Islet</button>
+      </div>
+    </div>
+    <div class="outcome" hidden>
+      <h2 tabindex="-1"></h2>
+      <p></p>
+      <button class="primary" id="again">Replay setup</button>
+    </div>
+  </div>
+
+  <div id="welcome">
+    <section>
+      <h1 tabindex="-1">Welcome to Islet<svg viewBox="0 0 32 32" aria-hidden="true">
+        <path fill="#ffbb4f" d="M12 6Q13 16 23 17Q13 18 12 29Q11 18 1 17Q11 16 12 6Z"/>
+        <path fill="#ab8af4" d="M24 0Q25 6 31 7Q25 8 24 14Q23 8 17 7Q23 6 24 0Z"/>
+      </svg></h1>
+      <p>Keep your apps, music and clock at the top of your screen.</p>
+      <div class="options">
+        <label class="option">
+          <span class="tile">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M3 15.5h18M9 9l3 3 3-3"/></svg>
+          </span>
+          <span><b>Auto-hide the Windows taskbar</b><small>Move to the screen edge to see it. Quit Islet to restore it.</small></span>
+          <input type="checkbox" role="switch" id="hide" checked aria-label="Auto-hide the Windows taskbar" />
+        </label>
+        <label class="option">
+          <span class="tile sky">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 3v9M6.5 5.5a8.5 8.5 0 1 0 11 0"/></svg>
+          </span>
+          <span><b>Start with Windows</b><small>Open Islet when you sign in.</small></span>
+          <input type="checkbox" role="switch" id="startup" aria-label="Start with Windows" />
+        </label>
+      </div>
+    </section>
+    <footer>
+      <button class="location" id="change" title="Change install location">
+        <svg class="icon"><use href="#folder-icon"/></svg>
+        <span>
+          <b>Install location<svg class="icon" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7l-4-4zM14 6l4 4"/></svg></b>
+          <small id="path">C:\Program Files\Islet</small>
+        </span>
+      </button>
+      <button class="primary" id="install" title="Install for everyone on this PC with administrator permission">
+        <svg class="icon" viewBox="0 0 24 24">
+          <path d="M12 2q4 3 9 3v6q0 7-9 11-9-4-9-11V5q5 0 9-3Z"/>
+          <path fill="currentColor" stroke="none" d="M12 2Q8 5 3 5v6h9v11q9-4 9-11h-9Z"/>
+        </svg>
+        Install Islet
+      </button>
+    </footer>
+  </div>
+  <div id="installing" hidden>
+    <section>
+      <h1 tabindex="-1">Installing Islet</h1>
+      <p id="destination"></p>
+      <div class="detail">
+        <div class="row"><b id="stage" role="status"></b><b id="percent"></b></div>
+        <progress id="progress" max="100" value="0" aria-label="Installation progress"></progress>
+      </div>
+    </section>
+    <footer>
+      <small>Installing for everyone on this PC</small>
+      <button class="quiet" id="cancel">Cancel</button>
+    </footer>
+  </div>
+
+  <div id="failure" hidden>
+    <section>
+      <h1 tabindex="-1">Setup couldn’t finish</h1>
+      <p>Islet hasn’t been installed. Your choices are still here.</p>
+      <div class="tip detail">
+        <span class="tile"><svg class="icon"><use href="#folder-icon"/></svg></span>
+        <div><b>There’s no room left on this drive.</b>
+          <p>Free up space and try again, or go back and choose a folder on another drive.</p>
+        </div>
+      </div>
+    </section>
+    <footer>
+      <button class="quiet" id="back">Back</button>
+      <button class="primary" id="retry">Try again</button>
+    </footer>
+  </div>
+
+  <div id="done" hidden>
+    <section>
+      <h1 tabindex="-1">Islet is ready</h1>
+      <p id="summary"></p>
+      <div class="tip detail">
+        <span class="tile mint"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg></span>
+        <div><b>After launch, click the clock.</b>
+          <p>Choose Quit Islet from the menu to restore your previous taskbar setting.</p>
+        </div>
+      </div>
+    </section>
+    <footer>
+      <button class="quiet" id="later">Close</button>
+      <button class="primary" id="launch">Launch Islet<svg class="icon"><use href="#arrow"/></svg></button>
+    </footer>
+  </div>
+</div>
+</main>
+
+<!-- These controls belong to the viewer, outside the installer window. -->
+<aside class="review" aria-label="Prototype controls">
+  <span>Prototype only · No changes to your PC</span>
+  <label title="Simulate a full drive on the next attempt"><input id="fail" type="checkbox" /> Fail next install</label>
+  <button id="reset">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>
+    Reset
+  </button>
+</aside>
+
+<dialog id="location" aria-labelledby="folder-heading">
+  <form>
+    <h2 id="folder-heading">Install location</h2>
+    <p>Islet installs for everyone on this PC. Windows will ask for administrator permission.</p>
+    <label for="folder">Folder</label>
+    <input id="folder" spellcheck="false" autocomplete="off" aria-describedby="error" autofocus />
+    <small id="error" role="alert" hidden>Enter a folder on a local drive, such as D:\Apps\Islet.</small>
+    <button type="button" id="default">Use default folder</button>
+    <div class="actions">
+      <button class="quiet" type="button" id="discard">Cancel</button>
+      <button class="primary">Use folder</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="stop" aria-labelledby="stop-heading">
+  <h2 id="stop-heading">Cancel installation?</h2>
+  <p>You’ll return to setup with your choices intact.</p>
+  <form method="dialog" class="actions">
+    <button class="quiet" value="stop" type="submit">Cancel install</button>
+    <button class="primary" value="continue" autofocus>Keep installing</button>
+  </form>
+</dialog>
+
+<script>
+const $ = selector => document.querySelector(selector);
+const sheet = $(".window");
+const folder = $("#folder");
+const originalPath = $("#path").textContent;
+const clock = $("#clock");
+const music = $("#music");
+const stopDialog = $("#stop");
+const views = ["welcome", "installing", "failure", "done"];
+let current = "welcome";
+let timer;
+
+// Keep the bites in the sides aligned to the divider, even when the text wraps.
+function placeDivider() {
+  const visible = $("#" + current + " footer");
+  if (visible) sheet.style.setProperty("--tear", visible.offsetTop + "px");
+}
+new ResizeObserver(placeDivider).observe(sheet);
+
+$("#appearance").onclick = event => {
+  const night = document.documentElement.classList.toggle("night");
+  const label = night ? "Switch to light mode" : "Switch to dark mode";
+  event.currentTarget.title = label;
+  event.currentTarget.setAttribute("aria-label", label);
+};
+
+function playback(playing) {
+  music.setAttribute("aria-pressed", String(playing));
+  music.title = playing ? "Pause the animation" : "Play the animation";
+}
+music.onclick = () => playback(music.getAttribute("aria-pressed") !== "true");
+
+function show(view) {
+  clearInterval(timer);
+  current = view;
+  $("#fail").disabled = view === "installing";
+  for (const id of views) $("#" + id).hidden = id !== view;
+  const launched = view === "launched";
+  const closed = view === "closed";
+  sheet.classList.toggle("launched", launched);
+  sheet.classList.toggle("closed", closed);
+  $(".outcome").hidden = !closed;
+  $(".hint").hidden = !launched;
+  clock.disabled = !launched;
+  setClockMenu(false);
+  const ready = view === "done";
+  music.hidden = view === "installing" || ready;
+  $(".activity").hidden = !music.hidden;
+  $(".activity").classList.toggle("ready", ready);
+  $(".activity svg").style.display = ready ? "none" : "";
+  if (ready) {
+    $("#capsule").textContent = "✓  Islet is ready";
+    $("#summary").textContent = $("#startup").checked
+      ? "Islet will start automatically the next time you sign in."
+      : "Open Islet now or find it in the Start menu later.";
+  }
+  placeDivider();
+  const focus = launched ? clock : closed ? $(".outcome h2") : $("#" + view + " h1");
+  focus.focus();
+}
+
+// Just check the shape of a local Windows path. Never touch the filesystem.
+function editPath(value) {
+  folder.value = value;
+  $("#error").hidden = true;
+  folder.removeAttribute("aria-invalid");
+}
+$("#change").onclick = () => {
+  editPath($("#path").textContent);
+  $("#location").showModal();
+  folder.select();
+};
+$("#discard").onclick = () => $("#location").close();
+$("#default").onclick = () => {
+  editPath(originalPath);
+  folder.focus();
+};
+$("#location form").onsubmit = event => {
+  event.preventDefault();
+  const path = folder.value.trim().replace(/\\+$/, "");
+  const parts = path.split("\\");
+  if (!/^[a-z]:\\/i.test(path) || parts.slice(1).some(part => !part || /[<>:"/|?*]|[. ]$/.test(part))) {
+    $("#error").hidden = false;
+    folder.setAttribute("aria-invalid", "true");
+    folder.focus();
+    return;
+  }
+  $("#path").textContent = path;
+  $("#location").close();
+  $("#change").title = "Change install location · " + path;
+};
+
+// One timed pass. Confirming cancellation returns to the choices. A full
+// drive fails once, so the retry path can be followed without a reset.
+function install() {
+  show("installing");
+  $("#destination").textContent = $("#path").textContent;
+  let percent = 0;
+  function step() {
+    if (stopDialog.open || document.hidden) return;
+    if (percent === 44 && $("#fail").checked) {
+      $("#fail").checked = false;
+      show("failure");
+      return;
+    }
+    if (percent > 100) {
+      show("done");
+      return;
+    }
+    const stage = percent < 16 ? "Preparing setup" : percent < 61 ? "Copying Islet"
+      : percent < 83 ? "Adding seasonal themes" : "Creating shortcuts";
+    if ($("#stage").textContent !== stage) $("#stage").textContent = stage;
+    $("#progress").value = percent;
+    $("#percent").textContent = percent + "%";
+    $("#capsule").textContent = "Installing " + percent + "%";
+    percent += 2;
+  }
+  step();
+  timer = setInterval(step, 100);
+}
+$("#install").onclick = $("#retry").onclick = install;
+$("#back").onclick = () => show("welcome");
+$("#cancel").onclick = () => {
+  stopDialog.returnValue = "continue";
+  stopDialog.showModal();
+};
+stopDialog.onclose = () => {
+  if (stopDialog.returnValue === "stop") show("welcome");
+};
+
+function finish(title, message) {
+  $(".outcome h2").textContent = title;
+  $(".outcome p").textContent = message;
+  show("closed");
+}
+$("#close").onclick = $("#later").onclick = () => {
+  if (current === "installing") $("#cancel").click();
+  else if (current === "done") finish("Setup finished", "In this preview, Islet is installed and closed.");
+  else finish("Setup closed", "No changes were made.");
+};
+
+// After launch the preview takes over the window. Try the clock to quit.
+function setClockMenu(open) {
+  clock.setAttribute("aria-expanded", String(open));
+  $("#guide").hidden = open;
+  $("#clock-panel").hidden = !open;
+}
+$("#launch").onclick = () => {
+  $("#clock-panel b").textContent = new Date().toLocaleDateString("en-US", {
+    weekday: "long", month: "long", day: "numeric"
+  });
+  $("#clock-panel small").textContent = $("#hide").checked
+    ? "The Windows taskbar is set to auto-hide." : "The Windows taskbar stays visible.";
+  show("launched");
+};
+clock.onclick = () => setClockMenu($("#clock-panel").hidden);
+$("#quit").onclick = () => finish("Islet closed", $("#hide").checked
+  ? "Your previous taskbar setting is back." : "Your taskbar setting is unchanged.");
+$("#again").onclick = $("#reset").onclick = () => {
+  $("#hide").checked = true;
+  $("#startup").checked = $("#fail").checked = false;
+  $("#path").textContent = originalPath;
+  $("#change").title = "Change install location";
+  playback(true);
+  show("welcome");
+};
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || $("dialog[open]")) return;
+  // Otherwise the same keystroke dismisses the confirmation it just opened.
+  event.preventDefault();
+  if (current === "launched") {
+    setClockMenu(false);
+    clock.focus();
+  } else if (current !== "closed") {
+    $("#close").click();
+  }
+});
+</script>
+</body>
+</html>
