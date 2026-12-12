@@ -24,6 +24,11 @@ project uses [Semantic Versioning](https://semver.org/).
 - Each release now carries `latest.json` and the installer's signature,
   made by the release workflow when a version is tagged.
 
+### Fixed
+
+- The hidden track title and timer digits no longer block clicks on the
+  controls after the hover animation ends.
+
 ## [0.2.0] - 2026-12-11
 
 ### Changed
