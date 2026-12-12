@@ -136,7 +136,7 @@ Islet takes over the native taskbar's job. `feat/taskbar-takeover` comes last on
 - [x] `feat/particle-layer`: lightweight particles (snow, confetti, petals), paused when idle
 - [x] `feat/theme-winter`: Winter/Christmas built-in theme (first launch theme)
 - [x] `feat/theme-halloween`: Halloween built-in theme
-- [ ] `feat/theme-spring`: Spring built-in theme
+- [x] `feat/theme-spring`: Spring built-in theme
 
 ### Milestone 5: Polish and distribution
 - [x] `feat/settings-ui`: settings window (taskbar, theme, widgets, position, behavior)
