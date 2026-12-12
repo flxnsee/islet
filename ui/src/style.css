@@ -408,6 +408,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .pop-face span[hidden] { display: none; }
 .pop-face .app-art { width: 18px; height: 18px; }
 .pop-face > span:first-child { display: grid; opacity: 1; }
+.pop-face > .i { flex: none; width: 16px; height: 16px; }
+
+/* Popups that open something when clicked. */
+.cap.pop:has(> .opens) { cursor: pointer; }
+.cap.pop:has(> .opens):hover { filter: brightness(0.97); }
 
 .level-track {
   width: 110px;
