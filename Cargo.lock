@@ -1786,6 +1786,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "islet-setup"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "islet-core",
+ "islet-windows",
+ "serde",
+ "serde_json",
+ "tao",
+ "tauri-winres",
+ "tempfile",
+ "windows 0.101.0",
+ "wry",
+]
+
+[[package]]
 name = "islet-themes"
 version = "0.2.0"
 dependencies = [

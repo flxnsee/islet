@@ -8,6 +8,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Islet Setup bundles the MSI in a single Windows executable. Preview
+  the taskbar, choose whether to start at sign-in, change the install
+  folder and launch Islet when installation finishes.
 - Spring runs from March 20 to May 31. Pink petals drift over a leafy
   vine, and two daisies open beside the clock when music plays. Pick
   Spring in Settings to keep it all year.

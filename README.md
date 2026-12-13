@@ -135,16 +135,20 @@ and tell us what you have in mind.
 
 ## 📦 Install
 
-1. Download **`Islet_<version>_x64_en-US.msi`** from the
-   [latest release](https://github.com/flxnsee/islet/releases/latest) and
-   run it. It installs for everyone on the PC, so Windows asks for an
-   administrator.
-2. The installer is not signed yet, so SmartScreen may say Windows
-   protected your PC. Choose **More info**, then **Run anyway**. Each
-   release lists the installer's SHA-256 if you want to check it.
-3. Islet starts from the Start menu or the desktop shortcut. Turn on
-   "Start with Windows" in its settings to have it there every time you
-   sign in.
+1. Download **`Islet_<version>_x64_Setup.exe`** from the
+   [latest release](https://github.com/flxnsee/islet/releases/latest).
+   If the release only lists **`Islet_<version>_x64_en-US.msi`**, run
+   that directly. Both use Windows Installer and are currently unsigned.
+2. In Islet Setup, choose whether to auto-hide the taskbar and start
+   Islet when you sign in. The preview shows how the taskbar will look.
+   Click **Install location** to change the folder on a first install.
+3. Click **Install Islet**. Windows asks for administrator permission
+   to install for everyone on this PC. Your preferences apply only to
+   your account. Choose **Launch Islet** or open it later from Start.
+
+Setup includes the MSI. If WebView2 is missing, Setup offers the standard
+MSI wizard, which can download WebView2. You can change both preferences
+in Islet Settings after launch.
 
 Islet updates itself: when a new version is out, the
 clock's dropdown offers it, and one click downloads and installs it, then
@@ -191,15 +195,18 @@ npm install
 npm run tauri dev
 ```
 
-Build a release installer, `target/release/bundle/msi/Islet_<version>_x64_en-US.msi`:
+Build both installers on x64 Windows with PowerShell installed.
 
 ```sh
-npm run tauri build
+npm run setup
 ```
 
-It installs Islet for everyone on the PC, so Windows asks for an
-administrator. It is not signed yet, so Windows may warn about an unknown
-publisher.
+Find `Islet_<version>_x64_Setup.exe` in `target/release/bundle/` and its
+MSI in the `msi/` subfolder. Use `npm run tauri build` to build just the
+MSI. Run `cargo run -p islet-setup` to preview Setup without a payload.
+After building the MSI, `./crates/islet-setup/package.ps1 -Verify` in
+PowerShell also tests cancellation and extraction into a temporary
+folder, without registering an installation on this PC.
 
 > [!TIP]
 > Stop Islet with the Quit button in the clock's dropdown, which also puts the

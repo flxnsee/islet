@@ -58,3 +58,12 @@ jobs:
           releaseDraft: true
           uploadUpdaterJson: true
           args: --config crates/islet-app/tauri.release.conf.json
+
+      - name: Wrap the same MSI in Islet Setup
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./crates/islet-setup/package.ps1 -Verify
+          $asset = Get-Item "target/release/bundle/Islet_$($env:GITHUB_REF_NAME.Substring(1))_x64_Setup.exe"
+          gh release upload $env:GITHUB_REF_NAME $asset.FullName --clobber
