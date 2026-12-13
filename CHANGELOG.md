@@ -43,6 +43,13 @@ project uses [Semantic Versioning](https://semver.org/).
 - Update checks can confirm the installed version against GitHub when
   the latest release predates automatic updates and has no manifest.
 
+### Security
+
+- The updater now unpacks downloads with a `zip` release that fixes
+  three advisories: a critical parser mismatch that could overwrite
+  files, unbounded symlink handling, and an AES authentication bypass.
+  Building Islet now needs Rust 1.92 or newer.
+
 ## [0.2.0] - 2026-12-11
 
 ### Changed
