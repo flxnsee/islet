@@ -115,6 +115,8 @@ Islet dresses itself by the date.
 
 - **Spring** (March 20 to May 31) brings a leafy vine and falling pink
   petals. Play music and two daisies open beside the clock.
+- **Autumn** (September 1 to November 30) brings amber and rust leaves that
+  drift down. Play music and a leaf beside the clock rustles.
 - **Halloween** (October 24 to 31) brings rising embers and bats that
   flutter as you move onto the island. Music lights up the pumpkin.
 - **Winter** (December 1 to January 6) brings icy colours, falling and

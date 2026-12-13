@@ -30,9 +30,14 @@
   }
 }
 
-/* A leaf beside the clock. It keeps its space whether or not it moves. */
+/* A leaf beside the clock. It keeps its space whether or not it moves.
+   The settings preview draws .hand in place of .clock, so it gets the leaf too. */
 .clock { gap: 5px; padding-left: 8px; }
-.clock::before {
+.hand { position: relative; }
+.hand::before { position: absolute; right: 40px; top: 50%; translate: 0 -50%; }
+
+.clock::before,
+.hand::before {
   content: "";
   width: 22px;
   height: 22px;
@@ -40,16 +45,20 @@
   transform-origin: 50% 100%;
 }
 
-/* While music plays the leaf sways back and forth, as if rustled. */
-[data-reactions~="leaves-rustle"] .clock::before {
-  animation: autumn-rustle 2.4s ease-in-out infinite alternate;
+/* While music plays the leaf sways back and forth, as if rustled. The sway
+   starts and ends at rest, so starting music does not make the leaf jump. */
+[data-reactions~="leaves-rustle"] .clock::before,
+[data-reactions~="leaves-rustle"] .hand::before {
+  animation: autumn-rustle 4.8s ease-in-out infinite;
 }
 
 @keyframes autumn-rustle {
-  from { transform: rotate(-12deg); }
-  to { transform: rotate(12deg); }
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-12deg); }
+  75% { transform: rotate(12deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-reactions~="leaves-rustle"] .clock::before { animation: none; }
+  [data-reactions~="leaves-rustle"] .clock::before,
+  [data-reactions~="leaves-rustle"] .hand::before { animation: none; }
 }

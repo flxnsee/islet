@@ -27,8 +27,8 @@ one is worn.
 
 1. Put the theme's folder in `%APPDATA%\app.islet.desktop\themes`. Islet
    makes that folder the first time it starts. The folder's name must be
-   the theme's id, so a theme with the id `autumn` lives in
-   `themes\autumn\theme.json`.
+   the theme's id, so a theme with the id `harvest` lives in
+   `themes\harvest\theme.json`.
 2. If the theme has a `schedule`, that is all: Islet wears it on the days
    it covers. To wear a theme every day instead, pick it in the settings
    window, which the gear in the clock's dropdown opens. That sets
@@ -38,7 +38,7 @@ one is worn.
    ```json
    {
      "version": 1,
-     "theme": { "id": "autumn", "auto": true }
+     "theme": { "id": "harvest", "auto": true }
    }
    ```
 
@@ -68,7 +68,7 @@ keeps its own look. Run Islet from a terminal to see the log.
 ## Layout
 
 ```
-autumn/
+harvest/
 ├─ theme.json
 ├─ style.css
 └─ assets/
@@ -80,8 +80,8 @@ autumn/
 
 ```json
 {
-  "id": "autumn",
-  "name": "Autumn",
+  "id": "harvest",
+  "name": "Harvest",
   "version": "1.0.0",
   "schedule": { "from": "09-22", "to": "11-30" },
   "styles": "style.css",
