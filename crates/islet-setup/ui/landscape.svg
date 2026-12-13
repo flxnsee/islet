@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="wallpaper" viewBox="0 -330 600 566" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop style="stop-color:light-dark(#a9ceff,#252653)"/>
+      <stop offset=".48" style="stop-color:light-dark(#d5d4ff,#514089)"/>
+      <stop offset=".79" style="stop-color:light-dark(#ffd6cb,#9a6aa8)"/>
+      <stop offset="1" style="stop-color:light-dark(#ffe49f,#f69d99)"/>
+    </linearGradient>
+    <radialGradient id="haze">
+      <stop stop-color="#fff2af" stop-opacity=".88"/>
+      <stop offset="1" stop-color="#ffafa1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="water" x2=".08" y2="1">
+      <stop style="stop-color:light-dark(#ffc8ba,#a46fa8)"/>
+      <stop offset=".42" style="stop-color:light-dark(#a8b9f6,#5356a0)"/>
+      <stop offset="1" style="stop-color:light-dark(#729eee,#283877)"/>
+    </linearGradient>
+    <linearGradient id="shore" x1="0" x2=".2" y2="1">
+      <stop style="stop-color:light-dark(#736da4,#413874)"/>
+      <stop offset="1" style="stop-color:light-dark(#343c74,#191d42)"/>
+    </linearGradient>
+    <linearGradient id="glow" x2="0" y2="1">
+      <stop stop-color="#ffe59b"/>
+      <stop offset="1" stop-color="#ffd09b" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beam">
+      <stop stop-color="#ffda76" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#fff3ae" stop-opacity="0"/>
+    </linearGradient>
+    <g id="pine">
+      <path d="M0 0v-9M0-42l-5 16 2-1-5 11 3-1-6 11 11-2L11-6 5-17l3 1-5-11 2 1Z"/>
+      <path d="M0-14V0" stroke="currentColor" stroke-width="2.5"/>
+    </g>
+    <g id="trees">
+      <use href="#pine" transform="translate(0 2) scale(.58)"/>
+      <use href="#pine" transform="translate(8 0) scale(.9)"/>
+      <use href="#pine" transform="translate(18 2) scale(.75)"/>
+      <use href="#pine" transform="translate(28 0) scale(1.15)"/>
+      <use href="#pine" transform="translate(37 4) scale(.64)"/>
+    </g>
+    <path id="star" d="M0-4Q.4 0 3.5 0Q.4 0 0 4Q-.4 0-3.5 0Q-.4 0 0-4" fill="#fff9d6"/>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".86" numOctaves="2" stitchTiles="stitch"/></filter>
+  </defs>
+  <rect y="-330" width="600" height="332" style="fill:light-dark(#a9ceff,#252653)"/>
+  <rect width="600" height="186" fill="url(#sky)"/>
+  <g class="day-only">
+    <ellipse cx="367" cy="167" rx="193" ry="112" fill="url(#haze)"/>
+    <circle cx="367" cy="159" r="24" fill="#fffde1"/>
+  </g>
+  <g class="night-only" fill="#fff4d4">
+    <path d="M371 116a21 21 0 1 0 22 31 23 23 0 0 1-22-31Z"/>
+    <use href="#star" x="68" y="65"/><use href="#star" x="173" y="29"/>
+    <use href="#star" x="318" y="120"/><use href="#star" x="461" y="39"/>
+    <use href="#star" x="410" y="93"/><use href="#star" x="561" y="104"/>
+    <use href="#star" x="254" y="48"/><use href="#star" x="201" y="128"/>
+    <path stroke="#fff8d4" stroke-linecap="round" stroke-width="2" d="M31 82h.1M182 45h.1M131 95h.1M326 36h.1M344 97h.1M404 24h.1M253 119h.1M442 122h.1M517 69h.1M583 49h.1"/>
+  </g>
+  <!-- Long ribbons of cloud with warm lower edges. -->
+  <g style="fill:light-dark(#fff7edba,#d2a4e740)">
+    <path d="M0 95V73q16-5 28 7 14-4 20 6 28-1 30 5l29 4z"/>
+    <path d="M135 126q4-4 18-4 12-11 30-4 15-1 21 4l28 4zM425 115l22-4q11-6 20-3 13-11 31-1 16-3 19 4l25 4z"/>
+    <path d="M509 86l23-5q8-8 25-6 14-21 43-14v25zM16 135l50-5 18 2 21 3z"/>
+  </g>
+  <g fill="none" stroke-linecap="round" style="stroke:light-dark(#fff3d8,#ffc5c9)" opacity=".7">
+    <path d="M43 100h21m8 0h38m399-8h57M393 135h49m14 0h7m-220 16h50m10 0h21m13 10h20m20 2h34" stroke-width="2"/>
+    <path d="M479 120h51m-370 9h29m177 41h18"/>
+  </g>
+  <g fill="none" stroke-linecap="round" stroke="#59598c" stroke-width="1.7" class="day-only">
+    <path d="M225 135q6-1 9 4 2-6 9-7m13-12q5 0 7 3 2-5 8-5m-9 24q4 0 6 3 2-4 6-4"/>
+  </g>
+  <!-- Headlands recede towards the sun. -->
+  <path style="fill:light-dark(#c4a5cf,#78589a)" d="M0 161q46-7 76 1l45-12q43-10 99 11c29 12 62 4 86 12s70 11 97 0q27-12 59-11c32 2 57-34 98-33l40-11v72H0z"/>
+  <path style="fill:light-dark(#968fc8,#554584)" d="M0 141q22 0 54 18l53-5 41 22q45-14 84-3l25 4 22 8H0Zm402 43c48-15 58-9 99-26s65-16 99-23v53Z"/>
+  <path style="fill:light-dark(#727ab4,#37356d)" d="M0 125q24-3 73 31l98 27H0zm478 60 50-14 16-6 28-2 28-15v40Z"/>
+  <rect y="184" width="600" height="52" fill="url(#water)"/>
+  <path fill="url(#glow)" d="M348 184h38l43 52H300Z" opacity=".66"/>
+  <path d="M336 184h54m-39 4h29m-41 3h36m-10 5h31m-56 3h26m-8 6h25m-1 6h14m-70 3h37m-23 8h32m-10 8h44"
+        fill="none" stroke="#fff4c8" stroke-linecap="round" stroke-width="2" opacity=".88"/>
+  <path d="M7 187h232l-36 5 17 2-48 4 23 4-113 7 25 3-107 9zm503 3 90-5v26l-49-4 18-3-72-3 23-5-35-3z"
+        style="fill:light-dark(#7567b1,#313575)" opacity=".4"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M241 187h31m25 0h25m-126 8h68m-9 7h33m-168 5h52m10 0h25m13 11h47m-158 9h37m27 4h29m73-7h9m130-36h39m23 2h19m-82 9h33m22 3h43m-12 15h26m-111 6h17m15 6h46"
+          stroke="#ffedfb" stroke-width="1.6" opacity=".77"/>
+    <path d="M0 220h71m62-7h45m103 3h17m-35 15h31m119-20h15m62 13h40m5-17h33"
+          stroke="#5d6dac" stroke-width="2" opacity=".62"/>
+  </g>
+  <!-- A cottage, tower and lantern on the island. -->
+  <g style="color:light-dark(#4e568c,#2e2b5d);fill:currentColor">
+    <use href="#trees" transform="translate(16 178) scale(1.35)"/>
+    <use href="#trees" transform="translate(77 174) scale(.64)"/>
+    <use href="#trees" transform="translate(162 179) scale(.48)"/>
+    <use href="#trees" transform="translate(569 183) scale(.84)"/>
+    <use href="#trees" transform="translate(543 185) scale(.52)"/>
+  </g>
+  <path fill="url(#shore)" d="M0 163l34 3 24 5 35-5 41-2 8 3 30 10 20 2 12 7 21 3 7 4h-68l-12 4H67l-9 6H0Zm498 27 10-4 18-2 15-5 21 2 29-10 9 1v23h-64l-4-6Z"/>
+  <path style="fill:light-dark(#9287b5,#574579)" d="M51 171l42-5 41-2 8 3 30 10 20 2 12 7-22-3-17 1-19-4-17 1-13-6-20 1-12-3z"/>
+  <g transform="translate(130 165)">
+    <path d="M-30 1v-13l10-7 11 7V1" style="fill:light-dark(#ffe7cb,#e19996)"/>
+    <path fill="#be5156" d="m-35-11 13-11h17l1 11z"/>
+    <path d="M-26-7h4v6h-4zm8 0h4v6h-4z" style="fill:light-dark(#553e6a,#ffe296)"/>
+    <path d="M-11 3l5-48H6l5 48Z" style="fill:light-dark(#fff5de,#ecd1cd)"/>
+    <path d="M-7-34H7l1.2 11H-8.2z" fill="#f6675c"/>
+    <path d="M-11 3l5-48h6L-3 3z" fill="#705684" opacity=".33"/>
+    <g fill="#47385e">
+      <path d="M-2 3v-8a3 3 0 0 1 6 0v8zm2-21h3v5H0zm0-21h3v4H0z"/>
+      <rect x="-9" y="-47" width="18" height="4" rx="1.5"/>
+      <rect x="-6" y="-57" width="12" height="10" rx="1"/>
+    </g>
+    <path d="M-9-56 0-64l9 8z" fill="#ea585b"/>
+    <path d="M0-63v-5m-9 21v-4H9v4" stroke="#513b66" stroke-width="1.3" fill="none"/>
+    <path class="night-only" d="M1-55l160-30v63L1-52Z" fill="url(#beam)"/>
+    <rect x="-3.6" y="-55" width="7.2" height="6" fill="#ffe289"/>
+    <path d="M0-55v6" stroke="#fff8c3" stroke-width="2"/>
+  </g>
+  <path d="M69 170q23-8 45-6 30-3 58 13l-40-8-34 2z" style="fill:light-dark(#f9aa77,#bb6d86)"/>
+  <g style="color:light-dark(#384774,#1e2146);fill:currentColor">
+    <use href="#trees" transform="translate(-16 189) scale(1.65)"/>
+    <use href="#trees" transform="translate(49 181) scale(.89)"/>
+    <use href="#pine" transform="translate(154 172) scale(.7)"/>
+    <path d="M0 187l41-9 19 8 14-6 21 1 20 8 14 1 8 9H0Zm145 10 8-6 13 2 7 4zm63 2 7-4 9 4zm25-7 5-3 6 3zM525 212l18-9 13-2 17-13 27-3v51h-95l-8-9 26 1 18-11z"/>
+    <use href="#trees" transform="translate(564 208) scale(1.38)"/>
+  </g>
+  <!-- The sailboat and its reflection. -->
+  <g transform="translate(454 201)">
+    <path fill="#655594" opacity=".5" d="M-12 4h23l-7 3 9 3H-8l6 3-5 4-4-5 4-4z"/>
+    <path d="M-16-3h32l-5 5h-22zM-2-34h1v31h-1z" fill="#493f77"/>
+    <path d="M0-34Q10-19 12-6H0Z" style="fill:light-dark(#fff8e4,#fbdddc)"/>
+    <path d="M-4-26v20h-10z" fill="#ff9978"/>
+    <path d="M-1-35v5l-8-3z" fill="#f46463"/>
+    <path stroke="white" opacity=".8" d="M-23 2h18M5 2h22"/>
+  </g>
+  <path d="M0 222l24-12 28 7 12-1 27 15 29 5H0Zm478 14 16-6 13 1 12-8h17l20-15 15 2 29-15v41z" style="fill:light-dark(#434375,#1c1c3b)"/>
+  <rect width="600" height="236" filter="url(#grain)" opacity=".095" style="mix-blend-mode:soft-light"/>
+</svg>

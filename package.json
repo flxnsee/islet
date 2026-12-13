@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
+    "setup": "tauri build --bundles msi && powershell.exe -NoProfile -File crates/islet-setup/package.ps1",
     "test": "vitest run"
   },
   "dependencies": {

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Islet Setup</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'" />
+<style>/* style.css */</style>
+</head>
+<body>
+<!-- Symbols shared by the desktop preview and the setup controls. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="files" viewBox="0 0 24 24">
+    <path fill="#ea9328" d="M1 5q0-2 2-2h6l3 3h9q2 0 2 2v10H1z"/>
+    <rect fill="#fff2c4" x="2" y="7" width="20" height="10" rx="1.5"/>
+    <path fill="#ffc541" d="M1 10h22v8q0 3-3 3H4q-3 0-3-3z"/>
+    <path fill="#df921f" d="M10 13h4a1 1 0 0 1 0 2h-4a1 1 0 0 1 0-2"/>
+  </symbol>
+  <symbol id="browser" viewBox="0 0 24 24">
+    <defs><linearGradient id="ocean" x2=".3" y2="1"><stop stop-color="#67d9ff"/><stop offset="1" stop-color="#3379ed"/></linearGradient></defs>
+    <circle fill="url(#ocean)" cx="12" cy="12" r="11.5"/>
+    <circle fill="none" stroke="white" stroke-width="1.4" cx="12" cy="12" r="8.5" opacity=".9"/>
+    <path fill="#ed5674" d="m6 18 4-8 8-4-4 8z"/><path fill="white" d="m6 18 4-8 4 4z"/>
+  </symbol>
+  <symbol id="chat" viewBox="0 0 24 24">
+    <rect fill="#9276eb" width="22" height="22" x="1" y="1" rx="7"/>
+    <path fill="#fff" d="M5 11.5a7 6.5 0 1 1 7 6.5q-1 0-2-.3l-3.7 1 1-2.4Q5 14.5 5 11.5Z"/>
+    <path fill="none" stroke="#9276eb" stroke-linecap="round" stroke-width="1.7" d="M9 11.6h.1m2.9 0h.1m2.9 0h.1"/>
+  </symbol>
+  <symbol id="folder-icon" viewBox="0 0 24 24">
+    <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/>
+  </symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+</svg>
+
+<main class="frame">
+<div class="window" style="--tear: 500px">
+  <div class="desktop">
+    <!-- One coast in daylight and moonlight, drawn in the preview so it scales with the window. -->
+    <!-- landscape.svg -->
+    <div class="titlebar">
+      <svg width="21" height="21" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="7" fill="#10131b"/>
+        <rect x="5" y="12" width="22" height="8" rx="4" fill="#000" stroke="#4f5869"/>
+        <circle cx="23" cy="16" r="2" fill="#5ee38a"/>
+      </svg>
+      <b>Islet Setup</b>
+      <button class="round" id="appearance" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg class="icon day-only" viewBox="0 0 24 24"><path d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/></svg>
+        <svg class="icon night-only" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      </button>
+      <button class="round" id="close" aria-label="Close setup" title="Close setup">
+        <svg class="icon" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg>
+      </button>
+    </div>
+    <div class="line-wrap">
+      <div class="island" role="group" aria-label="Islet preview">
+        <svg class="icon start" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/>
+          <rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>
+        </svg>
+        <div class="apps" aria-hidden="true">
+          <span class="app"><svg><use href="#files"/></svg></span>
+          <span class="app"><svg><use href="#browser"/></svg></span>
+          <svg><use href="#chat"/></svg>
+        </div>
+        <button id="music" aria-pressed="true" aria-label="Daydream playback preview" title="Pause the animation">
+          <svg class="album" viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="24" height="24" fill="#ff9983"/><circle cx="16" cy="10" r="6" fill="#ffe094"/>
+            <path fill="#bd5262" d="M0 9q9 1 18 10l6 5H0Z"/><path fill="#754470" d="M24 11Q8 13 2 24h22Z"/>
+          </svg>
+          Daydream
+          <span class="meter"><i></i><i></i><i></i><i></i></span>
+          <svg class="icon pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg>
+          <svg class="icon play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 5v14l13-7z"/></svg>
+        </button>
+        <div class="activity" hidden>
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+          <span id="capsule"></span>
+        </div>
+        <div class="status">
+          <span>10:24</span>
+          <svg class="icon" viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5 12q7-6 14 0M8 16q4-4 8 0m-4 3.5h.1"/></svg>
+          <svg class="icon" viewBox="0 0 24 24"><rect x="1" y="6" width="19" height="12" rx="3"/><path d="M23 10v4"/><rect x="4" y="9" width="11" height="6" rx="1" fill="currentColor" stroke="none"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="taskbar" aria-hidden="true">
+      <svg viewBox="0 0 16 16" fill="#3285ec"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>
+      <svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <svg><use href="#files"/></svg><svg><use href="#browser"/></svg><svg><use href="#chat"/></svg>
+    </div>
+  </div>
+
+  <div id="welcome">
+    <section>
+      <h1 tabindex="-1">Welcome to Islet<svg viewBox="0 0 32 32" aria-hidden="true">
+        <path fill="#ffbb4f" d="M12 6Q13 16 23 17Q13 18 12 29Q11 18 1 17Q11 16 12 6Z"/>
+        <path fill="#ab8af4" d="M24 0Q25 6 31 7Q25 8 24 14Q23 8 17 7Q23 6 24 0Z"/>
+      </svg></h1>
+      <p>Keep your apps, music and clock at the top of your screen.</p>
+      <div class="options">
+        <label class="option">
+          <span class="tile">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M3 15.5h18M9 9l3 3 3-3"/></svg>
+          </span>
+          <span><b>Auto-hide the Windows taskbar</b><small>Move to the screen edge to see it. Quit Islet to restore it.</small></span>
+          <input type="checkbox" role="switch" id="hide" checked aria-label="Auto-hide the Windows taskbar" />
+        </label>
+        <label class="option">
+          <span class="tile sky">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 3v9M6.5 5.5a8.5 8.5 0 1 0 11 0"/></svg>
+          </span>
+          <span><b>Start with Windows</b><small><span id="login">Open Islet when you sign in.</span></small></span>
+          <input type="checkbox" role="switch" id="startup" aria-label="Start with Windows" />
+        </label>
+      </div>
+    </section>
+    <footer>
+      <button class="location" id="change" title="Change install location">
+        <svg class="icon"><use href="#folder-icon"/></svg>
+        <span>
+          <b>Install location<svg class="icon" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7l-4-4zM14 6l4 4"/></svg></b>
+          <small id="path"></small>
+        </span>
+      </button>
+      <button class="primary" id="install" disabled title="Install for everyone on this PC with administrator permission">
+        <svg class="icon" viewBox="0 0 24 24">
+          <path d="M12 2q4 3 9 3v6q0 7-9 11-9-4-9-11V5q5 0 9-3Z"/>
+          <path fill="currentColor" stroke="none" d="M12 2Q8 5 3 5v6h9v11q9-4 9-11h-9Z"/>
+        </svg>
+        Install Islet
+      </button>
+    </footer>
+  </div>
+  <div id="installing" hidden>
+    <section>
+      <h1 tabindex="-1">Installing Islet</h1>
+      <p id="destination"></p>
+      <div class="detail">
+        <div class="row"><b id="stage" role="status"></b><b id="percent"></b></div>
+        <progress id="progress" max="100" value="0" aria-label="Installation progress"></progress>
+      </div>
+    </section>
+    <footer>
+      <small>Installing for everyone on this PC</small>
+      <button class="quiet" id="cancel">Cancel</button>
+    </footer>
+  </div>
+
+  <div id="failure" hidden>
+    <section>
+      <h1 tabindex="-1">Setup couldn’t finish</h1>
+      <p>Your choices are still here.</p>
+      <div class="tip detail">
+        <span class="tile"><svg class="icon"><use href="#folder-icon"/></svg></span>
+        <div><b>Installation failed</b>
+          <p id="reason"></p>
+        </div>
+      </div>
+    </section>
+    <footer>
+      <button class="quiet" id="back">Back</button>
+      <button class="primary" id="retry">Try again</button>
+    </footer>
+  </div>
+
+  <div id="done" hidden>
+    <section>
+      <h1 tabindex="-1">Islet is ready</h1>
+      <p id="summary" role="status"></p>
+      <div class="tip detail">
+        <span class="tile mint"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg></span>
+        <div><b>After launch, click the clock.</b>
+          <p>Choose Quit Islet from the menu to restore your previous taskbar setting.</p>
+        </div>
+      </div>
+    </section>
+    <footer>
+      <button class="quiet" id="later">Close</button>
+      <button class="primary" id="launch">Launch Islet<svg class="icon"><use href="#arrow"/></svg></button>
+    </footer>
+  </div>
+</div>
+</main>
+
+
+<dialog id="location" aria-labelledby="folder-heading">
+  <form>
+    <h2 id="folder-heading">Install location</h2>
+    <p>Islet installs for everyone on this PC. Windows will ask for administrator permission.</p>
+    <label for="folder">Folder</label>
+    <input id="folder" maxlength="220" spellcheck="false" autocomplete="off" aria-describedby="error" autofocus />
+    <small id="error" role="alert" hidden>Enter a folder on a local drive, such as D:\Apps\Islet.</small>
+    <button type="button" id="default">Use default folder</button>
+    <div class="actions">
+      <button class="quiet" type="button" id="discard">Cancel</button>
+      <button class="primary">Use folder</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="stop" aria-labelledby="stop-heading">
+  <h2 id="stop-heading">Cancel installation?</h2>
+  <p>Windows will undo the installation if it can still be cancelled.</p>
+  <form method="dialog" class="actions">
+    <button class="quiet" value="stop" type="submit">Cancel install</button>
+    <button class="primary" value="continue" autofocus>Keep installing</button>
+  </form>
+</dialog>
+
+<script>/* setup.js */</script>
+</body>
+</html>
