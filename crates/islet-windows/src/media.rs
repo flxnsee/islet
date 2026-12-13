@@ -327,7 +327,12 @@ impl<F: Fn(MediaChange)> Worker<F> {
     /// Reads a snapshot of `session`. Track text and artwork are only read
     /// again when `properties` changed, since that is the expensive part.
     fn read(&mut self, session: &Session, properties: bool) -> windows::core::Result<MediaSession> {
-        if properties || self.track.is_none() {
+        if properties {
+            // If reading it fails, the old track must not stand in for the
+            // new one: it may even be from another app.
+            self.track = None;
+        }
+        if self.track.is_none() {
             let props = session.TryGetMediaPropertiesAsync()?.join()?;
             let track = Track {
                 title: text(props.Title()),
