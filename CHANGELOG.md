@@ -6,11 +6,6 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Fixed
-
-- Switching from one media app to another no longer shows the old app's
-  track under the new one when the new app is slow to name its own.
-
 ## [0.3.0] - 2026-12-13
 
 ### Added
