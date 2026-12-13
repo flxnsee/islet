@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Hidden icons keep up when an app animates its tray icon. Changes less
+  than an eighth of a second apart used to hold back every other one.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added
