@@ -6,11 +6,24 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-13
+
 ### Fixed
 
 - The island hides for fullscreen apps and games again after Explorer
   restarts or crashes. Windows forgets who to tell about them then, so
   the island stayed on top, or stayed hidden if it was hidden before.
+- Hidden icons keep up when an app animates its tray icon. Changes less
+  than an eighth of a second apart used to hold back every other one.
+- Turning "Hidden icons" off and on again quickly in the settings no
+  longer leaves the icons in the state before the last click.
+- A timer or Pomodoro that runs out while the PC sleeps is announced
+  within five seconds of waking it. It used to sit at 0:00 for as long as
+  the timer still had left when the PC went to sleep.
+- Switching from one media app to another no longer shows the old app's
+  track under the new one when the new app is slow to name its own.
+- A check for updates that fails, as when Islet starts before the network
+  is up, is made again after ten minutes instead of six hours.
 
 ## [0.3.0] - 2026-12-13
 
@@ -324,7 +337,8 @@ project uses [Semantic Versioning](https://semver.org/).
   cannot be read is kept as `pins.json.bak` (`islet-core` pins,
   `islet-windows` apps). The `?demo` page starts with two pins.
 
-[Unreleased]: https://github.com/flxnsee/islet/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/flxnsee/islet/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/flxnsee/islet/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/flxnsee/islet/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/flxnsee/islet/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/flxnsee/islet/releases/tag/v0.1.0
