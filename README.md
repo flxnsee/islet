@@ -74,8 +74,8 @@ your screen can get out of the way. From the island you can:
 
 - 🪟 **Switch apps:** see what's running, grouped by app, and switch to,
   minimize or close any window, with live previews.
-- 📌 **Launch apps:** keep your favourites pinned, search your installed
-  apps from Islet's own launcher, and open files you used lately.
+- 📌 **Launch apps:** keep your favourites pinned, press Alt+Space in any
+  window to search your installed apps, and open files you used lately.
 - 🕒 **Glance at status:** the date and time with a calendar, network,
   sound and battery, and your notifications, with a peek at each new one.
 - 🎛️ **Change things:** Wi-Fi and its networks, Bluetooth, airplane mode,
