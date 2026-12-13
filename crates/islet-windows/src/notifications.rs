@@ -137,7 +137,24 @@ pub fn dismiss(id: Option<u32>) -> Result<(), NotificationError> {
     UserNotificationListener::Current()
         .and_then(|listener| match id {
             Some(id) => listener.RemoveNotification(id),
-            None => listener.ClearNotifications(),
+            None => dismiss_all(&listener),
         })
         .map_err(NotificationError::Dismiss)
+}
+
+/// Dismisses the notifications one by one, since `ClearNotifications`
+/// was seen to leave them all in place.
+fn dismiss_all(listener: &UserNotificationListener) -> windows::core::Result<()> {
+    let all = listener
+        .GetNotificationsAsync(NotificationKinds::Toast)?
+        .join()?;
+    // One that cannot be dismissed must not keep the others.
+    let mut result = Ok(());
+    for notification in all {
+        let dismissed = notification
+            .Id()
+            .and_then(|id| listener.RemoveNotification(id));
+        result = result.and(dismissed);
+    }
+    result
 }
