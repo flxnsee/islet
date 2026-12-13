@@ -14,6 +14,11 @@ project uses [Semantic Versioning](https://semver.org/).
   island keep the keys for themselves. "Search apps with Alt+Space" in the
   settings turns it off, and says so when another app has the shortcut.
 
+### Changed
+
+- Hidden icons are smaller, 16 px like in the native taskbar, and sit
+  closer together.
+
 ## [0.3.1] - 2026-12-13
 
 ### Fixed
