@@ -16,6 +16,7 @@ mod privacy;
 mod quick;
 mod settings;
 mod settings_window;
+mod shortcut;
 mod status;
 mod system;
 mod taskbar;
@@ -64,6 +65,7 @@ pub fn run() -> anyhow::Result<()> {
         .manage(privacy::Privacy::default())
         .manage(apps::Apps::default())
         .manage(launcher::Launcher::default())
+        .manage(shortcut::Shortcut::default())
         .manage(status::Status::default())
         .manage(preview::Previews::default())
         .manage(tray_icons::TrayIcons::default())
@@ -86,6 +88,7 @@ pub fn run() -> anyhow::Result<()> {
             preview::set_previews,
             launcher::launcher_apps,
             launcher::launcher_focus,
+            shortcut::shortcut_state,
             status::status_state,
             tray_icons::tray_state,
             tray_icons::tray_click,
@@ -132,6 +135,7 @@ pub fn run() -> anyhow::Result<()> {
             timer::start(app.handle());
             privacy::start(app.handle());
             apps::start(app.handle());
+            shortcut::refresh(app.handle());
             status::start(app.handle());
             autostart::start();
             taskbar::start(app.handle(), &app.state::<settings::Config>());

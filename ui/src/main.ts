@@ -50,6 +50,12 @@ import {
   openSettings,
   watchSettings,
 } from "./settings";
+import {
+  NO_SHORTCUT,
+  applyShortcutPayload,
+  watchShortcut,
+  watchShortcutPress,
+} from "./shortcut";
 import { StartMenu } from "./startMenu";
 import { type StatusPayload, watchStatus } from "./status";
 import { StatusView } from "./statusView";
@@ -198,7 +204,7 @@ if (
     },
   });
   const startMenu = new StartMenu(startButton, dropdown, calls);
-  new LauncherView(startButton, {
+  const launcher = new LauncherView(startButton, {
     dropdown,
     icons,
     loadApps: () => loadInstalled(),
@@ -475,6 +481,17 @@ if (
     followCover();
   }).catch((err: unknown) => {
     console.error("failed to watch windows under the island", err);
+  });
+  let shortcut = NO_SHORTCUT;
+  watchShortcut((payload) => {
+    shortcut = applyShortcutPayload(shortcut, payload);
+    launcher.setShortcut(shortcut.state);
+    tooltip.refresh();
+  }).catch((err: unknown) => {
+    console.error("failed to watch the launcher shortcut", err);
+  });
+  watchShortcutPress(() => launcher.toggle()).catch((err: unknown) => {
+    console.error("failed to listen for the launcher shortcut", err);
   });
   watchApps(showApps).catch((err: unknown) => {
     console.error("failed to watch running apps", err);

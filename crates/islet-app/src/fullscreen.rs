@@ -98,6 +98,12 @@ pub fn refresh(app: &AppHandle) {
     schedule(app, visibility);
 }
 
+/// Whether a fullscreen app hides the island right now.
+pub fn hides_island(app: &AppHandle) -> bool {
+    let visibility = app.state::<Fullscreen>().visibility();
+    wanted(app, visibility) == Visibility::Hidden
+}
+
 /// What the island should do about `visibility` with the settings as they
 /// are now.
 fn wanted(app: &AppHandle, visibility: Visibility) -> Visibility {
@@ -184,6 +190,8 @@ fn apply(app: &AppHandle, visibility: Visibility) {
             own.show_without_focus();
         }
     }
+    // A fullscreen app gets every key, the launcher's shortcut too.
+    crate::shortcut::refresh(app);
 }
 
 /// The native handle cannot cross threads, so look the window up again.

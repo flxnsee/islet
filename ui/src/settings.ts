@@ -28,6 +28,8 @@ export interface Settings {
   theme: ThemeSettings;
   island: { place: Place; slideAway: boolean; hideInFullscreen: boolean };
   show: Record<ShowItem, boolean>;
+  /** Whether Alt+Space opens the launcher. */
+  launcher: { shortcut: boolean };
   /** Whether Islet looks for a newer version by itself. */
   updates: { check: boolean };
 }
@@ -40,6 +42,7 @@ export type SettingsChange =
   | { type: "slideAway"; on: boolean }
   | { type: "hideInFullscreen"; on: boolean }
   | { type: "show"; item: ShowItem; on: boolean }
+  | { type: "shortcut"; on: boolean }
   | { type: "checkUpdates"; on: boolean };
 
 export interface SettingsPayload {
@@ -62,6 +65,7 @@ export const DEFAULT_SETTINGS: Settings = {
     privacy: true,
     notifications: true,
   },
+  launcher: { shortcut: true },
   updates: { check: true },
 };
 
@@ -80,6 +84,8 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, island: { ...settings.island, hideInFullscreen: change.on } };
     case "show":
       return { ...settings, show: { ...settings.show, [change.item]: change.on } };
+    case "shortcut":
+      return { ...settings, launcher: { shortcut: change.on } };
     case "checkUpdates":
       return { ...settings, updates: { check: change.on } };
   }
