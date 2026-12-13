@@ -40,6 +40,8 @@ project uses [Semantic Versioning](https://semver.org/).
   transparent margins of Settings when the window opens.
 - The hidden track title and timer digits no longer block clicks on the
   controls after the hover animation ends.
+- Update checks can confirm the installed version against GitHub when
+  the latest release predates automatic updates and has no manifest.
 
 ## [0.2.0] - 2026-12-11
 
