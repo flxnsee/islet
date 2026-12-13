@@ -9,6 +9,7 @@ images, fonts or other files.
 | Id | In season | What it does |
 |---|---|---|
 | `spring` | March 20 to May 31 | Pink petals fall over a leafy vine, and the daisies beside the clock bloom while music plays. |
+| `autumn` | September 1 to November 30 | Amber and rust leaves drift down, and a leaf beside the clock rustles while music plays. Halloween takes over from October 24 to 31. |
 | `halloween` | October 24 to 31 | Bats flutter on hover, embers rise, and a carved pumpkin glows beside the clock while music plays. |
 | `winter` | December 1 to January 6 | Icy colours, falling and settled snow, and fairy lights while music plays. |
 
