@@ -417,7 +417,10 @@ taskbar does.
    puts the saved setting back and removes `taskbar.json`. The same
    happens in a panic hook, since release builds abort on panic, and on
    `WM_ENDSESSION`, after which Windows closes the process without any
-   other notice.
+   other notice. The taskbar is put back before the tray window goes
+   (see the next section). `SHAppBarMessage` sends to the first window of
+   class `Shell_TrayWnd`, which is the tray window while it runs, and a
+   window that is closing answers `0`, which reads as a visible taskbar.
 4. A crash, a forced kill or a power cut leaves `taskbar.json` behind. The
    next launch then takes the saved setting as the user's own, not the
    auto-hide it finds. With the takeover turned off, that launch only puts
@@ -456,7 +459,9 @@ Islet receives them the same way, without hooking anything.
    position the app uses to place its menu. `AllowSetForegroundWindow`
    lets the app bring its menu or window to the front.
 5. The window dies with Islet, crash or not, and apps then talk to
-   Explorer directly again. The layout of the copied data is not
+   Explorer directly again. Dropping the `TrayHost` waits, up to three
+   seconds, until the window is gone, so whatever looks for the taskbar
+   next finds Explorer's. The layout of the copied data is not
    documented, but it has stayed the same since Windows XP, and Explorer
    receives every message as before.
 
