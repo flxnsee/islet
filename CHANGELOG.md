@@ -47,6 +47,8 @@ project uses [Semantic Versioning](https://semver.org/).
   The second one used to take the first one's auto-hide for your own
   setting. Now they share what the taskbar was, and the last one to quit
   puts it back.
+- Opening the launcher no longer hides the island until Islet restarts
+  when Islet started while a fullscreen app was in front.
 - Quitting Islet puts the Windows taskbar back again. With the tray's
   hidden icons on, the taskbar was asked through Islet's own tray
   window just as it closed, seemed to be visible already, and stayed on

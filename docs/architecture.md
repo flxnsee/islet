@@ -193,7 +193,10 @@ to try every state; its search field is a preview of the app launcher.
    fullscreen, and reports only changes.
 4. `islet-app` hides the window with `SW_HIDE` and shows it again with
    `SW_SHOWNOACTIVATE`, so it never takes focus from a game. Tauri's own
-   `show` would activate it.
+   `show` would activate it. Tauri does not hear about these calls, and
+   it applies its own idea of visibility whenever its window flags
+   change, so an island that started hidden is shown through Tauri once
+   before the launcher changes any of them (see the launcher below).
 5. At startup the shell has not reported anything yet, so `fullscreen_now`
    asks `SHQueryUserNotificationState` and checks whether the window in
    front covers its monitor. The shell never reports an app closing to an
@@ -359,7 +362,10 @@ to try every state; its search field is a preview of the app launcher.
 4. The island window is not focusable, so it never takes the keyboard
    from the app you work in. While the launcher is open, `launcher_focus`
    makes the window focusable and brings it to the front, remembering
-   the window that was in front. When the launcher closes it makes the
+   the window that was in front. If the island started hidden behind a
+   fullscreen app, Tauri still takes it for hidden, so it is first shown
+   through Tauri once (`window::sync_shown`). Otherwise making it focusable
+   would hide it, and bringing it to the front would do nothing. When the launcher closes it makes the
    window unfocusable again. If it closed without starting anything
    (Escape, or the Start button again) while Islet still has the
    keyboard, that window gets the keyboard back. A click on another

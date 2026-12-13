@@ -61,6 +61,15 @@ pub fn launcher_focus(
         if previous.is_none() {
             *previous = foreground_window();
         }
+        // Tauri must know the island is shown before `set_focusable`, or
+        // after a start behind a fullscreen app it hides the island.
+        crate::window::sync_shown(&window).map_err(|err| {
+            tracing::warn!(
+                error = format!("{err:#}"),
+                "the launcher may hide the island"
+            );
+            format!("{err:#}")
+        })?;
         window.set_focusable(true).map_err(|err| err.to_string())?;
         window.set_focus().map_err(|err| {
             tracing::warn!(error = %err, "the launcher could not take focus");

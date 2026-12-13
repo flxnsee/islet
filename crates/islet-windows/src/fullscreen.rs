@@ -144,8 +144,9 @@ impl OwnWindow {
     /// from the app the user is in.
     ///
     /// Tauri's own `show` activates the window once it has been shown
-    /// before. Islet never changes the window's style flags through Tauri
-    /// after startup, so Tauri never reapplies its own idea of visibility.
+    /// before. Tauri does not hear about this call, though, and applies
+    /// its own idea of visibility whenever its window flags change. The
+    /// app tells it the window is shown before it changes any of them.
     pub fn show_without_focus(self) {
         // SAFETY: `self.0` is a valid window of this process. The return
         // value is the previous visibility, not an error.

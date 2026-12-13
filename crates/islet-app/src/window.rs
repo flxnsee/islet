@@ -1,6 +1,8 @@
 //! The island overlay window: placement, first show, and following display
 //! changes, fullscreen apps and windows that reach under the island.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use anyhow::{Context as _, anyhow};
 use islet_core::fullscreen::Visibility;
 use islet_core::layout::{self, LogicalSize, Point, Rect, Size};
@@ -23,6 +25,10 @@ const TOP_MARGIN: f64 = 0.0;
 /// down and `.line` is 44 px tall in `style.css`. A window in front that
 /// reaches above this covers the island.
 const LINE_BOTTOM: f64 = 54.0;
+
+/// Whether the island was shown through Tauri, so Tauri knows it is
+/// visible (see [`sync_shown`]).
+static SHOWN_BY_TAURI: AtomicBool = AtomicBool::new(false);
 
 /// Places the island at the top of the primary monitor, shows it, and
 /// keeps it there when monitors, resolutions or DPI scales change. Hides it
@@ -56,10 +62,45 @@ pub fn show_island(app: &AppHandle) -> anyhow::Result<()> {
         Visibility::Shown
     });
     match visibility {
-        Visibility::Shown => window.show().context("failed to show the island window")?,
+        Visibility::Shown => {
+            window.show().context("failed to show the island window")?;
+            SHOWN_BY_TAURI.store(true, Ordering::Relaxed);
+        }
         Visibility::Hidden => tracing::info!("a fullscreen app is in front, starting hidden"),
     }
     Ok(())
+}
+
+/// Lets Tauri know that the island is shown, before a change that makes
+/// Tauri apply its own window flags again, such as `set_focusable`.
+///
+/// An island that started hidden behind a fullscreen app is shown later
+/// with `ShowWindow` (see `fullscreen.rs`), so Tauri still takes it for
+/// hidden. Applying its flags would then hide the island again, and
+/// `set_focus` would do nothing. Showing it through Tauri once puts that
+/// right. That may activate the window, so call it only when the island
+/// is about to take focus anyway.
+///
+/// # Errors
+///
+/// Returns an error if the window's visibility cannot be read or changed.
+pub fn sync_shown(window: &WebviewWindow) -> anyhow::Result<()> {
+    let visible = window
+        .is_visible()
+        .context("failed to read the island's visibility")?;
+    if needs_sync(SHOWN_BY_TAURI.load(Ordering::Relaxed), visible) {
+        tracing::info!("telling the window library the island is shown");
+        window.show().context("failed to show the island window")?;
+        SHOWN_BY_TAURI.store(true, Ordering::Relaxed);
+    }
+    Ok(())
+}
+
+/// Whether Tauri has to be told the island is shown: it is on screen, but
+/// was never shown through Tauri. An island that is hidden right now stays
+/// hidden.
+fn needs_sync(shown_by_tauri: bool, visible: bool) -> bool {
+    visible && !shown_by_tauri
 }
 
 /// The island window declared in `tauri.conf.json`.
@@ -250,4 +291,23 @@ fn target_monitor(window: &WebviewWindow) -> anyhow::Result<Monitor> {
 pub fn quit(app: AppHandle) {
     tracing::info!("quitting at the user's request");
     app.exit(0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tells_tauri_only_about_an_island_it_did_not_show() {
+        assert!(
+            needs_sync(false, true),
+            "shown with ShowWindow after a fullscreen start"
+        );
+        assert!(!needs_sync(true, true), "shown through Tauri at startup");
+        assert!(
+            !needs_sync(false, false),
+            "still hidden behind a fullscreen app"
+        );
+        assert!(!needs_sync(true, false));
+    }
 }
