@@ -53,9 +53,11 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// Starts or stops receiving the tray's icons, as the settings say. If
 /// they cannot be received, the island keeps working without them.
 pub fn refresh(app: &AppHandle) {
-    let wanted = app.state::<Config>().settings().show.hidden_icons;
     let state = app.state::<TrayIcons>();
     let mut host = lock(&state.host);
+    // Read only once it is this call's turn, so that of two quick changes
+    // the one that ends last does not act on the older setting.
+    let wanted = app.state::<Config>().settings().show.hidden_icons;
     if wanted == host.is_some() {
         return;
     }
