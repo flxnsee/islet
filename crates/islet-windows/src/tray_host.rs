@@ -241,6 +241,9 @@ thread_local! {
     static HOST: RefCell<Option<Host>> = const { RefCell::new(None) };
     /// The broadcast that says the taskbar was created.
     static CREATED: Cell<u32> = const { Cell::new(0) };
+    /// Whether the settle timer runs. It is not started again before it
+    /// fires: an app that animates its icon would put it off forever.
+    static SETTLING: Cell<bool> = const { Cell::new(false) };
 }
 
 fn run(
@@ -405,6 +408,7 @@ unsafe extern "system" fn window_proc(
         WM_TIMER if wparam.0 == SETTLE_TIMER => {
             // SAFETY: stopping the window's own timer.
             let _ = unsafe { KillTimer(Some(window), SETTLE_TIMER) };
+            SETTLING.set(false);
             tell();
             LRESULT(0)
         }
@@ -495,9 +499,10 @@ fn copy_data(
         .and_then(|icon| draw(to_icon(icon)))
         .map(|pixels| pixels.data_url());
     let outcome = shared.icons().apply(&message, image, known);
-    if outcome.changed {
+    if outcome.changed && !SETTLING.get() {
         // SAFETY: a timer of this thread's own window.
-        unsafe { SetTimer(Some(window), SETTLE_TIMER, SETTLE_MS, None) };
+        let started = unsafe { SetTimer(Some(window), SETTLE_TIMER, SETTLE_MS, None) };
+        SETTLING.set(started != 0);
     }
     Some(LRESULT(isize::from(outcome.accepted || known)))
 }
