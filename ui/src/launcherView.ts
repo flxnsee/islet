@@ -3,6 +3,7 @@ import { fillAppArt } from "./appsView";
 import type { Dropdown } from "./dropdown";
 import { icon } from "./icons";
 import { type InstalledApp, moveSelection, searchApps } from "./launcher";
+import { SHORTCUT, type ShortcutState, startTip } from "./shortcut";
 
 /** Key the launcher opens the dropdown with. */
 export const LAUNCHER = "launcher";
@@ -40,6 +41,8 @@ function element<K extends keyof HTMLElementTagNameMap>(
  * search over the installed apps, with a way to Windows' tools and the
  * power buttons.
  *
+ * Alt+Space opens it from any window, and closes it again.
+ *
  * The launcher is the one part of the island that takes the keyboard, so
  * you can type right away. Arrow keys move through the results, Enter
  * starts one, and Escape closes the launcher and gives the keyboard back
@@ -65,7 +68,7 @@ export class LauncherView {
   constructor(button: HTMLElement, options: LauncherOptions) {
     this.button = button;
     this.options = options;
-    button.dataset.tip = "Search apps";
+    button.dataset.tip = startTip("off");
     button.setAttribute("aria-label", "Search apps");
     button.setAttribute("aria-haspopup", "dialog");
     button.innerHTML = icon("start");
@@ -81,6 +84,16 @@ export class LauncherView {
   /** Whether the launcher is open. */
   get isOpen(): boolean {
     return this.options.dropdown.key === LAUNCHER;
+  }
+
+  /** Names the shortcut in the tooltip while it works. */
+  setShortcut(state: ShortcutState): void {
+    this.button.dataset.tip = startTip(state);
+    if (state === "on") {
+      this.button.setAttribute("aria-keyshortcuts", SHORTCUT);
+    } else {
+      this.button.removeAttribute("aria-keyshortcuts");
+    }
   }
 
   /** Opens the launcher, or closes it if it is open. */
