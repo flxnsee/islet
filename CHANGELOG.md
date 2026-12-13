@@ -6,6 +6,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A timer or Pomodoro that runs out while the PC sleeps is announced
+  within five seconds of waking it. It used to sit at 0:00 for as long as
+  the timer still had left when the PC went to sleep.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

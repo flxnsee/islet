@@ -10,13 +10,14 @@
 //! arrive out of order.
 //!
 //! The UI counts the seconds itself; Rust only wakes when a period runs
-//! out. A worker thread sleeps until the timer's next deadline, or without
-//! a timeout while the timer is idle, paused or a stopwatch, so an idle
-//! timer costs nothing.
+//! out. A worker thread sleeps until the timer's next deadline, looking
+//! again every few seconds because such a wait stands still while the PC
+//! sleeps. It sleeps without a timeout while the timer is idle, paused or a
+//! stopwatch, so an idle timer costs nothing.
 
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use islet_core::timer::{Timer, TimerAlert, TimerChange, TimerCommand, TimerView};
 use serde::Serialize;
@@ -24,6 +25,11 @@ use tauri::{AppHandle, Emitter as _, Manager as _, State};
 
 /// Name of the event that carries a [`TimerPayload`] to the UI.
 pub const TIMER_CHANGED: &str = "timer-changed";
+
+/// The longest the worker waits before it looks at the timer again. Windows
+/// does not count the time the PC sleeps towards a wait, but the timer does,
+/// so this is the latest a timer that ran out meanwhile is announced.
+const LONGEST_WAIT: Duration = Duration::from_secs(5);
 
 /// What the UI receives about the timer.
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -95,7 +101,7 @@ impl Timers {
             current = match current.timer.next_deadline(now) {
                 Some(wait) => {
                     self.changed
-                        .wait_timeout(current, wait)
+                        .wait_timeout(current, wait.min(LONGEST_WAIT))
                         .unwrap_or_else(PoisonError::into_inner)
                         .0
                 }
