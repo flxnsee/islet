@@ -30,6 +30,8 @@ pub mod frame;
 #[cfg(windows)]
 pub mod fullscreen;
 #[cfg(windows)]
+pub mod hotkey;
+#[cfg(windows)]
 pub mod language;
 #[cfg(windows)]
 pub mod launcher;
