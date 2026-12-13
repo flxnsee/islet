@@ -6,6 +6,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### Added
 
 - Islet Setup bundles the MSI in a single Windows executable. Preview
@@ -42,6 +44,10 @@ project uses [Semantic Versioning](https://semver.org/).
   controls after the hover animation ends.
 - Update checks can confirm the installed version against GitHub when
   the latest release predates automatic updates and has no manifest.
+- Quitting Islet puts the Windows taskbar back again. With the tray's
+  hidden icons on, the taskbar was asked through Islet's own tray
+  window just as it closed, seemed to be visible already, and stayed on
+  auto-hide.
 - Two builds of Islet running at once, such as an installed one and a
   development build, no longer leave the Windows taskbar on auto-hide.
   The second one used to take the first one's auto-hide for your own
@@ -49,10 +55,6 @@ project uses [Semantic Versioning](https://semver.org/).
   puts it back.
 - Opening the launcher no longer hides the island until Islet restarts
   when Islet started while a fullscreen app was in front.
-- Quitting Islet puts the Windows taskbar back again. With the tray's
-  hidden icons on, the taskbar was asked through Islet's own tray
-  window just as it closed, seemed to be visible already, and stayed on
-  auto-hide.
 
 ### Security
 
@@ -316,6 +318,7 @@ project uses [Semantic Versioning](https://semver.org/).
   cannot be read is kept as `pins.json.bak` (`islet-core` pins,
   `islet-windows` apps). The `?demo` page starts with two pins.
 
-[Unreleased]: https://github.com/flxnsee/islet/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/flxnsee/islet/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/flxnsee/islet/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/flxnsee/islet/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/flxnsee/islet/releases/tag/v0.1.0
