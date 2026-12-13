@@ -77,7 +77,12 @@ pub fn refresh(app: &AppHandle) {
     }
 }
 
-/// Leaves the icons to Windows again, before Islet exits.
+/// Leaves the icons to Windows again, before Islet exits. Returns once the
+/// tray window is gone.
+///
+/// While the tray window runs, it is the first window of the taskbar's
+/// class, so `SHAppBarMessage` reaches the taskbar through it. Put the
+/// taskbar back before this, while that still works.
 pub fn end(app: &AppHandle) {
     *lock(&app.state::<TrayIcons>().host) = None;
 }

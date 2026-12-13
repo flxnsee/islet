@@ -17,7 +17,7 @@
 //! they hear the `TaskbarCreated` broadcast, the documented way to ask.
 
 use std::cell::{Cell, RefCell};
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -63,6 +63,10 @@ const COPY_PLACE: usize = 3;
 /// How long the taskbar may take to answer before its answer is not
 /// waited for any more. The app that sent the message waits as well.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// How long dropping the host waits for its window to go. Longer than
+/// [`ANSWER_TIMEOUT`], so a message still being passed on can finish.
+const STOP_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// How often the window's place in front is checked.
 const CHECK_MS: u32 = 1000;
@@ -112,10 +116,16 @@ impl Shared {
 
 /// Receives the tray's icons. Dropping it removes the window, and apps
 /// talk to the taskbar directly again.
+///
+/// The drop waits until the window is gone. Until then `FindWindow`, and
+/// with it `SHAppBarMessage`, still finds this window first, but its thread
+/// no longer answers, so the taskbar would seem to answer `0`.
 #[derive(Debug)]
 pub struct TrayHost {
     shared: Arc<Shared>,
     thread: u32,
+    /// Disconnects once the thread has removed the window and ended.
+    stopped: Receiver<()>,
 }
 
 impl TrayHost {
@@ -128,13 +138,22 @@ impl TrayHost {
     pub fn start(on_change: impl Fn(Vec<TrayIcon>) + Send + 'static) -> Result<Self, TrayError> {
         let shared = Arc::new(Shared::default());
         let (ready_tx, ready_rx) = mpsc::channel();
+        let (stopped_tx, stopped) = mpsc::channel::<()>();
         let worker = Arc::clone(&shared);
         thread::Builder::new()
             .name("islet-tray".to_owned())
-            .spawn(move || run(&ready_tx, worker, Box::new(on_change)))
+            .spawn(move || {
+                run(&ready_tx, worker, Box::new(on_change));
+                // `run` destroyed the window before it returned.
+                drop(stopped_tx);
+            })
             .map_err(TrayError::Thread)?;
         let thread = ready_rx.recv().map_err(|_| TrayError::Stopped)??;
-        Ok(Self { shared, thread })
+        Ok(Self {
+            shared,
+            thread,
+            stopped,
+        })
     }
 
     /// Tells the app of icon `id` that the user clicked it. The pointer
@@ -180,8 +199,15 @@ impl TrayHost {
 impl Drop for TrayHost {
     fn drop(&mut self) {
         // SAFETY: ends the message loop of the host's own thread.
-        unsafe {
-            let _ = PostThreadMessageW(self.thread, WM_QUIT, WPARAM(0), LPARAM(0));
+        let posted =
+            unsafe { PostThreadMessageW(self.thread, WM_QUIT, WPARAM(0), LPARAM(0)) }.is_ok();
+        if !posted {
+            // The thread is already gone, and its window with it.
+            return;
+        }
+        // Whoever looks for the taskbar next must find the real one.
+        if let Err(RecvTimeoutError::Timeout) = self.stopped.recv_timeout(STOP_TIMEOUT) {
+            tracing::warn!("the tray window is slow to go");
         }
     }
 }

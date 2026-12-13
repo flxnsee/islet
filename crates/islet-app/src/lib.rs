@@ -145,8 +145,10 @@ pub fn run() -> anyhow::Result<()> {
         .context("failed to build the tauri application")?
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                tray_icons::end(app);
+                // The taskbar first, while the tray window still passes
+                // the taskbar's messages on (see `tray_icons::end`).
                 taskbar::end();
+                tray_icons::end(app);
             }
         });
     Ok(())

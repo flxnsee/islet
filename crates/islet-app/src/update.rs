@@ -216,8 +216,8 @@ fn updater(app: &AppHandle) -> Result<Updater, String> {
             // Islet quits for the installer without a `RunEvent::Exit`, so
             // undo what it changed in Windows here, as on any way out.
             tracing::info!("quitting for the installer");
-            crate::tray_icons::end(&handle);
             crate::taskbar::end();
+            crate::tray_icons::end(&handle);
             handle.cleanup_before_exit();
         })
         .build()
