@@ -28,3 +28,6 @@ jobs:
             If you would like to fix it yourself, just say so here.
             [CONTRIBUTING.md](https://github.com/flxnsee/islet/blob/main/CONTRIBUTING.md)
             explains how to get set up.
+          # The action fails without one, though this workflow never runs
+          # for pull requests.
+          pr_message: Thanks for your first pull request in Islet!
