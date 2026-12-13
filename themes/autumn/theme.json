@@ -1,0 +1,9 @@
+{
+  "id": "autumn",
+  "name": "Autumn",
+  "version": "1.0.0",
+  "schedule": { "from": "09-01", "to": "11-30" },
+  "styles": "style.css",
+  "particles": { "type": "leaves", "density": 0.4 },
+  "reactions": { "mediaPlaying": "leaves-rustle" }
+}

@@ -8,6 +8,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Autumn runs from September 1 to November 30. Amber and rust leaves fall
+  over the island, and a leaf beside the clock rustles while music plays.
+  Halloween still takes over from October 24 to 31.
 - Alt+Space opens the launcher from any window, so an app can be found and
   started without the mouse. The same keys or Escape close it and go back
   to the window you were in. Fullscreen apps and games that hide the

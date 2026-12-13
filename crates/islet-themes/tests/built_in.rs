@@ -39,15 +39,16 @@ fn the_seasons_have_their_themes() {
     for day in ["03-20", "04-12", "05-31"] {
         assert_eq!(on(day), Some("spring"), "{day}");
     }
+    for day in ["09-01", "10-01", "10-23", "11-01", "11-30"] {
+        assert_eq!(on(day), Some("autumn"), "{day}");
+    }
     for day in ["10-24", "10-28", "10-31"] {
         assert_eq!(on(day), Some("halloween"), "{day}");
     }
     for day in ["12-01", "12-25", "01-01", "01-06"] {
         assert_eq!(on(day), Some("winter"), "{day}");
     }
-    for day in [
-        "01-07", "03-19", "06-01", "07-15", "10-23", "11-01", "11-30",
-    ] {
+    for day in ["01-07", "03-19", "06-01", "07-15", "08-31"] {
         assert_eq!(on(day), None, "{day}");
     }
 }
@@ -58,6 +59,7 @@ fn built_ins_have_particles_and_react_to_music() {
         ("spring", ParticleKind::Petals),
         ("winter", ParticleKind::Snow),
         ("halloween", ParticleKind::Embers),
+        ("autumn", ParticleKind::Leaves),
     ] {
         let pack = ThemePack::load(&folder().join(id)).expect("pack");
         let particles = pack.manifest.particles.expect("particles");
