@@ -219,8 +219,10 @@ to try every state; its search field is a preview of the app launcher.
    applies a start, pause, resume, skip or stop, emits `timer-changed`,
    and wakes the worker thread. The worker sleeps until the next deadline,
    or with no timeout while the timer is idle, paused or a stopwatch, then
-   ends the countdown or starts the next Pomodoro phase with an alert. A
-   phase missed while the PC slept is followed by just one new phase.
+   ends the countdown or starts the next Pomodoro phase with an alert.
+   Windows does not count the time the PC sleeps towards such a wait, so
+   it lasts five seconds at most before the worker looks again. A phase
+   missed while the PC slept is followed by just one new phase.
 3. Rust never sends a change per second. Each payload carries the time
    counted so far, and the UI counts on from when it arrived, redrawing
    only when the shown second changes.
