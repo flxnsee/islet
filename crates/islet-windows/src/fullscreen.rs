@@ -9,6 +9,9 @@
 //! arrives at the window procedure, so the window is subclassed like in
 //! `display.rs`. There is no polling and no hook, so this costs nothing
 //! while idle.
+//!
+//! The registration lives in Explorer and goes away with it. When Explorer
+//! restarts it broadcasts `TaskbarCreated`, and the window registers again.
 
 use islet_core::fullscreen::{self, Foreground};
 use islet_core::layout::{Point, Rect, Size};
@@ -39,6 +42,18 @@ pub struct FullscreenReport {
     pub foreground: Foreground,
 }
 
+/// What the fullscreen watcher tells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FullscreenEvent {
+    /// The shell reported a fullscreen app opening or closing.
+    Reported(FullscreenReport),
+    /// Explorer restarted and forgot the window, which has registered
+    /// again. This is what is in front now. The shell only reports a
+    /// fullscreen app closing to appbars that saw it open, so one that is
+    /// open now closes without a report.
+    Restarted(FullscreenReport),
+}
+
 /// Errors from watching fullscreen apps.
 #[derive(Debug, thiserror::Error)]
 pub enum FullscreenWatchError {
@@ -54,18 +69,22 @@ pub enum FullscreenWatchError {
 
 struct Watch {
     message: u32,
-    on_report: Box<dyn Fn(FullscreenReport)>,
+    /// The broadcast that says Explorer restarted, or 0 if Windows did not
+    /// name it. No message a window handles has that number.
+    taskbar_created: u32,
+    on_event: Box<dyn Fn(FullscreenEvent)>,
 }
 
 /// Identifies this subclass among any others on the same window.
 const SUBCLASS_ID: usize = 0x4953_4C46;
 
 impl OwnWindow {
-    /// Calls `on_report` on the window's thread whenever a fullscreen app
-    /// opens or closes on the window's monitor, until the window is
-    /// destroyed. Can be called once per window.
+    /// Calls `on_event` on the window's thread whenever a fullscreen app
+    /// opens or closes on the window's monitor, and after Explorer
+    /// restarted, until the window is destroyed. Can be called once per
+    /// window.
     ///
-    /// Must be called on the thread that created the window. `on_report`
+    /// Must be called on the thread that created the window. `on_event`
     /// runs inside the window procedure, so it should only schedule work
     /// rather than show or hide the window itself.
     ///
@@ -75,7 +94,7 @@ impl OwnWindow {
     /// subclassed or registered with the shell.
     pub fn watch_fullscreen(
         self,
-        on_report: impl Fn(FullscreenReport) + 'static,
+        on_event: impl Fn(FullscreenEvent) + 'static,
     ) -> Result<(), FullscreenWatchError> {
         // SAFETY: `self.0` is a valid window of this process (see
         // `OwnWindow::from_raw`).
@@ -84,7 +103,16 @@ impl OwnWindow {
         if watched {
             return Err(FullscreenWatchError::AlreadyWatching);
         }
+        self.follow_fullscreen(on_event)
+    }
 
+    /// The part of [`Self::watch_fullscreen`] that the unit test can run:
+    /// `GetWindowSubclass` needs version 6 of the common controls, which
+    /// only an app with a manifest gets.
+    fn follow_fullscreen(
+        self,
+        on_event: impl Fn(FullscreenEvent) + 'static,
+    ) -> Result<(), FullscreenWatchError> {
         // A registered message cannot collide with the messages Tauri and
         // the webview use for themselves.
         // SAFETY: the name is a valid, null-terminated wide string.
@@ -92,10 +120,13 @@ impl OwnWindow {
         if message == 0 {
             return Err(FullscreenWatchError::Message);
         }
+        // SAFETY: as above.
+        let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
 
         let data = Box::into_raw(Box::new(Watch {
             message,
-            on_report: Box::new(on_report),
+            taskbar_created,
+            on_event: Box::new(on_event),
         }));
         // SAFETY: as above. `data` stays valid until the subclass is removed
         // in `WM_NCDESTROY`, which frees it.
@@ -109,11 +140,7 @@ impl OwnWindow {
             return Err(FullscreenWatchError::Subclass);
         }
 
-        let mut appbar = appbar_data(self.0);
-        appbar.uCallbackMessage = message;
-        // SAFETY: `appbar` is a fully initialized `APPBARDATA` for a window
-        // of this process.
-        if unsafe { SHAppBarMessage(ABM_NEW, &raw mut appbar) } == 0 {
+        if !register(self.0, message) {
             // SAFETY: the subclass was installed above on this thread, and
             // nothing else holds `data` once it is removed.
             unsafe {
@@ -158,6 +185,17 @@ impl OwnWindow {
         // SAFETY: as in `show_without_focus`.
         let _ = unsafe { ShowWindow(self.0, SW_HIDE) };
     }
+}
+
+/// Registers `hwnd` as an appbar that gets its notifications as `message`.
+/// Returns `false` if the shell refuses, which it also does for a window it
+/// already knows.
+fn register(hwnd: HWND, message: u32) -> bool {
+    let mut appbar = appbar_data(hwnd);
+    appbar.uCallbackMessage = message;
+    // SAFETY: `appbar` is a fully initialized `APPBARDATA` for a window of
+    // this process.
+    unsafe { SHAppBarMessage(ABM_NEW, &raw mut appbar) != 0 }
 }
 
 fn appbar_data(hwnd: HWND) -> APPBARDATA {
@@ -266,13 +304,84 @@ unsafe extern "system" fn subclass_proc(
             // The report can come while another window is briefly in
             // front, such as the island giving the keyboard back to the
             // desktop. Only a window that covers its monitor counts.
-            (watch.on_report)(FullscreenReport {
+            (watch.on_event)(FullscreenEvent::Reported(FullscreenReport {
                 fullscreen: lparam.0 != 0 && covers_its_monitor(front),
                 foreground: foreground(hwnd, front),
-            });
+            }));
         }
         return LRESULT(0);
     }
+    // Other programs send this broadcast too, Islet's own tray window among
+    // them. The shell still knows the window then and refuses it.
+    if msg != 0 && msg == watch.taskbar_created && register(hwnd, watch.message) {
+        (watch.on_event)(FullscreenEvent::Restarted(OwnWindow(hwnd).fullscreen_now()));
+    }
+    // Others watch for the broadcast on this window as well.
     // SAFETY: forwarding the message the system just gave us.
     unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, SendMessageW, WS_POPUP,
+    };
+
+    use super::*;
+
+    /// The shell holds the registration, so this needs one to be running.
+    /// Without it the test has nothing to check.
+    #[test]
+    fn registers_again_after_explorer_restarts() {
+        // SAFETY: this thread creates, uses and destroys a private hidden
+        // window with a system class.
+        unsafe {
+            let hwnd = CreateWindowExW(
+                Default::default(),
+                w!("STATIC"),
+                None,
+                WS_POPUP,
+                0,
+                0,
+                1,
+                1,
+                None,
+                None,
+                None,
+                None,
+            )
+            .expect("window");
+            let events = Rc::new(RefCell::new(Vec::new()));
+            let seen = Rc::clone(&events);
+            let watched =
+                OwnWindow(hwnd).follow_fullscreen(move |event| seen.borrow_mut().push(event));
+            if matches!(watched, Err(FullscreenWatchError::Register)) {
+                let _ = DestroyWindow(hwnd);
+                return;
+            }
+            watched.expect("watch");
+            let created = RegisterWindowMessageW(w!("TaskbarCreated"));
+
+            // Another program's broadcast: the shell still knows the window.
+            SendMessageW(hwnd, created, None, None);
+            assert!(events.borrow().is_empty());
+
+            // A new Explorer has never heard of the window.
+            let mut appbar = appbar_data(hwnd);
+            SHAppBarMessage(ABM_REMOVE, &raw mut appbar);
+            SendMessageW(hwnd, created, None, None);
+            assert!(matches!(
+                events.borrow().as_slice(),
+                [FullscreenEvent::Restarted(_)]
+            ));
+
+            // Registered again, so the next broadcast changes nothing.
+            SendMessageW(hwnd, created, None, None);
+            assert_eq!(events.borrow().len(), 1);
+            DestroyWindow(hwnd).expect("destroy");
+        }
+    }
 }

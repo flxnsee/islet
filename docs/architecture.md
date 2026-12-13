@@ -203,6 +203,11 @@ to try every state; its search field is a preview of the app launcher.
    appbar registered after that app opened, so an island that starts hidden
    checks again once a second until the app leaves or the shell sends its
    first report.
+6. Explorer keeps the list of appbars, so a restart of Explorer loses it.
+   It broadcasts `TaskbarCreated` when it is back, and the window registers
+   again and looks at what is in front, as at startup. Other programs send
+   the same broadcast, Islet's own tray window among them; the shell then
+   still knows the window, refuses it, and nothing else happens.
 
 ## How timers work
 
