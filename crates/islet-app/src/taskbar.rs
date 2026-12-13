@@ -6,6 +6,11 @@
 //! The setting `taskbar.takeOver` turns this off, also while Islet runs.
 //! With it off, Islet leaves the taskbar alone, and only puts back what an
 //! earlier run could not.
+//!
+//! Other Islets in the session, such as a second build with a config
+//! folder of its own, share the takeover (see
+//! `islet_windows::taskbar_share`): a later one keeps the state the first
+//! one found, and only the last one to let go puts the taskbar back.
 
 use std::path::Path;
 use std::sync::{Mutex, PoisonError, TryLockError};
@@ -13,6 +18,7 @@ use std::thread;
 
 use islet_core::taskbar::{self, Startup, TaskbarState, TaskbarStore};
 use islet_windows::taskbar::{self as native, TaskbarEvent};
+use islet_windows::taskbar_share::{TakeoverHold, TakeoverLock};
 use tauri::AppHandle;
 
 use crate::settings::Config;
@@ -26,6 +32,9 @@ struct Takeover {
     /// The user's own taskbar state, put back at the end.
     original: TaskbarState,
     store: TaskbarStore,
+    /// Tells other Islets that this one holds the taskbar, or `None` if
+    /// the takeover could not be shared.
+    hold: Option<TakeoverHold>,
 }
 
 /// Whether the taskbar is taken over and whether it should be: one
@@ -125,6 +134,9 @@ fn begin(control: &mut Control) {
         );
         Some(TaskbarState::FALLBACK)
     });
+    // Held until the decision is carried out, so another Islet cannot
+    // decide from a state that is about to change.
+    let session = lock_session();
     let current = match native::state() {
         Ok(current) => current,
         Err(err) => {
@@ -132,8 +144,12 @@ fn begin(control: &mut Control) {
             return;
         }
     };
+    let holder = session.as_ref().and_then(TakeoverLock::holder);
+    if let Some(holder) = holder {
+        tracing::info!(original = ?holder, "another islet holds the taskbar");
+    }
 
-    match taskbar::startup(control.take_over, saved, current) {
+    match taskbar::startup(control.take_over, saved, current, holder) {
         Startup::TakeOver {
             original,
             save,
@@ -143,11 +159,21 @@ fn begin(control: &mut Control) {
                 tracing::warn!(error = %err, "the taskbar is left as it is");
                 return;
             }
+            let hold = session.as_ref().and_then(|session| {
+                session
+                    .hold(original)
+                    .inspect_err(|err| tracing::warn!(error = %err, "the takeover is not shared"))
+                    .ok()
+            });
             if apply && let Err(err) = native::set_state(TaskbarState::TAKEN_OVER) {
                 tracing::warn!(error = %err, "failed to auto-hide the taskbar");
             }
             tracing::info!(?original, "took over the taskbar");
-            control.active = Some(Takeover { original, store });
+            control.active = Some(Takeover {
+                original,
+                store,
+                hold,
+            });
         }
         Startup::Restore { to } => {
             if let Some(to) = to
@@ -157,7 +183,11 @@ fn begin(control: &mut Control) {
                 tracing::warn!(error = %err, "failed to put the taskbar back");
                 return;
             }
-            tracing::info!("put back the taskbar an earlier run left auto-hidden");
+            if holder.is_some() {
+                tracing::info!("left the taskbar to the islet that holds it");
+            } else {
+                tracing::info!("put back the taskbar an earlier run left auto-hidden");
+            }
             clear(&store);
         }
         Startup::Leave => tracing::info!("taskbar takeover is turned off"),
@@ -171,24 +201,47 @@ fn end_with(control: &mut Control) {
 
 /// Ends the takeover, if there is one.
 fn release(control: &mut Control) {
-    let Some(takeover) = control.active.take() else {
+    let Some(Takeover {
+        original,
+        store,
+        hold,
+    }) = control.active.take()
+    else {
         return;
     };
-    let restored =
-        native::state().and_then(
-            |current| match taskbar::restore_to(takeover.original, current) {
-                Some(to) => native::set_state(to),
-                None => Ok(()),
-            },
-        );
+    // Held until the taskbar is back, so an Islet that starts meanwhile
+    // does not take the auto-hide for the user's own setting.
+    let session = lock_session();
+    drop(hold);
+    let others_hold = session
+        .as_ref()
+        .is_some_and(|session| session.holder().is_some());
+    let restored = native::state().and_then(|current| {
+        match taskbar::release_to(original, current, others_hold) {
+            Some(to) => native::set_state(to),
+            None => Ok(()),
+        }
+    });
     match restored {
+        Ok(()) if others_hold => {
+            tracing::info!("another islet still holds the taskbar and puts it back");
+            clear(&store);
+        }
         Ok(()) => {
             tracing::info!("put the taskbar back");
-            clear(&takeover.store);
+            clear(&store);
         }
         // The saved state stays, so the next launch puts it back.
         Err(err) => tracing::warn!(error = %err, "failed to put the taskbar back"),
     }
+}
+
+/// Waits for other Islets that are deciding about the taskbar. Without
+/// the lock, Islet decides alone, as if no other one ran.
+fn lock_session() -> Option<TakeoverLock> {
+    TakeoverLock::acquire()
+        .inspect_err(|err| tracing::warn!(error = %err, "deciding without the other islets"))
+        .ok()
 }
 
 fn clear(store: &TaskbarStore) {
