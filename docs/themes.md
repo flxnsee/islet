@@ -98,7 +98,7 @@ harvest/
 | `version` | yes | The theme's own version, `major.minor.patch`. |
 | `schedule` | no | When the theme is in season: `from` and `to` are days of the year written `MM-DD`, both included. A range whose end comes before its start runs across the new year, so `12-01` to `01-06` covers December and the first days of January. A theme without a schedule is only used when picked by hand. |
 | `styles` | no | The theme's stylesheet, a `.css` file in the pack. |
-| `particles` | no | Choose `snow`, `confetti`, `petals`, `leaves` or `embers` for `type` and a `density` from 0 to 1. |
+| `particles` | no | Choose `snow`, `confetti`, `petals`, `leaves` or `embers` for `type` and a `density` from 0 to 1. `colors` is optional (see below). |
 | `assets` | no | Other files the theme uses, such as animations, at most 32. Images and fonts the stylesheet points to need not be listed. |
 | `reactions` | no | A reaction name for each activity the theme reacts to (see below). |
 
@@ -118,8 +118,26 @@ when the last particles leave. Turning off animations in Windows also turns
 off particles.
 
 `density` is how many there are for the line's width. Around `0.4` is
-calm; `0` shows none. Each type has its own colours for light and for dark
-mode.
+calm; `0` shows none.
+
+Each type has its own colours for light and for dark mode. `colors` replaces
+them, such as with blue and yellow confetti:
+
+```json
+"particles": {
+  "type": "confetti",
+  "density": 0.4,
+  "colors": {
+    "light": ["#0057b7", "#ffd700"],
+    "dark": ["#4d9bff", "#ffe14d"]
+  }
+}
+```
+
+Write every colour as `#rrggbb`. List 1 to 8 for each mode, and as many for
+`dark` as for `light`: a particle keeps its place in the list when Windows
+changes modes. Each particle picks one of the colours at random, so listing
+one twice makes it more common.
 
 ## The stylesheet
 

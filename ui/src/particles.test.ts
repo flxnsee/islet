@@ -4,6 +4,7 @@ import {
   PARTICLE_STYLES,
   ParticleField,
   particleAlpha,
+  particleStyle,
   particleX,
 } from "./particles";
 import type { ParticleKind } from "./theme";
@@ -23,7 +24,7 @@ function seeded(seed = 1): () => number {
 }
 
 function field(kind: ParticleKind = "snow", density = 0.4): ParticleField {
-  const made = new ParticleField(kind, density, seeded());
+  const made = new ParticleField({ type: kind, density }, seeded());
   made.setSize(WIDTH, HEIGHT);
   return made;
 }
@@ -40,7 +41,30 @@ describe("PARTICLE_STYLES", () => {
   });
 });
 
+describe("particleStyle", () => {
+  it.each(KINDS)("keeps the colours of %s when the theme has none", (kind) => {
+    expect(particleStyle({ type: kind, density: 0.4 })).toEqual(PARTICLE_STYLES[kind]);
+  });
+
+  it("uses the theme's colours and leaves the rest alone", () => {
+    const colors = { light: ["#0057b7", "#ffd700"], dark: ["#4d9bff", "#ffe14d"] };
+    const style = particleStyle({ type: "confetti", density: 0.4, colors });
+    expect(style).toEqual({ ...PARTICLE_STYLES.confetti, ...colors });
+    expect(PARTICLE_STYLES.confetti.light).not.toEqual(colors.light);
+  });
+});
+
 describe("ParticleField", () => {
+  it.each([1, 2, 8])("spreads its particles over the theme's %i colours", (count) => {
+    const list = Array.from({ length: count }, (_, i) => `#00000${i}`);
+    const colors = { light: list, dark: list };
+    const confetti = new ParticleField({ type: "confetti", density: 1, colors }, seeded());
+    confetti.setSize(WIDTH, HEIGHT);
+    run(confetti, 5, true);
+    const used = new Set(confetti.particles.map(({ tone }) => confetti.style.light[tone]));
+    expect([...used].sort()).toEqual(list);
+  });
+
   it("has nothing to move until it falls", () => {
     const snow = field();
     expect(snow.step(FRAME, false)).toBe(false);
