@@ -19,6 +19,11 @@ project uses [Semantic Versioning](https://semver.org/).
 - Hidden icons are smaller, 16 px like in the native taskbar, and sit
   closer together.
 
+### Fixed
+
+- "Clear all" under the calendar clears the notifications. They used to
+  come back right away.
+
 ## [0.3.1] - 2026-12-13
 
 ### Fixed
