@@ -1765,6 +1765,8 @@ dependencies = [
  "islet-core",
  "islet-themes",
  "islet-windows",
+ "reqwest",
+ "semver",
  "serde",
  "serde_json",
  "tauri",

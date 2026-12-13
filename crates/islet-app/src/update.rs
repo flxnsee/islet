@@ -1,7 +1,7 @@
 //! Updating Islet in place, so nobody has to download it again for every
 //! release.
 //!
-//! Every release on GitHub carries `latest.json`, which names the newest
+//! Releases since the updater was added carry `latest.json`, which names the newest
 //! version and where its installer is, with a signature made with the
 //! release key. The public half of that key is in `tauri.conf.json`, so
 //! only an installer the release workflow signed is ever run.
@@ -20,7 +20,8 @@ use std::thread;
 use std::time::{Duration, SystemTime};
 
 use islet_core::update::{self, UpdateState};
-use serde::Serialize;
+use semver::Version;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter as _, Manager as _, State};
 use tauri_plugin_updater::{Update, Updater, UpdaterExt as _};
 
@@ -138,10 +139,7 @@ async fn check(app: &AppHandle, asked: bool) {
     if asked {
         set(app, UpdateState::Checking);
     }
-    let found = match updater(app) {
-        Ok(updater) => updater.check().await.map_err(|err| err.to_string()),
-        Err(err) => Err(err),
-    };
+    let found = find_update(app).await;
     let updates = app.state::<Updates>();
     let next = {
         let mut inner = updates.lock();
@@ -163,6 +161,51 @@ async fn check(app: &AppHandle, asked: bool) {
         }
     };
     set(app, next);
+}
+
+/// Older releases such as v0.2.0 have no update manifest. The plugin also
+/// reports ReleaseNotFound for other HTTP errors, so only report success
+/// after confirming the published version independently.
+async fn find_update(app: &AppHandle) -> Result<Option<Update>, String> {
+    match updater(app)?.check().await {
+        Err(tauri_plugin_updater::Error::ReleaseNotFound) => {
+            confirm_current(&app.package_info().version)
+                .await
+                .map_err(|err| err.to_string())?;
+            Ok(None)
+        }
+        result => result.map_err(|err| err.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+struct Release {
+    tag_name: String,
+}
+
+async fn confirm_current(current: &Version) -> anyhow::Result<()> {
+    let release = reqwest::Client::builder()
+        .user_agent(concat!("Islet/", env!("CARGO_PKG_VERSION")))
+        .timeout(Duration::from_secs(10))
+        .build()?
+        .get("https://api.github.com/repos/flxnsee/islet/releases/latest")
+        .send()
+        .await?
+        .error_for_status()?
+        .json::<Release>()
+        .await?;
+    check_tag(current, &release.tag_name)
+}
+
+/// A tag alone never authorizes a download. A newer release still needs
+/// the updater's signed package information before we can offer it.
+fn check_tag(current: &Version, tag: &str) -> anyhow::Result<()> {
+    let version = Version::parse(tag.strip_prefix('v').unwrap_or(tag))?;
+    anyhow::ensure!(
+        !version.cmp_precedence(current).is_gt(),
+        "Islet {version} is newer, but its update manifest is unavailable"
+    );
+    Ok(())
 }
 
 /// The updater, set to put the taskbar back before the installer starts.
@@ -265,4 +308,20 @@ pub async fn check_for_update(app: AppHandle) {
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> Result<(), String> {
     install(&app).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_manifest_only_succeeds_for_a_known_current_or_older_release() {
+        let current = Version::new(0, 2, 0);
+        for tag in ["v0.2.0", "0.2.0", "v0.1.9", "v0.2.0-beta.1"] {
+            assert!(check_tag(&current, tag).is_ok(), "{tag}");
+        }
+        for tag in ["v0.2.1", "v0.10.0", "latest", ""] {
+            assert!(check_tag(&current, tag).is_err(), "{tag}");
+        }
+    }
 }
