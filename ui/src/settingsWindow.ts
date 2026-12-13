@@ -12,6 +12,7 @@ import {
   followsSeasons,
   watchSettings,
 } from "./settings";
+import { NO_SHORTCUT, applyShortcutPayload, shortcutHint, watchShortcut } from "./shortcut";
 import { type ThemePayload, ThemeView, loadTheme, watchDay } from "./theme";
 import { themePreview } from "./themePreview";
 import {
@@ -259,6 +260,18 @@ const takeOver = byId("take-over");
 takeOver.addEventListener("click", () => {
   change({ type: "takeOver", on: !model.current.taskbar.takeOver });
 });
+const shortcutSwitch = byId("shortcut");
+shortcutSwitch.addEventListener("click", () => {
+  change({ type: "shortcut", on: !model.current.launcher.shortcut });
+});
+let shortcut = NO_SHORTCUT;
+let askShortcut = async (): Promise<void> => {};
+const followShortcut = async (): Promise<void> => {
+  askShortcut = await watchShortcut((payload) => {
+    shortcut = applyShortcutPayload(shortcut, payload);
+    byId("shortcut-hint").textContent = shortcutHint(shortcut.state);
+  });
+};
 const slideAway = byId("slide-away");
 slideAway.addEventListener("click", () => {
   change({ type: "slideAway", on: !model.current.island.slideAway });
@@ -305,6 +318,7 @@ function render(settings: Settings): void {
     chip.setAttribute("aria-pressed", String(show[item]));
   }
   setChecked(takeOver, taskbar.takeOver);
+  setChecked(shortcutSwitch, settings.launcher.shortcut);
   setChecked(slideAway, island.slideAway);
   setChecked(fullscreen, island.hideInFullscreen);
   setChecked(checkUpdates, settings.updates.check);
@@ -340,11 +354,14 @@ window.addEventListener("keydown", (event) => {
     close();
   }
 });
-// A theme added in File Explorer, or a change in Windows' settings, is there
-// on the way back.
+// A theme added in File Explorer, a change in Windows' settings, or a
+// shortcut another app let go is there on the way back.
 window.addEventListener("focus", () => {
   void loadThemes();
   void autostartModel.refresh();
+  askShortcut().catch((err: unknown) => {
+    console.error("failed to ask for the launcher shortcut", err);
+  });
 });
 
 /** Makes the window as tall as the sheet, and shows it the first time. */
@@ -378,6 +395,7 @@ async function start(): Promise<void> {
   await Promise.all([
     loadThemes(),
     autostartModel.refresh(),
+    followShortcut(),
     watchUpdate(showUpdate),
     document.fonts.ready,
   ]);

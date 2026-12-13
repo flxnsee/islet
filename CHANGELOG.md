@@ -6,6 +6,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Alt+Space opens the launcher from any window, so an app can be found and
+  started without the mouse. The same keys or Escape close it and go back
+  to the window you were in. Fullscreen apps and games that hide the
+  island keep the keys for themselves. "Search apps with Alt+Space" in the
+  settings turns it off, and says so when another app has the shortcut.
+
 ### Changed
 
 - Hidden icons are smaller, 16 px like in the native taskbar, and sit
