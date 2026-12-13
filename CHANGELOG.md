@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A check for updates that fails, as when Islet starts before the network
+  is up, is made again after ten minutes instead of six hours.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

@@ -645,7 +645,8 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
    `settings.json` is on (the default). It goes by the wall clock, so the
    hours count while the PC sleeps. A development build never looks by
    itself. A check that fails by itself, say while offline, changes
-   nothing; one the user asked for in the settings says it failed.
+   nothing and is made again ten minutes later; one the user asked for in
+   the settings says it failed.
 4. When a newer version is found, the clock's dropdown offers it, and the
    settings show it. Nothing is installed until the user asks. The
    download is checked against the signature, then Islet puts the taskbar
