@@ -6,6 +6,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The island hides for fullscreen apps and games again after Explorer
+  restarts or crashes. Windows forgets who to tell about them then, so
+  the island stayed on top, or stayed hidden if it was hidden before.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

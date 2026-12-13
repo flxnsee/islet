@@ -2,31 +2,32 @@
 //! in front of its monitor, and shows it again when that app leaves. The
 //! setting `island.hideInFullscreen` turns this off.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
 use anyhow::Context as _;
 use islet_core::fullscreen::{FullscreenTracker, Visibility};
-use islet_windows::fullscreen::FullscreenReport;
+use islet_windows::fullscreen::{FullscreenEvent, FullscreenReport};
 use islet_windows::region::OwnWindow;
 use tauri::{AppHandle, Manager as _};
 
 use crate::settings::Config;
 
-/// How often to look again while the island started hidden behind a
-/// fullscreen app and the shell has not reported anything yet.
-const STARTUP_RECHECK: Duration = Duration::from_secs(1);
+/// How often to look again while the island is hidden behind a fullscreen
+/// app whose closing the shell will not report.
+const RECHECK: Duration = Duration::from_secs(1);
 
 /// Whether the island is hidden, shared by the shell's reports and the
-/// startup recheck.
+/// recheck.
 #[derive(Debug, Default)]
 pub struct Fullscreen {
     tracker: Mutex<FullscreenTracker>,
-    /// Set once the shell has sent a report, or the fullscreen app that
-    /// was open at startup has left. The startup recheck stops then.
-    settled: AtomicBool,
+    /// The number of the recheck that may run. It moves on when one starts,
+    /// and when the shell sends a report or the fullscreen app has left, so
+    /// any recheck before that stops.
+    recheck: AtomicU64,
 }
 
 impl Fullscreen {
@@ -36,6 +37,22 @@ impl Fullscreen {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .update(report.fullscreen, report.foreground)
+    }
+
+    /// Stops the recheck under way and returns the number of the next one.
+    fn next_recheck(&self) -> u64 {
+        self.recheck.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    fn rechecking(&self, number: u64) -> bool {
+        self.recheck.load(Ordering::Relaxed) == number
+    }
+
+    fn visibility(&self) -> Visibility {
+        self.tracker
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .visibility()
     }
 }
 
@@ -50,22 +67,25 @@ impl Fullscreen {
 /// subscribed to. The island then simply stays visible.
 pub fn watch(app: &AppHandle, own: OwnWindow) -> anyhow::Result<Visibility> {
     let handle = app.clone();
-    own.watch_fullscreen(move |report| {
+    own.watch_fullscreen(move |event| {
         let state = handle.state::<Fullscreen>();
-        state.settled.store(true, Ordering::Relaxed);
+        state.next_recheck();
+        let (FullscreenEvent::Reported(report) | FullscreenEvent::Restarted(report)) = event;
         if let Some(visibility) = state.record(report) {
             schedule(&handle, visibility);
+        }
+        if matches!(event, FullscreenEvent::Restarted(_)) {
+            tracing::info!("following fullscreen apps again after explorer restarted");
+            if state.visibility() == Visibility::Hidden {
+                recheck_until_settled(&handle);
+            }
         }
     })
     .context("failed to watch fullscreen apps")?;
 
     let state = app.state::<Fullscreen>();
     let _ = state.record(own.fullscreen_now());
-    let initial = state
-        .tracker
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .visibility();
+    let initial = state.visibility();
     if initial == Visibility::Hidden {
         recheck_until_settled(app);
     }
@@ -74,12 +94,7 @@ pub fn watch(app: &AppHandle, own: OwnWindow) -> anyhow::Result<Visibility> {
 
 /// Shows or hides the island after the setting changed.
 pub fn refresh(app: &AppHandle) {
-    let visibility = app
-        .state::<Fullscreen>()
-        .tracker
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .visibility();
+    let visibility = app.state::<Fullscreen>().visibility();
     schedule(app, visibility);
 }
 
@@ -103,18 +118,23 @@ fn schedule(app: &AppHandle, visibility: Visibility) {
 }
 
 /// The shell only reports a fullscreen app closing to appbars that saw it
-/// open, so an island that starts hidden behind one would never hear about
-/// it. Look again every second until the shell takes over or the app
-/// leaves. This only runs in that rare case, so idle cost stays at zero.
+/// open, so an island that starts hidden behind one, or was behind one when
+/// Explorer restarted, would never hear about it. Look again every second
+/// until the shell takes over or the app leaves. This only runs in that
+/// rare case, so idle cost stays at zero.
 fn recheck_until_settled(app: &AppHandle) {
     let app = app.clone();
+    let number = app.state::<Fullscreen>().next_recheck();
     let spawned = thread::Builder::new()
-        .name("islet-fullscreen-startup".to_owned())
+        .name("islet-fullscreen-recheck".to_owned())
         .spawn(move || {
-            while !app.state::<Fullscreen>().settled.load(Ordering::Relaxed) {
-                thread::sleep(STARTUP_RECHECK);
+            while app.state::<Fullscreen>().rechecking(number) {
+                thread::sleep(RECHECK);
                 let handle = app.clone();
-                if app.run_on_main_thread(move || recheck(&handle)).is_err() {
+                if app
+                    .run_on_main_thread(move || recheck(&handle, number))
+                    .is_err()
+                {
                     // The event loop is gone, so the app is exiting.
                     return;
                 }
@@ -125,9 +145,9 @@ fn recheck_until_settled(app: &AppHandle) {
     }
 }
 
-fn recheck(app: &AppHandle) {
+fn recheck(app: &AppHandle, number: u64) {
     let state = app.state::<Fullscreen>();
-    if state.settled.load(Ordering::Relaxed) {
+    if !state.rechecking(number) {
         return;
     }
     let own = match own_window(app) {
@@ -138,7 +158,7 @@ fn recheck(app: &AppHandle) {
         }
     };
     if let Some(visibility) = state.record(own.fullscreen_now()) {
-        state.settled.store(true, Ordering::Relaxed);
+        state.next_recheck();
         apply(app, visibility);
     }
 }
