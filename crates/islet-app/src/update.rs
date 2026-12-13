@@ -34,11 +34,13 @@ pub const UPDATE_CHANGED: &str = "update-changed";
 /// signing in.
 const FIRST_CHECK: Duration = Duration::from_secs(60);
 
-/// How long Islet waits between looks.
+/// How long Islet waits after a look that worked before the next one.
 const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 
 /// How often the waiting thread wakes to see if a look is due. It goes by
-/// the wall clock, which keeps counting while the PC sleeps.
+/// the wall clock, which keeps counting while the PC sleeps. A look that
+/// failed is made again this soon, since Islet often starts before the
+/// network does.
 const NAP: Duration = Duration::from_secs(10 * 60);
 
 /// What the UI receives about updates.
@@ -116,11 +118,11 @@ pub fn start(app: &AppHandle) {
             thread::sleep(FIRST_CHECK);
             let mut due = SystemTime::now();
             loop {
-                if SystemTime::now() >= due {
+                if SystemTime::now() >= due
+                    && app.state::<Config>().settings().updates.check
+                    && tauri::async_runtime::block_on(check(&app, false))
+                {
                     due = SystemTime::now() + EVERY;
-                    if app.state::<Config>().settings().updates.check {
-                        tauri::async_runtime::block_on(check(&app, false));
-                    }
                 }
                 thread::sleep(NAP);
             }
@@ -131,15 +133,17 @@ pub fn start(app: &AppHandle) {
 }
 
 /// Looks for a newer version. `asked` says the user asked to, which shows
-/// the check under way and a check that failed.
-async fn check(app: &AppHandle, asked: bool) {
+/// the check under way and a check that failed. Returns whether it got an
+/// answer, or need not ask because an update is being looked at already.
+async fn check(app: &AppHandle, asked: bool) -> bool {
     if app.state::<Updates>().lock().state.busy() {
-        return;
+        return true;
     }
     if asked {
         set(app, UpdateState::Checking);
     }
     let found = find_update(app).await;
+    let answered = found.is_ok();
     let updates = app.state::<Updates>();
     let next = {
         let mut inner = updates.lock();
@@ -161,6 +165,7 @@ async fn check(app: &AppHandle, asked: bool) {
         }
     };
     set(app, next);
+    answered
 }
 
 /// Older releases such as v0.2.0 have no update manifest. The plugin also
