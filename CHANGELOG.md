@@ -36,6 +36,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Windows no longer draws a second title bar or border through the
+  transparent margins of Settings when the window opens.
 - The hidden track title and timer digits no longer block clicks on the
   controls after the hover animation ends.
 
