@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Hidden icons are smaller, 16 px like in the native taskbar, and sit
+  closer together.
+
 ## [0.3.1] - 2026-12-13
 
 ### Fixed
