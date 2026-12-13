@@ -52,6 +52,8 @@ pub mod shell;
 #[cfg(windows)]
 pub mod taskbar;
 #[cfg(windows)]
+pub mod taskbar_share;
+#[cfg(windows)]
 pub mod thumbnail;
 #[cfg(windows)]
 pub mod tray_host;

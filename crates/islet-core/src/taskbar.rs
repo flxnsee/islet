@@ -11,6 +11,10 @@
 //! Islet only puts the saved state back while the taskbar is still the
 //! way Islet set it. If the user changed the taskbar setting in the
 //! meantime, their choice stays.
+//!
+//! Several Islets with config folders of their own can run in one session.
+//! A later one takes the user's state from the first one's record, and
+//! only the last one to let go puts it back.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -63,14 +67,27 @@ pub enum Startup {
 
 /// Decides what to do at startup from the takeover setting, the state an
 /// earlier run saved, if any, and the taskbar's state now.
+///
+/// `holder` is the user's own state as recorded by another Islet that
+/// holds the taskbar right now, such as a second build with its own config
+/// folder. The taskbar is auto-hidden because of that Islet, so its record
+/// is the user's state, not the auto-hide found now. A state this Islet
+/// saved itself is older still, and comes first.
 #[must_use]
-pub fn startup(take_over: bool, saved: Option<TaskbarState>, current: TaskbarState) -> Startup {
+pub fn startup(
+    take_over: bool,
+    saved: Option<TaskbarState>,
+    current: TaskbarState,
+    holder: Option<TaskbarState>,
+) -> Startup {
     match (take_over, saved) {
         (true, saved) => Startup::TakeOver {
-            original: saved.unwrap_or(current),
+            original: saved.or(holder).unwrap_or(current),
             save: saved.is_none(),
             apply: current != TaskbarState::TAKEN_OVER,
         },
+        // The other Islet puts the taskbar back when it is done with it.
+        (false, Some(_)) if holder.is_some() => Startup::Restore { to: None },
         (false, Some(original)) => Startup::Restore {
             to: restore_to(original, current),
         },
@@ -84,6 +101,22 @@ pub fn startup(take_over: bool, saved: Option<TaskbarState>, current: TaskbarSta
 #[must_use]
 pub fn restore_to(original: TaskbarState, current: TaskbarState) -> Option<TaskbarState> {
     (current == TaskbarState::TAKEN_OVER && original != current).then_some(original)
+}
+
+/// Like [`restore_to`], when this Islet's takeover ends while
+/// `others_hold` says whether another Islet still holds the taskbar. The
+/// last one to let go puts it back.
+#[must_use]
+pub fn release_to(
+    original: TaskbarState,
+    current: TaskbarState,
+    others_hold: bool,
+) -> Option<TaskbarState> {
+    if others_hold {
+        None
+    } else {
+        restore_to(original, current)
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -190,7 +223,7 @@ mod tests {
     #[test]
     fn first_takeover_saves_and_hides_the_taskbar() {
         assert_eq!(
-            startup(true, None, VISIBLE),
+            startup(true, None, VISIBLE, None),
             Startup::TakeOver {
                 original: VISIBLE,
                 save: true,
@@ -202,7 +235,7 @@ mod tests {
     #[test]
     fn takeover_of_an_auto_hidden_taskbar_changes_nothing() {
         assert_eq!(
-            startup(true, None, HIDDEN),
+            startup(true, None, HIDDEN, None),
             Startup::TakeOver {
                 original: HIDDEN,
                 save: true,
@@ -215,7 +248,7 @@ mod tests {
     #[test]
     fn after_a_crash_the_saved_state_is_the_original() {
         assert_eq!(
-            startup(true, Some(VISIBLE), HIDDEN),
+            startup(true, Some(VISIBLE), HIDDEN, None),
             Startup::TakeOver {
                 original: VISIBLE,
                 save: false,
@@ -224,7 +257,7 @@ mod tests {
         );
         // The user showed the taskbar again before Islet came back.
         assert_eq!(
-            startup(true, Some(VISIBLE), VISIBLE),
+            startup(true, Some(VISIBLE), VISIBLE, None),
             Startup::TakeOver {
                 original: VISIBLE,
                 save: false,
@@ -236,16 +269,16 @@ mod tests {
     #[test]
     fn turned_off_restores_what_a_crashed_run_left() {
         assert_eq!(
-            startup(false, Some(VISIBLE), HIDDEN),
+            startup(false, Some(VISIBLE), HIDDEN, None),
             Startup::Restore { to: Some(VISIBLE) }
         );
         assert_eq!(
-            startup(false, Some(VISIBLE), VISIBLE),
+            startup(false, Some(VISIBLE), VISIBLE, None),
             Startup::Restore { to: None },
             "already back"
         );
-        assert_eq!(startup(false, None, HIDDEN), Startup::Leave);
-        assert_eq!(startup(false, None, VISIBLE), Startup::Leave);
+        assert_eq!(startup(false, None, HIDDEN, None), Startup::Leave);
+        assert_eq!(startup(false, None, VISIBLE, None), Startup::Leave);
     }
 
     #[test]
@@ -256,6 +289,45 @@ mod tests {
             None,
             "the user showed the taskbar while islet ran"
         );
+    }
+
+    #[test]
+    fn a_second_islet_takes_the_original_from_the_first() {
+        // The first one auto-hid a visible taskbar. The second one finds
+        // it hidden, but the user's own state is the visible one.
+        assert_eq!(
+            startup(true, None, HIDDEN, Some(VISIBLE)),
+            Startup::TakeOver {
+                original: VISIBLE,
+                save: true,
+                apply: false
+            }
+        );
+        // A state this Islet saved before the other one started is older.
+        assert_eq!(
+            startup(true, Some(HIDDEN), HIDDEN, Some(VISIBLE)),
+            Startup::TakeOver {
+                original: HIDDEN,
+                save: false,
+                apply: false
+            }
+        );
+    }
+
+    #[test]
+    fn turned_off_leaves_a_taskbar_another_islet_holds() {
+        assert_eq!(
+            startup(false, Some(VISIBLE), HIDDEN, Some(VISIBLE)),
+            Startup::Restore { to: None }
+        );
+        assert_eq!(startup(false, None, HIDDEN, Some(VISIBLE)), Startup::Leave);
+    }
+
+    #[test]
+    fn only_the_last_islet_puts_the_taskbar_back() {
+        assert_eq!(release_to(VISIBLE, HIDDEN, true), None);
+        assert_eq!(release_to(VISIBLE, HIDDEN, false), Some(VISIBLE));
+        assert_eq!(release_to(VISIBLE, VISIBLE, false), None);
     }
 
     #[test]

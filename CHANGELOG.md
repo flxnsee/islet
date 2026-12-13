@@ -42,6 +42,11 @@ project uses [Semantic Versioning](https://semver.org/).
   controls after the hover animation ends.
 - Update checks can confirm the installed version against GitHub when
   the latest release predates automatic updates and has no manifest.
+- Two builds of Islet running at once, such as an installed one and a
+  development build, no longer leave the Windows taskbar on auto-hide.
+  The second one used to take the first one's auto-hide for your own
+  setting. Now they share what the taskbar was, and the last one to quit
+  puts it back.
 - Quitting Islet puts the Windows taskbar back again. With the tray's
   hidden icons on, the taskbar was asked through Islet's own tray
   window just as it closed, seemed to be visible already, and stayed on
