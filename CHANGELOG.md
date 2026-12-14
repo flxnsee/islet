@@ -16,6 +16,8 @@ project uses [Semantic Versioning](https://semver.org/).
   asking for attention. It used to wait for the next change.
 - The menu of an app closes by itself if the pointer left the island just
   before it opened. It used to stay open.
+- Typing Japanese, Chinese or Korean in the launcher works: Enter takes the
+  text being written instead of starting an app.
 
 ## [0.4.0] - 2026-12-14
 
