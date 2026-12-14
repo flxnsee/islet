@@ -216,14 +216,21 @@ export function placeholderLetter(name: string): string {
   return letter === "" ? "?" : letter.toUpperCase();
 }
 
+/** How long after finding no icon for an app to look again, in milliseconds. */
+export const ICON_RETRY = 30_000;
+
 /**
  * Loads each app's icon once and keeps it. Icons stay until the UI
- * reloads; the island rarely sees more than a few dozen apps.
+ * reloads; the island rarely sees more than a few dozen apps. A missing
+ * one is looked for again after {@link ICON_RETRY}, since Windows can fail
+ * to draw it while it is still starting.
  */
 export class IconCache {
   private readonly load: (app: string) => Promise<string | null>;
   private readonly icons = new Map<string, string | null>();
   private readonly loading = new Set<string>();
+  /** When each missing icon was last looked for. */
+  private readonly missed = new Map<string, number>();
 
   constructor(load: (app: string) => Promise<string | null>) {
     this.load = load;
@@ -234,9 +241,14 @@ export class IconCache {
     return this.icons.get(app);
   }
 
-  /** Starts loading the icon unless it is known or on its way; calls `onLoad` when it arrives. */
+  /**
+   * Starts loading the icon unless it is known or on its way, or was
+   * missing a moment ago; calls `onLoad` when that tells something new.
+   */
   request(app: string, onLoad: (app: string) => void): void {
-    if (this.icons.has(app) || this.loading.has(app)) {
+    const known = this.icons.get(app);
+    const missed = this.missed.get(app) ?? Number.NEGATIVE_INFINITY;
+    if (typeof known === "string" || this.loading.has(app) || performance.now() - missed < ICON_RETRY) {
       return;
     }
     this.loading.add(app);
@@ -248,7 +260,12 @@ export class IconCache {
       .then((icon) => {
         this.loading.delete(app);
         this.icons.set(app, icon);
-        onLoad(app);
+        if (icon === null) {
+          this.missed.set(app, performance.now());
+        }
+        if (icon !== known) {
+          onLoad(app);
+        }
       });
   }
 }

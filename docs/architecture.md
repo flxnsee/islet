@@ -285,7 +285,9 @@ to try every state; its search field is a preview of the app launcher.
 5. Icons are not in the event, which is sent on every title change. The
    UI asks for each app's icon once with `app_icon`; the worker draws it
    at 64 px through `IShellItemImageFactory` and `islet-core` encodes it
-   as a PNG.
+   as a PNG. Only a missing icon is looked for again, at most every 30
+   seconds and only when the island draws the app anyway, since Windows
+   can fail to draw one while it is still starting.
 6. A click calls `apps_command`, a quick synchronous command, because
    Windows only lets Islet bring a window to the front right after the
    user's input. `RunningApps::resolve` turns a click into an action on a
