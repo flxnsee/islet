@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 720" width="2000" height="720">
+  <!-- The top of the README. Rendered to banner-light.png, so that it looks
+       the same without Windows' fonts. -->
+  <defs>
+    <radialGradient id="warm" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1000" gradientTransform="translate(1640 620) scale(1 0.42)">
+      <stop offset="0" stop-color="#f6d5c6" stop-opacity="1"/><stop offset="0.75" stop-color="#f6d5c6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cool" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1050" gradientTransform="translate(160 540) scale(1 0.42)">
+      <stop offset="0" stop-color="#c9dcef" stop-opacity="1"/><stop offset="0.75" stop-color="#c9dcef" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dfe6f0"/><stop offset="0.55" stop-color="#ebe8ef"/><stop offset="1" stop-color="#f1e6dc"/>
+    </linearGradient>
+    <linearGradient id="art" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd0b5"/><stop offset="0.55" stop-color="#f6a6b8"/><stop offset="1" stop-color="#c9b6f2"/>
+    </linearGradient>
+    <clipPath id="card"><rect width="2000" height="720" rx="44"/></clipPath>
+    <mask id="notch"><rect width="2000" height="720" fill="#fff"/><g fill="#000"><circle cx="1084" cy="100" r="20"/><circle cx="1084" cy="260" r="20"/><circle cx="1340" cy="100" r="20"/><circle cx="1340" cy="260" r="20"/></g></mask>
+    <filter id="shadow" x="-10%" y="-50%" width="120%" height="200%">
+      <feDropShadow dx="0" dy="14" stdDeviation="20" flood-color="#5a5378" flood-opacity="0.16"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#5a5378" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <g clip-path="url(#card)">
+    <rect width="2000" height="720" fill="url(#sky)"/>
+    <rect width="2000" height="720" fill="url(#cool)"/>
+    <rect width="2000" height="720" fill="url(#warm)"/>
+  </g>
+
+  <!-- The line -->
+  <g filter="url(#shadow)">
+    <rect x="424" y="100" width="1152" height="160" rx="80" fill="#fbfafe" mask="url(#notch)"/>
+  </g>
+
+  <!-- Apps -->
+  <g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="464" y="128" width="104" height="104" rx="30" fill="#e6defa"/><g stroke="#5a4a9e"><circle cx="516" cy="180" r="20"/></g>
+    <rect x="584" y="128" width="104" height="104" rx="30" fill="#d3f1de"/><g stroke="#2c7550"><rect x="617" y="161" width="38" height="38" rx="10"/></g>
+    <rect x="704" y="128" width="104" height="104" rx="30" fill="#d8e9f8"/><g stroke="#2f5f88"><path d="M736 168h40M736 180h40M736 192h26"/></g>
+    <rect x="824" y="128" width="104" height="104" rx="30" fill="#fff0bf"/><g stroke="#85640c"><path d="M876 160l22 38h-44z"/></g>
+    <rect x="944" y="128" width="104" height="104" rx="30" fill="#fbd6de"/><g stroke="#a33a55"><path d="M996 160v40M976 180h40"/></g>
+  </g>
+  <rect x="502" y="241" width="28" height="7" rx="3.5" fill="#9a88dc"/>
+  <g fill="#bdbacd">
+    <rect x="632" y="241" width="8" height="7" rx="3.5"/><rect x="752" y="241" width="8" height="7" rx="3.5"/>
+    <circle cx="1084" cy="142" r="4"/><circle cx="1084" cy="161" r="4"/><circle cx="1084" cy="180" r="4"/><circle cx="1084" cy="199" r="4"/><circle cx="1084" cy="218" r="4"/>
+    <circle cx="1340" cy="142" r="4"/><circle cx="1340" cy="161" r="4"/><circle cx="1340" cy="180" r="4"/><circle cx="1340" cy="199" r="4"/><circle cx="1340" cy="218" r="4"/>
+  </g>
+
+  <!-- Now playing -->
+  <circle cx="1168" cy="180" r="48" fill="url(#art)"/>
+  <g fill="#a33a55" opacity="0.6">
+    <rect x="1242" y="158" width="12" height="44" rx="6"/><rect x="1266" y="144" width="12" height="72" rx="6"/><rect x="1290" y="164" width="12" height="32" rx="6"/>
+  </g>
+
+  <!-- Clock -->
+  <text x="1458" y="201" text-anchor="middle" font-family="Segoe UI Variable Display, Segoe UI, sans-serif" font-size="58" font-weight="600" fill="#3a3850">10:24</text>
+
+  <!-- Wordmark -->
+  <text x="1000" y="490" text-anchor="middle" font-family="Segoe UI Variable Display, Segoe UI, sans-serif" font-size="176" font-weight="600" letter-spacing="-3" fill="#3a3850">Islet</text>
+  <text x="1000" y="588" text-anchor="middle" font-family="Segoe UI Variable Text, Segoe UI, sans-serif" font-size="56" fill="#77748e">A tiny island that replaces the Windows taskbar</text>
+</svg>
