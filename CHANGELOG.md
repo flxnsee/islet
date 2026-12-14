@@ -10,6 +10,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - The launcher opens with the first app selected. It used to keep the row
   from last time, so Enter could start the wrong app.
+- Alt+Space opens the launcher below the island while a window covers it.
+  It used to open over the island, on top of the Start button and apps.
 
 ## [0.4.0] - 2026-12-14
 
