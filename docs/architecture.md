@@ -125,7 +125,8 @@ The page is always light: the build takes the rules for dark mode out of the
 island's styles. `npm run site` serves it at <http://localhost:1430>,
 `npm run site:build` builds it into `site/dist`, and
 `.github/workflows/pages.yml` publishes it whenever `main` changes something it
-is made of.
+is made of. It passes the installer of the latest release to the build, so the
+buttons download it right away, and runs again after each release.
 
 ## How now playing works
 
