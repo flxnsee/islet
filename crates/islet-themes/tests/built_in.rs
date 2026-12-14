@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use islet_themes::library::Library;
-use islet_themes::manifest::{Activity, ParticleKind, ThemeId};
+use islet_themes::manifest::{Activity, ParticleKind};
 use islet_themes::pack::ThemePack;
 use islet_themes::schedule::MonthDay;
 use islet_themes::scheduler::{self, SeasonalTheme};
@@ -34,7 +34,9 @@ fn the_seasons_have_their_themes() {
         .collect();
     let on = |day: &str| {
         let day: MonthDay = day.parse().expect("day");
-        scheduler::in_season(&themes, day).map(ThemeId::as_str)
+        scheduler::in_season(&themes, day)
+            .first()
+            .map(|id| id.as_str())
     };
     for day in ["03-20", "04-12", "05-31"] {
         assert_eq!(on(day), Some("spring"), "{day}");

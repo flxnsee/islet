@@ -52,8 +52,9 @@ impl Themes {
         }
     }
 
-    /// The theme to wear on `today` with `settings`, if any.
-    fn chosen(&self, settings: &ThemeSettings, today: MonthDay) -> Option<ThemeId> {
+    /// The themes to wear on `today` with `settings`, the first one that
+    /// can be loaded. None for the island's own look.
+    fn chosen(&self, settings: &ThemeSettings, today: MonthDay) -> Vec<ThemeId> {
         let mode =
             ThemeMode::from_settings(settings.id.as_deref(), settings.auto).unwrap_or_else(|err| {
                 tracing::warn!(
@@ -63,39 +64,42 @@ impl Themes {
                 ThemeMode::Own
             });
         match mode {
-            ThemeMode::Fixed(id) => Some(id),
+            ThemeMode::Fixed(id) => vec![id],
             ThemeMode::Seasonal => self.in_season(today),
-            ThemeMode::Own => None,
+            ThemeMode::Own => Vec::new(),
         }
     }
 
-    /// The theme in season on `today`. Only manifests are read; a theme
-    /// whose manifest cannot be read is logged and left out.
-    fn in_season(&self, today: MonthDay) -> Option<ThemeId> {
+    /// The themes in season on `today`, the one to wear first. Only
+    /// manifests are read; a theme whose manifest cannot be read is logged
+    /// and left out.
+    fn in_season(&self, today: MonthDay) -> Vec<ThemeId> {
         let (manifests, problems) = self.library.manifests();
         log(&problems);
         let themes: Vec<SeasonalTheme> = manifests
             .iter()
             .filter_map(SeasonalTheme::from_manifest)
             .collect();
-        let id = scheduler::in_season(&themes, today).cloned();
-        tracing::debug!(%today, themes = themes.len(), theme = ?id, "looked for the theme in season");
-        id
+        let ids = scheduler::in_season(&themes, today);
+        tracing::debug!(%today, themes = themes.len(), ?ids, "looked for the theme in season");
+        ids.into_iter().cloned().collect()
     }
 
     /// Loads the theme to wear on `today` with `settings`, or `None` for
     /// the island's own look. A theme that cannot be loaded is logged and
-    /// skipped, so a broken theme never breaks the island.
+    /// skipped, so a broken theme never breaks the island, nor keeps the
+    /// next one in season from being worn.
     fn load(&self, settings: &ThemeSettings, today: MonthDay) -> Option<ThemePayload> {
-        let id = self.chosen(settings, today)?;
-        let (pack, problems) = self.library.load(&id);
-        log(&problems);
-        let Some(pack) = pack else {
-            tracing::warn!(theme = %id, "no such theme can be loaded, using the island's own look");
-            return None;
-        };
-        tracing::info!(theme = %id, version = %pack.manifest.version, "loaded theme");
-        Some(ThemePayload::from(pack))
+        for id in self.chosen(settings, today) {
+            let (pack, problems) = self.library.load(&id);
+            log(&problems);
+            if let Some(pack) = pack {
+                tracing::info!(theme = %id, version = %pack.manifest.version, "loaded theme");
+                return Some(ThemePayload::from(pack));
+            }
+            tracing::warn!(theme = %id, "no such theme can be loaded");
+        }
+        None
     }
 
     /// Every theme that can be worn, by name.
@@ -213,4 +217,50 @@ pub fn open_themes_folder(config: State<'_, Config>) -> Result<(), String> {
             tracing::warn!(error = %err, "failed to open the themes folder");
             err.to_string()
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_broken_theme_leaves_its_place_to_the_next_in_season() {
+        let root = std::env::temp_dir().join(format!("islet-season-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let theme = |id: &str, from: &str, to: &str| {
+            let dir = root.join(id);
+            fs::create_dir_all(&dir).expect("dir");
+            let manifest = format!(
+                r#"{{ "id": "{id}", "name": "{id}", "version": "1.0.0", "styles": "style.css",
+                     "schedule": {{ "from": "{from}", "to": "{to}" }} }}"#
+            );
+            fs::write(dir.join("theme.json"), manifest).expect("manifest");
+            fs::write(dir.join("style.css"), "").expect("styles");
+        };
+        theme("winter", "12-01", "02-28");
+        theme("christmas", "12-20", "12-26");
+        let themes = Themes {
+            library: Library::new(vec![root.clone()]),
+        };
+        let worn = |settings: &ThemeSettings| {
+            let today = "12-24".parse().expect("day");
+            themes.load(settings, today).map(|theme| theme.id)
+        };
+        let season = ThemeSettings {
+            id: None,
+            auto: true,
+        };
+        assert_eq!(worn(&season).as_deref(), Some("christmas"));
+
+        // Its manifest is fine, but it cannot be loaded.
+        fs::remove_file(root.join("christmas").join("style.css")).expect("remove");
+        assert_eq!(worn(&season).as_deref(), Some("winter"));
+        // One picked by hand is not replaced by another.
+        let picked = ThemeSettings {
+            id: Some("christmas".to_owned()),
+            auto: true,
+        };
+        assert_eq!(worn(&picked), None);
+        fs::remove_dir_all(&root).expect("clean up");
+    }
 }

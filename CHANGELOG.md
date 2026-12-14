@@ -26,6 +26,8 @@ project uses [Semantic Versioning](https://semver.org/).
   Islet starts. They come back once the file can be read.
 - Starting with Windows keeps pointing at an Islet on a drive that is not
   connected right now, instead of switching to another copy.
+- If the theme in season cannot be loaded, the next one in season is worn
+  instead of none.
 
 ## [0.4.0] - 2026-12-14
 

@@ -53,7 +53,8 @@ one is worn.
 A theme is in season on the days its `schedule` covers. When several are,
 the one with the shortest season wins, so a theme for Christmas week takes
 over from a theme for the whole winter, and gives it back afterwards.
-Themes with seasons of the same length go by id. A theme without a
+Themes with seasons of the same length go by id. If that theme cannot be
+loaded, the next one in season is worn instead. A theme without a
 schedule is never in season; it is only worn when `theme.id` names it.
 
 Islet looks again just after midnight and when it comes back from sleep,

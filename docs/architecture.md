@@ -706,7 +706,8 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
    manifest of every pack and wears the one whose `schedule` holds the
    date. When several do, the shortest season wins, so a theme for
    Christmas week can sit inside one for the whole winter; equal seasons
-   go by id. Themes without a schedule are only worn when chosen. With
+   go by id. If that one cannot be loaded, the next one in season is
+   worn. Themes without a schedule are only worn when chosen. With
    `auto` off, the island keeps its own look. The UI only puts a theme on
    again when the answer names a different one.
 4. `islet-themes` reads `theme.json` and checks every field as it reads
