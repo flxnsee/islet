@@ -2,7 +2,7 @@
  * The landing page: the island, a canvas with the film, and one sentence a
  * scene. The island brings its own stylesheet and themes.
  */
-@import "../../../ui/src/style.css";
+@import "../ui/src/style.css";
 
 :root {
   /* Always the pastels, whatever Windows is set to. */

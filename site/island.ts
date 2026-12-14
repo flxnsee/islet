@@ -10,28 +10,28 @@ import {
   type PinnedApp,
   type RunningApp,
   applyAppsPayload,
-} from "../../../ui/src/apps";
-import { AppsView } from "../../../ui/src/appsView";
-import { BatteryView } from "../../../ui/src/batteryView";
-import { ClockView } from "../../../ui/src/clock";
-import { Dropdown } from "../../../ui/src/dropdown";
-import { LauncherView } from "../../../ui/src/launcherView";
-import type { MediaCommand } from "../../../ui/src/media";
-import { installEasings, kick, onMotionFrame } from "../../../ui/src/motion";
-import { updateNotches } from "../../../ui/src/notch";
-import { NotificationsView } from "../../../ui/src/notificationsView";
-import { NowPlayingView } from "../../../ui/src/nowPlaying";
-import { ParticleView } from "../../../ui/src/particleView";
-import { PEEK_DURATION, peekFace } from "../../../ui/src/peek";
-import { PopupSlot } from "../../../ui/src/popup";
-import { QuickView } from "../../../ui/src/quickView";
-import { StartMenu } from "../../../ui/src/startMenu";
-import type { InputLanguage, SoundReading } from "../../../ui/src/status";
-import { LANGUAGES } from "../../../ui/src/statusDemo";
-import { StatusView } from "../../../ui/src/statusView";
-import { systemCalls } from "../../../ui/src/system";
-import { startSystemDemo } from "../../../ui/src/systemDemo";
-import { type ThemePayload, ThemeView } from "../../../ui/src/theme";
+} from "../ui/src/apps";
+import { AppsView } from "../ui/src/appsView";
+import { BatteryView } from "../ui/src/batteryView";
+import { ClockView } from "../ui/src/clock";
+import { Dropdown } from "../ui/src/dropdown";
+import { LauncherView } from "../ui/src/launcherView";
+import type { MediaCommand } from "../ui/src/media";
+import { installEasings, kick, onMotionFrame } from "../ui/src/motion";
+import { updateNotches } from "../ui/src/notch";
+import { NotificationsView } from "../ui/src/notificationsView";
+import { NowPlayingView } from "../ui/src/nowPlaying";
+import { ParticleView } from "../ui/src/particleView";
+import { PEEK_DURATION, peekFace } from "../ui/src/peek";
+import { PopupSlot } from "../ui/src/popup";
+import { QuickView } from "../ui/src/quickView";
+import { StartMenu } from "../ui/src/startMenu";
+import type { InputLanguage, SoundReading } from "../ui/src/status";
+import { LANGUAGES } from "../ui/src/statusDemo";
+import { StatusView } from "../ui/src/statusView";
+import { systemCalls } from "../ui/src/system";
+import { startSystemDemo } from "../ui/src/systemDemo";
+import { type ThemePayload, ThemeView } from "../ui/src/theme";
 import {
   NO_TIMER,
   type PomodoroPhase,
@@ -40,10 +40,10 @@ import {
   type TimerCommand,
   type TimerView,
   applyTimerPayload,
-} from "../../../ui/src/timer";
-import { TimerActivityView, alertTint } from "../../../ui/src/timerView";
-import { Tooltip } from "../../../ui/src/tooltip";
-import { TrayView } from "../../../ui/src/trayView";
+} from "../ui/src/timer";
+import { TimerActivityView, alertTint } from "../ui/src/timerView";
+import { Tooltip } from "../ui/src/tooltip";
+import { TrayView } from "../ui/src/trayView";
 
 
 export function get<T extends HTMLElement = HTMLElement>(selector: string): T {

@@ -2,9 +2,9 @@
  * The landing page: scrolling moves the playhead of the film, the words of
  * each scene come and go with it, and the island at the top plays along.
  */
-import { monthDay, type ThemePayload } from "../../../ui/src/theme";
-import { demoThemes } from "../../../ui/src/themeDemo";
-import { reducedMotion } from "../../../ui/src/motion";
+import { monthDay, type ThemePayload } from "../ui/src/theme";
+import { demoThemes } from "../ui/src/themeDemo";
+import { reducedMotion } from "../ui/src/motion";
 import {
   type Box,
   type Frame,
@@ -138,7 +138,7 @@ function openScene(scene: number): void {
 /* ---------- The themes ---------- */
 
 const themes = new Map(demoThemes().map((theme) => [theme.id, theme]));
-const schedules = import.meta.glob<{ from: string; to: string }>("../../../themes/*/theme.json", {
+const schedules = import.meta.glob<{ from: string; to: string }>("../themes/*/theme.json", {
   eager: true,
   import: "schedule",
 });
@@ -157,7 +157,7 @@ function themeToday(): ThemePayload | null {
   const today = monthDay(new Date());
   const [id] = [...themes.keys()]
     .flatMap((id): [string, number][] => {
-      const when = schedules[`../../../themes/${id}/theme.json`];
+      const when = schedules[`../themes/${id}/theme.json`];
       if (when === undefined) {
         return [];
       }

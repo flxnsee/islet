@@ -107,13 +107,25 @@ designed in. Open it through `npm run dev` at
 `http://localhost:1420/@fs/<path to the repo>/docs/design/islet-redesign.html`
 to try every state; its search field is a preview of the app launcher.
 
-`docs/design/landing.html` is the prototype of a landing page. The island on
-it is the real one from `ui/src`, with the page's scenes as its apps. Under it
-scrolling plays a film: `film.ts` draws the same sixty pieces as every scene,
-over a wallpaper from `backdrop.ts`, and is a pure function of the scroll
-position and the time. The source is in `docs/design/landing/`; after a
-change, put it back together with
-`npx vite build --config docs/design/landing/vite.config.ts`.
+## The website
+
+`site/` is the page at <https://flxnsee.github.io/islet/>. The island on it is
+the real one from `ui/src`, with the page's scenes as its apps, so it changes
+with the app. Under it scrolling plays a film on a canvas:
+
+- `film.ts` draws sixty pieces and a disc that are every scene in turn, and
+  `backdrop.ts` the wallpaper behind them. A frame depends only on the place in
+  the film and the time.
+- `playhead.ts` follows the scrolling within a scene. Once one scene starts to
+  turn into the next, it plays to the end.
+- `island.ts` gives the island what Rust gives it in the app, and `landing.ts`
+  ties the page together.
+
+The page is always light: the build takes the rules for dark mode out of the
+island's styles. `npm run site` serves it at <http://localhost:1430>,
+`npm run site:build` builds it into `site/dist`, and
+`.github/workflows/pages.yml` publishes it whenever `main` changes something it
+is made of.
 
 ## How now playing works
 

@@ -14,7 +14,8 @@ It sits at the top of your screen as one soft pastel line that holds your apps,
 shows live activities (music, timers, battery, volume and brightness) as little
 capsules, and dresses up for the season all by itself.
 
-**[⬇️ Download the latest release](https://github.com/flxnsee/islet/releases/latest)**
+**[⬇️ Download the latest release](https://github.com/flxnsee/islet/releases/latest)** ·
+**[🏝️ Try it on the website](https://flxnsee.github.io/islet/)**
 
 [See it in action](#-see-it-in-action) ·
 [What it does](#-what-it-does) ·

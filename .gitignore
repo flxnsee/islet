@@ -7,6 +7,7 @@
 # Frontend
 node_modules/
 /ui/dist/
+/site/dist/
 
 # Editors and OS
 .vscode/

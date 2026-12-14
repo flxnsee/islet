@@ -13,5 +13,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["ui/src", "vite.config.ts"]
+  "exclude": ["site/dist"],
+  "include": ["ui/src", "site", "vite.config.ts"]
 }

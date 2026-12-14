@@ -147,6 +147,7 @@ Islet takes over the native taskbar's job. `feat/taskbar-takeover` comes last on
 - [x] `build/custom-installer`: Islet Setup with a live preview and per-user startup and taskbar choices
 - [x] `feat/auto-update`: look for new releases, and download, verify and install one in place when asked
 - [x] `feat/notifications-peek`: notification preview (permission-gated)
+- [x] `feat/landing-page`: a website with the real island on it, published to GitHub Pages from `main`
 
 ### Milestone 6: Ecosystem (later)
 - [ ] Widget plugin API
@@ -177,6 +178,7 @@ islet/
 │  ├─ islet-themes/          # theme loader, scheduler, validation
 │  └─ islet-app/             # Tauri app, window management, IPC
 ├─ ui/                       # frontend (pill, widgets, settings)
+├─ site/                     # the website, with the real island from ui/
 ├─ themes/                   # built-in theme packs
 │  └─ winter/
 │     ├─ theme.json
