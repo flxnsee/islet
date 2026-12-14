@@ -1,11 +1,5 @@
 import { reducedMotion } from "./motion";
-import {
-  PARTICLE_STYLES,
-  type Particle,
-  ParticleField,
-  particleAlpha,
-  particleX,
-} from "./particles";
+import { type Particle, ParticleField, particleAlpha, particleX } from "./particles";
 import type { ParticleKind, ThemeParticles } from "./theme";
 
 /** How long after the last thing that happened the particles stop coming. */
@@ -44,7 +38,7 @@ export class ParticleView {
     this.field = null;
     if (particles !== null) {
       this.kind = particles.type;
-      this.field = new ParticleField(particles.type, particles.density);
+      this.field = new ParticleField(particles);
       this.field.setSize(this.width, this.height);
     }
     this.draw();
@@ -87,7 +81,7 @@ export class ParticleView {
   }
 
   private draw(): void {
-    const { canvas, context, width, height } = this;
+    const { canvas, context, field, width, height } = this;
     if (context === null) {
       return;
     }
@@ -102,9 +96,11 @@ export class ParticleView {
     }
     context.setTransform(scale, 0, 0, scale, 0, 0);
     context.clearRect(0, 0, width, height);
-    const style = PARTICLE_STYLES[this.kind];
-    const tones = this.darkMode.matches ? style.dark : style.light;
-    for (const particle of this.field?.particles ?? []) {
+    if (field === null) {
+      return;
+    }
+    const tones = this.darkMode.matches ? field.style.dark : field.style.light;
+    for (const particle of field.particles) {
       const alpha = particleAlpha(particle, height);
       if (alpha <= 0) {
         continue;

@@ -5,10 +5,18 @@ export type Activity = "mediaPlaying" | "timerRunning" | "charging";
 
 export type ParticleKind = "snow" | "confetti" | "petals" | "leaves" | "embers";
 
+/** Colours written `#rrggbb` for a light and a dark line, the same number of each. */
+export interface ParticleColors {
+  light: readonly string[];
+  dark: readonly string[];
+}
+
 export interface ThemeParticles {
   type: ParticleKind;
   /** From 0 (none) to 1. */
   density: number;
+  /** Colours to use instead of the kind's own. */
+  colors?: ParticleColors;
 }
 
 /** A theme as Rust sends it from `theme_state`. */

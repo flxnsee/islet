@@ -2,13 +2,13 @@
  * The particles a theme draws inside the line: where they are and how
  * they move. Drawing them is up to the particle view.
  */
-import type { ParticleKind } from "./theme";
+import type { ParticleColors, ParticleKind, ThemeParticles } from "./theme";
 
 /** A pair of values to interpolate between. */
 type Range = readonly [number, number];
 
 /** How a kind of particle looks and moves. */
-export interface ParticleStyle {
+export interface ParticleStyle extends ParticleColors {
   /** Radius in CSS pixels. */
   size: Range;
   /** Vertical velocity from far to near in CSS pixels per second. Negative values move up. */
@@ -21,9 +21,6 @@ export interface ParticleStyle {
   alpha: number;
   /** How many there are per CSS pixel of the line's width at full density. */
   perPixel: number;
-  /** Colours on a light and on a dark line, the same number of each. */
-  light: readonly string[];
-  dark: readonly string[];
 }
 
 export const PARTICLE_STYLES: Readonly<Record<ParticleKind, ParticleStyle>> = {
@@ -94,7 +91,7 @@ export interface Particle {
   readonly phase: number;
   angle: number;
   readonly turn: number;
-  /** Which of its kind's colours it has. */
+  /** Which of its style's colours it has. */
   readonly tone: number;
   /** Seconds since it appeared. */
   age: number;
@@ -122,23 +119,28 @@ export function particleAlpha(particle: Particle, height: number): number {
   return particle.alpha * Math.max(0, fade);
 }
 
+/** How a theme's particles look and move: like their kind, in the theme's colours if it has some. */
+export function particleStyle({ type, colors }: ThemeParticles): ParticleStyle {
+  const style = PARTICLE_STYLES[type];
+  return colors === undefined ? style : { ...style, light: colors.light, dark: colors.dark };
+}
+
 /** The particles of one kind moving through a box. */
 export class ParticleField {
   private readonly list: Particle[] = [];
-  private readonly style: ParticleStyle;
+  readonly style: ParticleStyle;
   private readonly density: number;
   private readonly random: () => number;
   private width = 0;
   private height = 0;
 
   /**
-   * @param kind what to draw.
-   * @param density from 0 (nothing) to 1.
+   * @param particles what to draw.
    * @param random a number from 0 up to 1, for tests.
    */
-  constructor(kind: ParticleKind, density: number, random: () => number = Math.random) {
-    this.style = PARTICLE_STYLES[kind];
-    this.density = Math.min(Math.max(density, 0), 1);
+  constructor(particles: ThemeParticles, random: () => number = Math.random) {
+    this.style = particleStyle(particles);
+    this.density = Math.min(Math.max(particles.density, 0), 1);
     this.random = random;
   }
 

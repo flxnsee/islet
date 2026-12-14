@@ -16,6 +16,8 @@ project uses [Semantic Versioning](https://semver.org/).
   to the window you were in. Fullscreen apps and games that hide the
   island keep the keys for themselves. "Search apps with Alt+Space" in the
   settings turns it off, and says so when another app has the shortcut.
+- A theme can choose the colours of its particles with `colors` in
+  `theme.json`, for light and for dark mode.
 
 ### Changed
 

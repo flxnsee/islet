@@ -39,6 +39,9 @@ const MAX_REACTION_LEN: usize = 32;
 /// Most assets a theme may list.
 pub const MAX_ASSETS: usize = 32;
 
+/// Most colours particles may have in each mode.
+pub const MAX_COLORS: usize = 8;
+
 /// A theme's id, which is also the name of its folder: lowercase letters,
 /// digits and single hyphens, starting with a letter, like `winter` or
 /// `cherry-blossom`.
@@ -281,12 +284,73 @@ impl From<Density> for f64 {
     }
 }
 
+/// A colour written `#rrggbb`, like `#ffd700`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Color(String);
+
+impl Color {
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for Color {
+    type Error = ManifestError;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        let valid = text.strip_prefix('#').is_some_and(|digits| {
+            digits.len() == 6 && digits.bytes().all(|b| b.is_ascii_hexdigit())
+        });
+        if valid {
+            Ok(Self(text))
+        } else {
+            Err(ManifestError::Color(text))
+        }
+    }
+}
+
+impl From<Color> for String {
+    fn from(color: Color) -> Self {
+        color.0
+    }
+}
+
+/// The colours of a theme's particles on a light and on a dark line.
+///
+/// A particle keeps its place in the list when the mode changes, so there
+/// are as many dark colours as light ones.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ParticleColors {
+    pub light: Vec<Color>,
+    pub dark: Vec<Color>,
+}
+
+impl ParticleColors {
+    fn check(&self) -> Result<(), ManifestError> {
+        let (light, dark) = (self.light.len(), self.dark.len());
+        for count in [light, dark] {
+            if !(1..=MAX_COLORS).contains(&count) {
+                return Err(ManifestError::ColorCount(count));
+            }
+        }
+        if light != dark {
+            return Err(ManifestError::UnevenColors { light, dark });
+        }
+        Ok(())
+    }
+}
+
 /// The particles a theme draws over the island.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Particles {
     #[serde(rename = "type")]
     pub kind: ParticleKind,
     pub density: Density,
+    /// Colours to use instead of the kind's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub colors: Option<ParticleColors>,
 }
 
 /// What is happening on the island that a theme can react to.
@@ -370,7 +434,8 @@ impl Manifest {
     ///
     /// Returns an error if the text is not JSON, a field is missing or
     /// has a value that cannot be used, the stylesheet is not a `.css`
-    /// file, or the assets are listed twice or are too many.
+    /// file, the assets are listed twice or are too many, or the particles
+    /// have too few, too many or uneven colours.
     pub fn from_json(text: &str) -> Result<Self, ManifestError> {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let manifest: Self = serde_json::from_str(text).map_err(ManifestError::Parse)?;
@@ -383,6 +448,9 @@ impl Manifest {
             && styles.extension().as_deref() != Some("css")
         {
             return Err(ManifestError::Styles(styles.clone()));
+        }
+        if let Some(colors) = self.particles.as_ref().and_then(|p| p.colors.as_ref()) {
+            colors.check()?;
         }
         if self.assets.len() > MAX_ASSETS {
             return Err(ManifestError::TooManyAssets(self.assets.len()));
@@ -420,6 +488,12 @@ pub enum ManifestError {
     Path(String),
     #[error("particle density {0} is not between 0 and 1")]
     Density(f64),
+    #[error("`{0}` is not a colour: write it as #rrggbb, like #ffd700")]
+    Color(String),
+    #[error("particles have {0} colours in one mode, but need 1 to {MAX_COLORS}")]
+    ColorCount(usize),
+    #[error("particles have {light} light colours but {dark} dark ones: list as many of each")]
+    UnevenColors { light: usize, dark: usize },
     #[error(
         "`{0}` is not a reaction name: use lowercase letters, digits and hyphens, \
          starting with a letter, at most {MAX_REACTION_LEN} characters"
@@ -641,6 +715,95 @@ mod tests {
         json["reactions"] = reactions;
         let manifest = Manifest::from_json(&json.to_string()).expect("manifest");
         assert_eq!(manifest.reactions.len(), 3);
+    }
+
+    /// Particles with these colours.
+    fn colored(light: &[&str], dark: &[&str]) -> serde_json::Value {
+        serde_json::json!({
+            "type": "confetti",
+            "density": 0.4,
+            "colors": { "light": light, "dark": dark }
+        })
+    }
+
+    #[test]
+    fn reads_particle_colors() {
+        let mut json: serde_json::Value = serde_json::from_str(WINTER).expect("json");
+        json["particles"] = colored(&["#0057b7", "#FFD700"], &["#4d9bff", "#ffe14d"]);
+        let manifest = Manifest::from_json(&json.to_string()).expect("manifest");
+        let again =
+            Manifest::from_json(&serde_json::to_string(&manifest).expect("json")).expect("again");
+        assert_eq!(manifest, again);
+        let colors = manifest
+            .particles
+            .and_then(|particles| particles.colors)
+            .expect("colors");
+        let texts = |list: &[Color]| {
+            list.iter()
+                .map(|c| c.as_str().to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(texts(&colors.light), ["#0057b7", "#FFD700"]);
+        assert_eq!(texts(&colors.dark), ["#4d9bff", "#ffe14d"]);
+
+        json["particles"] = colored(&["#0057b7"; MAX_COLORS], &["#4d9bff"; MAX_COLORS]);
+        assert!(Manifest::from_json(&json.to_string()).is_ok());
+    }
+
+    #[test]
+    fn leaves_out_particle_colors_a_theme_does_not_set() {
+        let manifest = Manifest::from_json(WINTER).expect("manifest");
+        let particles = manifest.particles.expect("particles");
+        assert_eq!(particles.colors, None);
+        let json = serde_json::to_value(&particles).expect("json");
+        assert_eq!(json, serde_json::json!({ "type": "snow", "density": 0.4 }));
+    }
+
+    #[test]
+    fn checks_particle_colors() {
+        for bad in [
+            "",
+            "#",
+            "0057b7",
+            "#05b",
+            "#0057b",
+            "#0057b7ff",
+            "#0057bg",
+            "#é57b7",
+            " #0057b7",
+            "blue",
+            "rgb(0, 87, 183)",
+        ] {
+            let error = error_with("particles", colored(&["#0057b7", bad], &["#4d9bff"; 2]));
+            assert!(
+                error.to_string().contains("is not a colour"),
+                "{bad:?}: {error}"
+            );
+        }
+        assert!(matches!(
+            error_with("particles", colored(&[], &[])),
+            ManifestError::ColorCount(0)
+        ));
+        assert!(matches!(
+            error_with("particles", colored(&["#0057b7"; 9], &["#4d9bff"; 9])),
+            ManifestError::ColorCount(9)
+        ));
+        assert!(matches!(
+            error_with("particles", colored(&["#0057b7"; 2], &["#4d9bff"])),
+            ManifestError::UnevenColors { light: 2, dark: 1 }
+        ));
+        for colors in [
+            serde_json::json!({ "light": ["#0057b7"] }),
+            serde_json::json!(["#0057b7"]),
+            serde_json::json!({ "light": "#0057b7", "dark": "#4d9bff" }),
+        ] {
+            let particles =
+                serde_json::json!({ "type": "confetti", "density": 0.4, "colors": colors });
+            assert!(matches!(
+                error_with("particles", particles),
+                ManifestError::Parse(_)
+            ));
+        }
     }
 
     #[test]
