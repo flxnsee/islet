@@ -2,7 +2,8 @@ name: Pages
 
 # Publishes the website in `site/` to https://flxnsee.github.io/islet/. The
 # island on it is the app's own interface, so the page follows `ui/` and
-# `themes/` as well.
+# `themes/` as well. Its download buttons lead to the installer of the latest
+# release, so a new release publishes it again.
 
 on:
   push:
@@ -16,6 +17,8 @@ on:
       - "package-lock.json"
       - "tsconfig.json"
       - ".github/workflows/pages.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 # A newer version waits for the one being published, instead of cutting it off.
@@ -27,8 +30,23 @@ permissions:
   contents: read
 
 jobs:
+  # A release runs on its tag, and only `main` may publish the site.
+  refresh:
+    name: publish again for the new release
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start this workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run pages.yml --ref main
+
   build:
     name: build the site
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -40,6 +58,17 @@ jobs:
 
       - name: Install frontend dependencies
         run: npm ci
+
+      - name: Find the installer of the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url=$(gh release view --json assets --jq '[.assets[] | select(.name | endswith("_x64_Setup.exe")) | .url][0] // ""')
+          if [ -z "$url" ]; then
+            echo "::error::the latest release has no Islet Setup to download"
+            exit 1
+          fi
+          echo "ISLET_SETUP_URL=$url" >> "$GITHUB_ENV"
 
       - name: Build the site
         run: npm run site:build
