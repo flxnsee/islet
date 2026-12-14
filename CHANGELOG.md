@@ -10,6 +10,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - An app that blinks its icon among the hidden icons no longer shows a
   black square in between.
+- Alt+Space opens the launcher below the island while a window covers it.
+  It used to open over the island, on top of the Start button and apps.
 
 ## [0.4.0] - 2026-12-14
 
