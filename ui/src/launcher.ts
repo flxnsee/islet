@@ -26,9 +26,18 @@ export const enum Match {
   Scattered,
 }
 
-/** Lowercase, without accents, so "cafe" finds "Café". */
+/**
+ * Lowercase, without accents, so "cafe" finds "Café". Arabic letters that
+ * people often type in place of each other count as one: ة as ه and ى as
+ * ي, and the tatweel ـ that only stretches a word is dropped.
+ */
 export function fold(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return text
+    .normalize("NFD")
+    .replace(/[\p{M}\u0640]/gu, "")
+    .replace(/\u0629/g, "\u0647")
+    .replace(/\u0649/g, "\u064A")
+    .toLowerCase();
 }
 
 /**

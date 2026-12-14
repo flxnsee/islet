@@ -22,6 +22,13 @@ describe("fold", () => {
   it("drops case and accents", () => {
     expect(fold("Café Ünïcode")).toBe("cafe unicode");
   });
+
+  it("treats Arabic letters typed in place of each other as one", () => {
+    expect(fold("مكتبة")).toBe(fold("مكتبه"));
+    expect(fold("المصلى")).toBe(fold("المصلي"));
+    expect(fold("إعـدادات")).toBe(fold("اعدادات"));
+    expect(matchName("مكتبة الصور", "مكتبه")).toBe(Match.Prefix);
+  });
 });
 
 describe("nameWords", () => {
