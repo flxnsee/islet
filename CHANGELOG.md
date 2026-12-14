@@ -20,6 +20,8 @@ project uses [Semantic Versioning](https://semver.org/).
   text being written instead of starting an app.
 - An app whose icon could not be drawn, as can happen right after signing
   in, gets it later. It used to keep a letter until Islet was restarted.
+- With two Wi-Fi adapters, networks are listed when only one adapter
+  answers, and connecting uses the adapter that knows the password.
 
 ## [0.4.0] - 2026-12-14
 
