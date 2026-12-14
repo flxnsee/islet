@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Islet: a tiny island that replaces the Windows taskbar</title>
+    <meta
+      name="description"
+      content="Islet moves your apps, music, timers, clock and quick settings into one soft line at the top of the screen. Free and open source, for Windows 10 and 11."
+    />
+    <link rel="canonical" href="https://flxnsee.github.io/islet/" />
+    <link rel="icon" type="image/svg+xml" href="../crates/islet-app/icons/icon.svg" />
+    <meta name="color-scheme" content="only light" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://flxnsee.github.io/islet/" />
+    <meta property="og:title" content="Islet: a tiny island that replaces the Windows taskbar" />
+    <meta
+      property="og:description"
+      content="Your apps, music, timers, clock and quick settings in one soft line at the top of the screen. Free and open source."
+    />
+    <meta property="og:image" content="https://raw.githubusercontent.com/flxnsee/islet/main/docs/readme/social-preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="./landing.css" />
+    <noscript>
+      <style>
+        .film, .host, .bar { display: none !important; }
+        .words { position: static !important; min-height: 60vh; }
+        .seasons { display: inline !important; mask-image: none !important; }
+        .seasons > span:not(:first-child)::before { content: ", "; }
+      </style>
+    </noscript>
+    <script type="module" src="./landing.ts"></script>
+  </head>
+  <body class="is-arriving">
+    <canvas id="film" class="film" aria-hidden="true"></canvas>
+
+    <!-- The island, as in ui/index.html. -->
+    <header class="host">
+      <div id="line" class="line" role="toolbar" aria-label="Islet">
+        <canvas id="particles" class="particles" aria-hidden="true"></canvas>
+        <button id="start" class="start" type="button"></button>
+        <span class="sep start-sep" aria-hidden="true"></span>
+        <div id="apps" class="row" role="group" aria-label="Sections of this page">
+          <span class="glide" data-static aria-hidden="true"></span>
+        </div>
+        <span id="status-sep" class="sep" aria-hidden="true"></span>
+        <div id="media" class="slot"></div>
+        <div id="timer" class="slot"></div>
+        <div id="popup" class="slot"></div>
+        <button id="tray" class="tray" type="button"></button>
+        <button id="lang" class="lang" type="button"></button>
+        <button id="clock" class="clock" type="button"><b class="time roll"></b></button>
+        <button id="status" class="status" type="button" aria-label="Quick settings"></button>
+      </div>
+    </header>
+    <div id="drop" class="drop" role="menu"></div>
+    <div id="tip" class="tip" role="tooltip"></div>
+
+    <!-- Each section is a stretch of scrolling. Its words stand still over the
+         film and come and go with it. -->
+    <main>
+      <section data-length="130">
+        <div class="words is-middle" id="opening">
+          <h1>Your taskbar could be this small</h1>
+          <a class="cta" href="https://github.com/flxnsee/islet/releases/latest">Download for Windows</a>
+          <p>Free and open source</p>
+        </div>
+      </section>
+      <section data-length="230">
+        <div class="words"><h2>Music plays in the line</h2></div>
+      </section>
+      <section data-length="260">
+        <div class="words"><h2>Timers count down beside it</h2></div>
+      </section>
+      <section data-length="270">
+        <div class="words"><h2>Two letters find any app</h2></div>
+      </section>
+      <section data-length="560">
+        <div class="words">
+          <h2>It dresses for <span class="seasons"><span>winter</span><span>spring</span><span>autumn</span><span>Halloween</span></span></h2>
+        </div>
+      </section>
+      <section data-length="240">
+        <div class="words is-middle"><h2>Quit, and your old taskbar is back</h2></div>
+      </section>
+      <section data-length="100">
+        <div class="words is-middle" id="ending">
+          <h2>Get Islet</h2>
+          <a class="cta" id="get" href="https://github.com/flxnsee/islet/releases/latest">Download for Windows</a>
+          <p>For Windows 10 and 11</p>
+          <details>
+            <summary>Windows shows a warning?</summary>
+            <p>The installer isn’t signed yet. If you got it from our GitHub page, choose More info, then Run anyway.</p>
+          </details>
+          <nav aria-label="Project">
+            <a href="https://github.com/flxnsee/islet">Source</a>
+            <a href="https://github.com/flxnsee/islet/issues/new/choose">Report a problem</a>
+            <a href="https://github.com/flxnsee/islet/blob/main/LICENSE">MIT license</a>
+          </nav>
+        </div>
+      </section>
+    </main>
+
+    <!-- A stand-in for the native taskbar, for when the visitor quits Islet. -->
+    <nav id="bar" class="bar" aria-label="Old taskbar">
+      <div class="bar-apps"></div>
+      <time></time>
+    </nav>
+  </body>
+</html>
