@@ -167,7 +167,7 @@ export interface Keyed {
 /**
  * Makes the children of `box` match `items`: existing elements are kept
  * and moved, new ones spring in, `stagger` ms apart, and missing ones
- * shrink away. Children marked `data-static` are left alone.
+ * shrink away where they are. Children marked `data-static` are left alone.
  */
 export function reconcile(box: HTMLElement, items: readonly Keyed[], stagger = 0): void {
   const live = new Map<string, HTMLElement>();
@@ -180,6 +180,12 @@ export function reconcile(box: HTMLElement, items: readonly Keyed[], stagger = 0
       live.set(child.dataset.key, child);
     }
   }
+  const keys = new Set(items.map((item) => item.key));
+  /** Whether `el` is none of the items, so they go around it. */
+  const passed = (el: HTMLElement): boolean =>
+    el.dataset.static !== undefined ||
+    el.classList.contains("leaving") ||
+    (el.dataset.key !== undefined && !keys.has(el.dataset.key));
   const entering: HTMLElement[] = [];
   let prev: Element | null = null;
   for (const item of items) {
@@ -193,7 +199,7 @@ export function reconcile(box: HTMLElement, items: readonly Keyed[], stagger = 0
     }
     item.update?.(node);
     let ref: Element | null = prev === null ? box.firstElementChild : prev.nextElementSibling;
-    while (ref instanceof HTMLElement && ref.dataset.static !== undefined) {
+    while (ref instanceof HTMLElement && passed(ref)) {
       ref = ref.nextElementSibling;
     }
     if (node !== ref) {
