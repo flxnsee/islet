@@ -704,7 +704,7 @@ export class AppsView {
 
 /**
  * Puts the app's icon into `art`, or a pastel letter while it loads, and
- * asks for the icon if it is not known yet; `onLoad` is called when it
+ * asks for the icon if there is none yet; `onLoad` is called when it
  * arrives.
  */
 export function fillAppArt(
@@ -714,6 +714,9 @@ export function fillAppArt(
   onLoad: (id: string) => void,
 ): void {
   const icon = icons.get(app.id);
+  if (typeof icon !== "string") {
+    icons.request(app.id, onLoad);
+  }
   const key = icon ?? `letter:${app.name}`;
   if (art.dataset.icon === key) {
     return;
@@ -731,9 +734,6 @@ export function fillAppArt(
     art.replaceChildren(placeholderLetter(app.name));
     art.classList.add("is-letter");
     art.style.setProperty("--app-hue", String(placeholderHue(app.id)));
-  }
-  if (icon === undefined) {
-    icons.request(app.id, onLoad);
   }
 }
 

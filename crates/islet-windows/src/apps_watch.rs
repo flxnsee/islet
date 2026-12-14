@@ -349,7 +349,9 @@ struct Worker<F> {
     store: Option<PinStore>,
     /// How to start each app the launcher listed last.
     installed: HashMap<AppKey, AppSource>,
-    icons: HashMap<AppKey, Option<String>>,
+    /// The icons drawn so far. A missing one is not kept, since the shell
+    /// can fail to draw it while Windows is still starting.
+    icons: HashMap<AppKey, String>,
     on_change: F,
 }
 
@@ -382,13 +384,15 @@ impl<F: Fn(AppsChange)> Worker<F> {
             Request::Command(command) => self.command(command),
             Request::Icon(app, reply) => {
                 let icon = match self.icons.get(&app) {
-                    Some(icon) => icon.clone(),
+                    Some(icon) => Some(icon.clone()),
                     None => {
                         let icon = self
                             .source(&app)
                             .and_then(|source| app_icon(&source, ICON_SIZE))
                             .map(|icon| icon.data_url());
-                        self.icons.insert(app, icon.clone());
+                        if let Some(icon) = &icon {
+                            self.icons.insert(app, icon.clone());
+                        }
                         icon
                     }
                 };
@@ -654,4 +658,48 @@ fn create_window() -> windows::core::Result<HWND> {
 
 fn hwnd(address: usize) -> HWND {
     HWND(address as *mut std::ffi::c_void)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::com::with_com;
+
+    /// A worker that is not following any windows.
+    fn worker(store: Option<PinStore>) -> Worker<impl Fn(AppsChange)> {
+        Worker {
+            lister: WindowLister::new(),
+            apps: RunningApps::default(),
+            pins: Pins::default(),
+            store,
+            installed: HashMap::new(),
+            icons: HashMap::new(),
+            on_change: |_| {},
+        }
+    }
+
+    #[test]
+    fn draws_an_icon_that_was_missing_before() {
+        let exe = std::env::var("ComSpec").expect("command prompt");
+        let app = AppKey::from_path(&exe).expect("key");
+        let mut worker = worker(None);
+        let icon = |worker: &mut Worker<_>| {
+            let (reply, answer) = mpsc::channel();
+            with_com(|| worker.handle(Request::Icon(app.clone(), reply)));
+            answer.recv().expect("answer")
+        };
+        assert_eq!(icon(&mut worker), None, "nobody knows the app yet");
+
+        let source = AppSource {
+            aumid: None,
+            path: Some(exe),
+        };
+        worker.installed.insert(app.clone(), source);
+        let drawn = icon(&mut worker);
+        assert!(drawn.is_some());
+
+        // Kept from now on.
+        worker.installed.clear();
+        assert_eq!(icon(&mut worker), drawn);
+    }
 }

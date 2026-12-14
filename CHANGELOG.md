@@ -18,6 +18,8 @@ project uses [Semantic Versioning](https://semver.org/).
   before it opened. It used to stay open.
 - Typing Japanese, Chinese or Korean in the launcher works: Enter takes the
   text being written instead of starting an app.
+- An app whose icon could not be drawn, as can happen right after signing
+  in, gets it later. It used to keep a letter until Islet was restarted.
 
 ## [0.4.0] - 2026-12-14
 
