@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The launcher finds an Arabic app name typed with ه for ة or ى for ي, as
+  people often write them.
+
 ## [0.4.1] - 2026-12-14
 
 ### Fixed
