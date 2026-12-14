@@ -8,6 +8,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The language mark follows a Microsoft Store app in front, such as
+  Calculator or Settings. It used to keep the language from before.
 - The launcher finds an Arabic app name typed with ه for ة or ى for ي, as
   people often write them.
 - Arabic and Hebrew song titles, window titles, notifications and

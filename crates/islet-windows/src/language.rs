@@ -8,6 +8,10 @@
 //! [`REFRESH`]. A read is two cheap calls, and the reading is only sent on
 //! when the language changes. Nothing is loaded into other processes.
 //!
+//! A Store app's window in front is a frame of a shared host process, and
+//! the app takes the keyboard on the `CoreWindow` inside it, so its
+//! language is read there.
+//!
 //! Like the taskbar, there is no language mark while only one keyboard
 //! layout is installed.
 
@@ -16,16 +20,17 @@ use std::thread;
 use std::time::Duration;
 
 use islet_core::status::{InputChoice, InputLanguage};
-use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Globalization::{
     GetLocaleInfoEx, LCIDToLocaleName, LOCALE_ALLOW_NEUTRAL_NAMES, LOCALE_SISO639LANGNAME2,
     LOCALE_SLOCALIZEDDISPLAYNAME,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardLayoutList, HKL};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowThreadProcessId, PostMessageW, WM_INPUTLANGCHANGEREQUEST,
+    FindWindowExW, GetForegroundWindow, GetWindowThreadProcessId, PostMessageW,
+    WM_INPUTLANGCHANGEREQUEST,
 };
-use windows::core::PCWSTR;
+use windows::core::{PCWSTR, w};
 
 /// How often the language is read. Fast enough that the mark follows a
 /// switch at once.
@@ -100,13 +105,29 @@ fn read_language_id() -> Option<u16> {
         if window.is_invalid() {
             return None;
         }
-        let thread = GetWindowThreadProcessId(window, None);
+        let thread = input_thread(window);
         if thread == 0 {
             return None;
         }
         // The low word of the layout handle is its language identifier.
         let layout = GetKeyboardLayout(thread);
         u16::try_from(layout.0 as usize & 0xFFFF).ok()
+    }
+}
+
+/// The thread that takes the keyboard for `window`: that of the Store
+/// app's `CoreWindow` inside it if there is one, or else its own.
+fn input_thread(window: HWND) -> u32 {
+    // SAFETY: plain queries. A stale handle makes them fail, and the
+    // thread id is then 0, which callers check.
+    unsafe {
+        let core = FindWindowExW(
+            Some(window),
+            None,
+            w!("Windows.UI.Core.CoreWindow"),
+            PCWSTR::null(),
+        );
+        GetWindowThreadProcessId(core.unwrap_or(window), None)
     }
 }
 
@@ -126,8 +147,10 @@ pub fn choices() -> Vec<InputChoice> {
         let mut layouts = vec![HKL::default(); usize::try_from(layout_count()).unwrap_or(0)];
         let count = GetKeyboardLayoutList(Some(&mut layouts));
         layouts.truncate(usize::try_from(count).unwrap_or(0));
-        let thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
-        (layouts, GetKeyboardLayout(thread))
+        (
+            layouts,
+            GetKeyboardLayout(input_thread(GetForegroundWindow())),
+        )
     };
     layouts
         .into_iter()
