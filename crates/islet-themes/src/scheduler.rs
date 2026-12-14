@@ -50,24 +50,21 @@ impl SeasonalTheme {
     }
 }
 
-/// The theme in season on `today`, or `None` if none is.
+/// The themes in season on `today`, the one to wear first. The others are
+/// for when that one turns out to be broken.
 ///
-/// When several are, the one with the fewest days wins, so a theme for
-/// Christmas week takes over from one for the whole winter and then gives
-/// it back. Themes with as many days go by id, so the pick never depends
-/// on the order the themes were found in.
+/// The one with the fewest days wins, so a theme for Christmas week takes
+/// over from one for the whole winter and then gives it back. Themes with
+/// as many days go by id, so the pick never depends on the order the
+/// themes were found in.
 #[must_use]
-pub fn in_season(themes: &[SeasonalTheme], today: MonthDay) -> Option<&ThemeId> {
-    themes
+pub fn in_season(themes: &[SeasonalTheme], today: MonthDay) -> Vec<&ThemeId> {
+    let mut found: Vec<&SeasonalTheme> = themes
         .iter()
         .filter(|theme| theme.schedule.contains(today))
-        .min_by(|a, b| {
-            a.schedule
-                .days()
-                .cmp(&b.schedule.days())
-                .then_with(|| a.id.as_str().cmp(b.id.as_str()))
-        })
-        .map(|theme| &theme.id)
+        .collect();
+    found.sort_by_key(|theme| (theme.schedule.days(), theme.id.as_str()));
+    found.into_iter().map(|theme| &theme.id).collect()
 }
 
 #[cfg(test)]
@@ -89,7 +86,8 @@ mod tests {
     }
 
     fn pick<'a>(themes: &'a [SeasonalTheme], today: &str) -> Option<&'a str> {
-        in_season(themes, day(today)).map(ThemeId::as_str)
+        let found = in_season(themes, day(today));
+        found.first().map(|id| id.as_str())
     }
 
     #[test]
@@ -131,6 +129,20 @@ mod tests {
         assert_eq!(pick(&themes, "12-27"), Some("winter"));
         assert_eq!(pick(&themes, "01-01"), Some("new-year"));
         assert_eq!(pick(&themes, "01-02"), Some("winter"));
+    }
+
+    #[test]
+    fn the_other_themes_in_season_follow() {
+        let themes = [
+            theme("winter", "12-01", "02-28"),
+            theme("spring", "03-20", "05-31"),
+            theme("christmas", "12-20", "12-26"),
+        ];
+        let ids: Vec<&str> = in_season(&themes, day("12-24"))
+            .into_iter()
+            .map(ThemeId::as_str)
+            .collect();
+        assert_eq!(ids, ["christmas", "winter"]);
     }
 
     #[test]
