@@ -104,6 +104,8 @@ export class LauncherView {
       return;
     }
     this.handedOff = false;
+    // Enter starts the first app, not whichever was selected last time.
+    this.selected = 0;
     dropdown.open(LAUNCHER, this.button, LAUNCHER, (el) => this.fill(el), {
       stayOnLeave: true,
       onClose: () => this.closed(),
