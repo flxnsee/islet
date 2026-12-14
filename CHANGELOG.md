@@ -28,6 +28,8 @@ project uses [Semantic Versioning](https://semver.org/).
   connected right now, instead of switching to another copy.
 - If the theme in season cannot be loaded, the next one in season is worn
   instead of none.
+- Switching "Hide the Windows taskbar" off and on quickly always ends with
+  the taskbar as the setting shows.
 
 ## [0.4.0] - 2026-12-14
 
