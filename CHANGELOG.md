@@ -24,6 +24,8 @@ project uses [Semantic Versioning](https://semver.org/).
   answers, and connecting uses the adapter that knows the password.
 - Pinned apps are no longer lost if another program holds their file when
   Islet starts. They come back once the file can be read.
+- Starting with Windows keeps pointing at an Islet on a drive that is not
+  connected right now, instead of switching to another copy.
 
 ## [0.4.0] - 2026-12-14
 
