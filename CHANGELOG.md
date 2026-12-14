@@ -6,6 +6,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Arabic and Hebrew song titles, window titles, notifications and
+  tooltips read from the right, and a long one is cut at its end. They
+  used to be cut at the start, with words and brackets out of order.
+
 ## [0.4.1] - 2026-12-14
 
 ### Fixed
