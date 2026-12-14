@@ -15,7 +15,6 @@ export interface View {
   /** What sizes are measured in. */
   u: number;
   time: number;
-  dark: boolean;
   /** The colour everything here is a tone of. */
   paper: Rgb;
 }
@@ -23,12 +22,8 @@ export interface View {
 const TAU = Math.PI * 2;
 const WHITE: Rgb = [255, 255, 255];
 
-/** In the dark a colour is only a glow on the paper. */
-const on = ({ paper, dark }: View, color: Rgb, day: number, night: number): Rgb =>
-  blend(paper, color, dark ? night : day);
-
-/** A pastel with its colour brought out: at night a pale one is only grey. */
-const rich = ([r, g, b]: Rgb): Rgb => [255 * (r / 255) ** 4, 255 * (g / 255) ** 4, 255 * (b / 255) ** 4];
+/** A colour thinned with the paper it is on. */
+const on = ({ paper }: View, color: Rgb, strength: number): Rgb => blend(paper, color, strength);
 
 function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
   ctx.beginPath();
@@ -46,23 +41,20 @@ interface Land {
   falls: "snow" | "petals" | "leaves" | "stars" | "clouds";
   /** What falls, or floats. */
   bits: readonly Rgb[];
-  /** Already a night, so the colours are used as they are. */
-  night?: boolean;
 }
 
-const land = (hills: [string, string, string], sun: string, falls: Land["falls"], bits: string[], night = false): Land => ({
+const land = (hills: [string, string, string], sun: string, falls: Land["falls"], bits: string[]): Land => ({
   hills: [hex(hills[0]), hex(hills[1]), hex(hills[2])],
   sun: hex(sun),
   falls,
   bits: bits.map(hex),
-  night,
 });
 
 const LANDS = {
   winter: land(["#e4f0fc", "#eff6fd", "#fbfdff"], "#fdf6e3", "snow", ["#ffffff"]),
   spring: land(["#e3efcf", "#d3e8bd", "#c3dfab"], "#fff3cf", "petals", ["#fbc3d1", "#ffffff", "#f7adc0"]),
   autumn: land(["#f8d3a0", "#f4c488", "#efb573"], "#fff0cf", "leaves", ["#e7a05a", "#d98a4c", "#efbd62"]),
-  halloween: land(["#36204a", "#22122f", "#150a1f"], "#5a3a68", "stars", ["#ffd9a8", "#c9a6e8"], true),
+  halloween: land(["#36204a", "#22122f", "#150a1f"], "#5a3a68", "stars", ["#ffd9a8", "#c9a6e8"]),
   none: land(["#fbdfe6", "#fdd6cb", "#fde6b4"], "#fff3cf", "petals", ["#ffffff", "#c9b9f5"]),
   desktop: land(["#d9ebc4", "#c8e2ae", "#b7d89a"], "#fff6d8", "clouds", ["#ffffff"]),
 } satisfies Record<string, Land>;
@@ -89,7 +81,7 @@ function hill({ ctx, w, h, time }: View, layer: number, travel: number): void {
 }
 
 function falling(view: View, { falls, bits }: Land): void {
-  const { ctx, w, h, u, time, dark } = view;
+  const { ctx, w, h, u, time } = view;
   const many = Math.round((falls === "snow" ? 54 : falls === "stars" ? 46 : 20) * Math.min(1, 0.45 + w / 2400));
   for (let i = 0; i < many; i++) {
     const color = bits[i % bits.length] ?? WHITE;
@@ -104,7 +96,7 @@ function falling(view: View, { falls, bits }: Land): void {
     const down = (noise(i, 11) + time * speed * mix(0.6, 1.3, noise(i, 13))) % 1;
     const x = ((noise(i, 10) + time * 0.006 + 0.015 * Math.sin(time * 0.7 + i)) % 1) * w;
     const y = mix(-0.04, 1.04, down) * h;
-    ctx.globalAlpha = dark ? 0.3 : falls === "snow" ? 0.9 : 0.62;
+    ctx.globalAlpha = falls === "snow" ? 0.9 : 0.62;
     ctx.fillStyle = css(color);
     if (falls === "snow") {
       dot(ctx, x, y, size * 0.0075);
@@ -126,7 +118,7 @@ function falling(view: View, { falls, bits }: Land): void {
 /** Clouds are pills, like everything else here. */
 function clouds(view: View): void {
   const { ctx, w, h, u, time } = view;
-  ctx.fillStyle = css(on(view, WHITE, 0.6, 0.07));
+  ctx.fillStyle = css(on(view, WHITE, 0.6));
   for (let i = 0; i < 4; i++) {
     const long = u * mix(0.2, 0.34, noise(i, 21));
     const thick = long * 0.23;
@@ -148,8 +140,7 @@ function clouds(view: View): void {
 export function landscape(view: View, name: LandName, travel: number, across: number, up: number): void {
   const { ctx, w, h, u } = view;
   const scene: Land = LANDS[name];
-  const tone = (color: Rgb, night: number): string => css(scene.night ? color : on(view, color, 1, night));
-  ctx.fillStyle = tone(scene.sun, 0.62);
+  ctx.fillStyle = css(scene.sun);
   dot(ctx, w * across, h * (1 - up), u * 0.12);
   if (scene.falls === "clouds") {
     clouds(view);
@@ -157,7 +148,7 @@ export function landscape(view: View, name: LandName, travel: number, across: nu
     falling(view, scene);
   }
   scene.hills.forEach((color, layer) => {
-    ctx.fillStyle = tone(view.dark && !scene.night ? rich(color) : color, 0.13 + layer * 0.06);
+    ctx.fillStyle = css(color);
     hill(view, layer, travel * 3);
   });
   if (scene.falls !== "clouds" && scene.falls !== "stars") {
@@ -179,7 +170,7 @@ export function rings(view: View, beat: number): void {
     // A ring keeps its tone all the way out, and fades into the paper.
     const deep = (k - Math.floor(flow)) % 2 === 0 ? 1 : 0.35;
     const strength = deep * (1 - span(r, u * 0.1, reach) * 0.85);
-    ctx.fillStyle = css(on(view, color, 0.3 * strength, 0.2 * strength));
+    ctx.fillStyle = css(on(view, color, 0.3 * strength));
     dot(ctx, cx, cy, r);
   }
 }
@@ -190,7 +181,7 @@ export function sweep(view: View, left: number): void {
     return;
   }
   const { ctx, cx, cy, w, h } = view;
-  ctx.fillStyle = css(on(view, hex("#ffd35c"), 0.5, 0.17));
+  ctx.fillStyle = css(on(view, hex("#ffd35c"), 0.5));
   ctx.beginPath();
   ctx.moveTo(cx, cy);
   ctx.arc(cx, cy, Math.hypot(w, h), -TAU / 4, -TAU / 4 + TAU * Math.min(left, 0.99999));
@@ -219,7 +210,7 @@ export function tiles(view: View, typed: number): void {
       }
       const x = cx + (column + (drift % 1)) * step;
       const y = cy + (row + (drift % 1)) * step;
-      ctx.fillStyle = css(on(view, colors[id % colors.length] ?? WHITE, 0.36, 0.07));
+      ctx.fillStyle = css(on(view, colors[id % colors.length] ?? WHITE, 0.36));
       ctx.beginPath();
       ctx.roundRect(x - size / 2, y - size / 2, size, size, size * 0.28);
       ctx.fill();

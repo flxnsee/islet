@@ -5,6 +5,8 @@
 @import "../../../ui/src/style.css";
 
 :root {
+  /* Always the pastels, whatever Windows is set to. */
+  color-scheme: only light;
   /* The scene's flat paper and its one ink, set by the script. */
   --paper: #d6e8f9;
   --pen: #234a73;
@@ -172,12 +174,6 @@ details p { margin-top: 8px; }
 .bar time { position: absolute; right: 18px; }
 .bar .bar-start { width: auto; padding: 0 14px; background: #46378a; color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .bar .bar-start:hover { background: #37296f; }
-
-@media (prefers-color-scheme: dark) {
-  .host { filter: drop-shadow(0 0 0.6px color-mix(in oklab, var(--ink) 70%, transparent)) drop-shadow(0 4px 10px rgb(0 0 0 / 40%)); }
-  .bar { background: #3a3c4a; color: #ededf0; }
-  .bar button:hover { background: rgb(255 255 255 / 10%); }
-}
 
 /* ---------- Smaller windows ---------- */
 

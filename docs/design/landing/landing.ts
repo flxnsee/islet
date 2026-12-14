@@ -54,7 +54,6 @@ const bar = get("#bar");
 const line = get("#line");
 const sections = [...document.querySelectorAll<HTMLElement>("main section")];
 const words = sections.map((section) => section.querySelector<HTMLElement>(".words") ?? section);
-const dark = matchMedia("(prefers-color-scheme: dark)");
 
 /* ---------- The playhead ---------- */
 
@@ -172,22 +171,20 @@ function themeToday(): ThemePayload | null {
 const inSeason = themeToday();
 
 /** The opening is drawn in the colours of the season too. */
-const OPENINGS: Record<string, { light: [string, string]; dark: [string, string] }> = {
-  winter: { light: ["#d6e8f9", "#234a73"], dark: ["#16202e", "#d6e8f9"] },
-  spring: { light: ["#ffe1e8", "#8c2c4c"], dark: ["#2b1c26", "#ffe1e8"] },
-  autumn: { light: ["#fbe2bd", "#7d3a12"], dark: ["#2a1f18", "#fbe2bd"] },
-  halloween: { light: ["#2a1738", "#ffd9a8"], dark: ["#2a1738", "#ffd9a8"] },
-  none: { light: ["#ebe5fb", "#46378a"], dark: ["#201e2c", "#e6defa"] },
+const OPENINGS: Record<string, [paper: string, ink: string]> = {
+  winter: ["#d6e8f9", "#234a73"],
+  spring: ["#ffe1e8", "#8c2c4c"],
+  autumn: ["#fbe2bd", "#7d3a12"],
+  halloween: ["#2a1738", "#ffd9a8"],
+  none: ["#ebe5fb", "#46378a"],
 };
 
 let look: Look;
 
 function readLook(): void {
-  const opening = OPENINGS[inSeason?.id ?? "none"] ?? OPENINGS.none;
-  const [paper, ink] = dark.matches ? opening.dark : opening.light;
+  const [paper, ink] = OPENINGS[inSeason?.id ?? "none"] ?? OPENINGS.none;
   const surface = getComputedStyle(root).getPropertyValue("--surface").trim();
   look = {
-    dark: dark.matches,
     surface: /^#[0-9a-f]{6}$/i.test(surface) ? hex(surface) : ([251, 250, 254] as Rgb),
     opening: { paper: hex(paper), ink: hex(ink), land: isLand(inSeason?.id ?? null) ? (inSeason?.id as LandName) : "none" },
   };
@@ -581,9 +578,5 @@ document.addEventListener("click", (event) => {
   }
 });
 document.addEventListener("visibilitychange", () => wake());
-dark.addEventListener("change", () => {
-  readLook();
-  wake();
-});
 get("#ending details").addEventListener("toggle", () => wake());
 wake();

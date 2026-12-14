@@ -34,7 +34,6 @@ export interface Marks {
 }
 
 export interface Look {
-  dark: boolean;
   /** The line's own colour. */
   surface: Rgb;
   /** The opening scene wears the theme in season. */
@@ -148,13 +147,7 @@ export function sceneAt(at: number): number {
 }
 
 const TILES = ["#c9b9f5", "#ffb9a5", "#ffdb78", "#a3cdf2", "#f6a9ba", "#ffffff"].map(hex);
-const BAR = { light: hex("#c3c8d7"), dark: hex("#3a3c4a") };
-
-/** In the dark a scene keeps its colour: the paper is its ink, put out. */
-const atNight = ({ paper, ink }: Tone): Tone => ({
-  paper: blend([8, 8, 12], ink, 0.42),
-  ink: blend(paper, ink, 0.04),
-});
+const BAR = hex("#c3c8d7");
 
 /** Where the seasons are: which one, and how far into turning into the next. */
 function seasonAt(progress: number): { season: number; turn: number } {
@@ -168,9 +161,7 @@ function toneOf(scene: number, look: Look, season = 0): Tone {
   if (scene === 0) {
     return look.opening;
   }
-  const day = [MUSIC, MUSIC, TIMER, SEARCH, SEASONS[season] ?? SEASONS[0], BACK, GET][scene] ?? GET;
-  // Halloween happens at night either way.
-  return look.dark && !(scene === 4 && season === 3) ? atNight(day) : day;
+  return [MUSIC, MUSIC, TIMER, SEARCH, SEASONS[season] ?? SEASONS[0], BACK, GET][scene] ?? GET;
 }
 
 /** What the words over the film are drawn in at `at`. */
@@ -256,7 +247,7 @@ function waveHeight(s: Stage, i: number): number {
 }
 
 const waveWidth = (s: Stage): number => Math.min((s.w / PIECES) * 0.44, 11);
-const waveColor = (s: Stage): Rgb => (s.frame.look.dark ? hex("#e79a86") : hex("#f39a82"));
+const WAVE = hex("#f39a82");
 
 function tick(s: Stage, i: number, progress: number): { w: number; h: number; color: Rgb; alpha: number } {
   // The ends of the wave meet at the top, so it fills the dial backwards.
@@ -292,7 +283,7 @@ function bent(s: Stage, i: number, bend: number, progress: number): Piece {
     w,
     mix(waveHeight(s, i), mark.h, t),
     -turn * along,
-    blend(waveColor(s), mark.color, t),
+    blend(WAVE, mark.color, t),
     w / 2,
     w / 2,
     mix(1, mark.alpha, t),
@@ -346,8 +337,8 @@ function snowflake(s: Stage, i: number): Piece {
   const j = Math.floor(i / 6);
   const turn = (arm / 6) * TAU + s.frame.time * 0.14;
   const breathe = 1 + 0.03 * Math.sin(s.frame.time * 1.4 + j);
-  const main = s.frame.look.dark ? hex("#e3f0ff") : hex("#4d88c8");
-  const soft = s.frame.look.dark ? hex("#8fbdec") : hex("#93bee9");
+  const main = hex("#4d88c8");
+  const soft = hex("#93bee9");
   const thick = s.u * 0.021;
   if (j < 6) {
     const far = s.u * (0.045 + j * 0.054) * breathe;
@@ -434,8 +425,7 @@ function taskbar(s: Stage, i: number): Piece {
   // A little wider than the stage, to hide its ends.
   const spill = 24;
   const w = (s.w + spill * 2) / PIECES;
-  const color = s.frame.look.dark ? BAR.dark : BAR.light;
-  return piece((i + 0.5) * w - spill, s.h - s.bar / 2, w + 0.8, s.bar, 0, color, 0);
+  return piece((i + 0.5) * w - spill, s.h - s.bar / 2, w + 0.8, s.bar, 0, BAR, 0);
 }
 
 /** A pill cut into slices, as tall as the pill is where they are. */
@@ -604,7 +594,7 @@ function paper(ctx: CanvasRenderingContext2D, s: Stage): void {
 /** The paper of one scene, with what is on it. */
 function wallpaper(ctx: CanvasRenderingContext2D, s: Stage, scene: number, paper: Rgb, which: number): void {
   const { at, time, beat, look, marks } = s.frame;
-  const view: View = { ctx, w: s.w, h: s.h, cx: s.cx, cy: s.cy, u: s.u, time, dark: look.dark, paper };
+  const view: View = { ctx, w: s.w, h: s.h, cx: s.cx, cy: s.cy, u: s.u, time, paper };
   ctx.fillStyle = css(paper);
   ctx.fillRect(0, 0, s.w, s.h);
   switch (scene) {
@@ -635,7 +625,7 @@ function wallpaper(ctx: CanvasRenderingContext2D, s: Stage, scene: number, paper
       landscape(view, "desktop", 0.2 + (at - 5) * 0.3, 0.16, 0.74);
       break;
     default:
-      echoes(view, marks.button, [GET, SEASONS[0], SEARCH, TIMER, MUSIC, SEASONS[1]].map((each) => (look.dark ? atNight(each ?? GET) : (each ?? GET)).paper));
+      echoes(view, marks.button, [GET, SEASONS[0], SEARCH, TIMER, MUSIC, SEASONS[1]].map((each) => (each ?? GET).paper));
   }
 }
 
@@ -833,7 +823,7 @@ function riders(ctx: CanvasRenderingContext2D, s: Stage, list: readonly Piece[])
       ctx.drawImage(image, x - size / 2, under.y - size / 2, size, size);
     }
   });
-  const ink: Rgb = s.frame.look.dark ? [237, 237, 240] : [43, 43, 48];
+  const ink: Rgb = [43, 43, 48];
   if (s.w > 620) {
     words(ctx, clock, s.w - 46, s.h - s.bar / 2, 12.5, ink, 1, opening ? 1 - span(intro, 0.05, 0.2) : show);
   }

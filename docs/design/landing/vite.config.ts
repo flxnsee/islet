@@ -30,7 +30,8 @@ function oneFile(): Plugin {
           delete bundle[name];
         }
       }
-      page.source = html;
+      // The page is always light, and so are the island and the themes on it.
+      page.source = html.replace(/\(prefers-color-scheme:\s*dark\)/g, "not all");
     },
   };
 }
