@@ -1727,7 +1727,7 @@ checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 
 [[package]]
 name = "islet-app"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "islet-core",
@@ -1747,7 +1747,7 @@ dependencies = [
 
 [[package]]
 name = "islet-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "base64 0.23.1",
  "serde",
@@ -1757,7 +1757,7 @@ dependencies = [
 
 [[package]]
 name = "islet-setup"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "islet-core",
@@ -1773,7 +1773,7 @@ dependencies = [
 
 [[package]]
 name = "islet-themes"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "base64 0.23.1",
  "serde",
@@ -1783,7 +1783,7 @@ dependencies = [
 
 [[package]]
 name = "islet-windows"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "islet-core",
  "thiserror 2.0.21",

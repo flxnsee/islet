@@ -6,6 +6,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-14
+
 ### Fixed
 
 - An app that blinks its icon among the hidden icons no longer shows a
@@ -399,7 +401,8 @@ project uses [Semantic Versioning](https://semver.org/).
   cannot be read is kept as `pins.json.bak` (`islet-core` pins,
   `islet-windows` apps). The `?demo` page starts with two pins.
 
-[Unreleased]: https://github.com/flxnsee/islet/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/flxnsee/islet/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/flxnsee/islet/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/flxnsee/islet/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/flxnsee/islet/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/flxnsee/islet/compare/v0.2.0...v0.3.0
