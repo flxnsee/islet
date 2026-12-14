@@ -30,6 +30,7 @@ project uses [Semantic Versioning](https://semver.org/).
   instead of none.
 - Switching "Hide the Windows taskbar" off and on quickly always ends with
   the taskbar as the setting shows.
+- Muting right after moving the volume slider keeps the new volume.
 
 ## [0.4.0] - 2026-12-14
 
