@@ -346,12 +346,12 @@ fn run(
         // Take everything that queued up meanwhile and keep the latest.
         let mut device_changed = false;
         let mut latest = None;
-        let mut wanted = None;
+        let mut wanted = Vec::new();
         for message in std::iter::once(first).chain(rx.try_iter()) {
             match message {
                 Message::Shutdown => return,
                 Message::DefaultDeviceChanged => device_changed = true,
-                Message::Set(change) => wanted = Some(change),
+                Message::Set(change) => queue(&mut wanted, change),
                 Message::Volume {
                     generation: from,
                     scalar,
@@ -362,11 +362,12 @@ fn run(
             }
         }
 
-        if let Some(change) = wanted
-            && let Some(endpoint) = &endpoint
-            && let Err(err) = endpoint.set(change)
-        {
-            tracing::warn!(error = %err, ?change, "the volume did not change");
+        for change in wanted {
+            if let Some(endpoint) = &endpoint
+                && let Err(err) = endpoint.set(change)
+            {
+                tracing::warn!(error = %err, ?change, "the volume did not change");
+            }
         }
         if device_changed {
             // Release the old subscription before taking the new one.
@@ -391,6 +392,18 @@ fn run(
                 None => {}
             }
         }
+    }
+}
+
+/// Adds `change` to the ones to make. Dragging the slider asks for many
+/// levels in a row, and only the last of them is made.
+fn queue(wanted: &mut Vec<VolumeChange>, change: VolumeChange) {
+    if let (Some(VolumeChange::Percent(last)), VolumeChange::Percent(percent)) =
+        (wanted.last_mut(), change)
+    {
+        *last = percent;
+    } else {
+        wanted.push(change);
     }
 }
 
@@ -428,4 +441,32 @@ fn attach(
         on_change(VolumeEvent::Current(level));
     }
     endpoint
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn makes_every_kind_of_change_that_queued_up() {
+        use VolumeChange::{Mute, Percent};
+        let made = |changes: &[VolumeChange]| {
+            let mut wanted = Vec::new();
+            for &change in changes {
+                queue(&mut wanted, change);
+            }
+            wanted
+        };
+        assert_eq!(made(&[Percent(30), Mute(true)]), [Percent(30), Mute(true)]);
+        assert_eq!(made(&[Mute(true), Percent(30)]), [Mute(true), Percent(30)]);
+        // Only the last level of a drag.
+        assert_eq!(
+            made(&[Percent(10), Percent(20), Percent(30)]),
+            [Percent(30)]
+        );
+        assert_eq!(
+            made(&[Percent(10), Percent(20), Mute(false), Percent(30)]),
+            [Percent(20), Mute(false), Percent(30)]
+        );
+    }
 }
