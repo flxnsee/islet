@@ -10,6 +10,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - Alt+Space opens the launcher below the island while a window covers it.
   It used to open over the island, on top of the Start button and apps.
+- The icon of an app that closes shrinks away where it is. It used to jump
+  behind the other apps first.
 
 ## [0.4.0] - 2026-12-14
 
