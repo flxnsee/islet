@@ -12,6 +12,8 @@ project uses [Semantic Versioning](https://semver.org/).
   It used to open over the island, on top of the Start button and apps.
 - The icon of an app that closes shrinks away where it is. It used to jump
   behind the other apps first.
+- The app row shows what changed while an icon was pressed, such as an app
+  asking for attention. It used to wait for the next change.
 
 ## [0.4.0] - 2026-12-14
 
