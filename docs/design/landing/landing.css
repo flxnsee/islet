@@ -62,8 +62,8 @@ section { position: relative; }
   text-wrap: balance;
 }
 
-.words h1 { max-width: 9.6em; font-size: clamp(46px, 8.4vw, 128px); }
-.words h2 { font-size: clamp(32px, 4.9vw, 74px); }
+.words h1 { max-width: 9.6em; font-size: clamp(38px, min(8.4vw, 15vh), 128px); }
+.words h2 { font-size: clamp(28px, min(4.9vw, 9.5vh), 74px); }
 .words p { max-width: 30em; margin: 0; }
 
 /* A word rises from behind the edge of its own window, and leaves the same
@@ -205,6 +205,18 @@ details p { margin-top: 8px; }
   .bar time { display: none; }
   .bar button { width: 36px; }
 }
+
+@media (max-height: 520px) {
+  /* A phone on its side: everything still fits on one screen. */
+  .words { gap: 12px; padding-top: 60px; padding-bottom: 5vh; font-size: 15px; line-height: 1.4; }
+  .words nav,
+  details { font-size: 14px; }
+  .cta { padding: 9px 24px 11px; font-size: 16px; }
+  details p { max-width: 44em; margin-top: 4px; }
+}
+
+/* The old taskbar is up: the words make room for it. */
+.is-quit .words:not(.is-middle) { padding-bottom: max(9vh, 68px); }
 
 /* A click on the record stops it. */
 .is-music body { cursor: pointer; }

@@ -13,6 +13,7 @@ import {
   SCENES,
   SEASON_IDS,
   dialAt,
+  iconAt,
   drawFilm,
   inkAt,
   ribbonEdge,
@@ -21,6 +22,7 @@ import {
   seasonRoll,
   wordsAt,
 } from "./film";
+import { Playhead } from "./playhead";
 import { type LandName, isLand } from "./backdrop";
 import { type Rgb, css, hex, span } from "./shapes";
 import { type Scene, get, startIsland } from "./island";
@@ -64,23 +66,52 @@ let lengths: number[] = [];
 const OPENS = [0, 0.08, 0.03, 0.02, 0.02, 0.1, 0];
 
 /** The stage is as wide as the page, so it and the island share a middle. */
-let stageWidth = root.clientWidth;
+let stageWidth = 0;
+let stageHeight = 0;
+let stageScale = 1;
+/** The height of the window the sections were measured with. */
+let layoutHeight = 0;
+/** Where the page is scrolled to, in scenes. */
+let place = 0;
 
 function layOut(): void {
   let top = 0;
   tops = [];
   lengths = [];
   for (const section of sections) {
-    const length = (Number(section.dataset.length) / 100) * innerHeight;
+    const length = (Number(section.dataset.length) / 100) * layoutHeight;
     section.style.height = `${length}px`;
     tops.push(top);
     lengths.push(length);
     top += length;
   }
+}
+
+/** Makes the picture as large as the window, in real pixels. */
+function sizeCanvas(): void {
   stageWidth = root.clientWidth;
-  const scale = devicePixelRatio;
-  canvas.width = Math.round(stageWidth * scale);
-  canvas.height = Math.round(innerHeight * scale);
+  stageHeight = innerHeight;
+  stageScale = devicePixelRatio;
+  canvas.width = Math.round(stageWidth * stageScale);
+  canvas.height = Math.round(stageHeight * stageScale);
+}
+
+/** How much a phone's own bars take and give back while you scroll. */
+const PHONE_BARS = 140;
+
+/** Follows the window when its size has changed, and keeps the place in the film. */
+function fitWindow(): void {
+  if (root.clientWidth === stageWidth && innerHeight === stageHeight && devicePixelRatio === stageScale) {
+    return;
+  }
+  const wider = root.clientWidth !== stageWidth;
+  sizeCanvas();
+  if (wider || Math.abs(innerHeight - layoutHeight) > PHONE_BARS) {
+    layoutHeight = innerHeight;
+    layOut();
+    const whole = Math.floor(place);
+    scrollTo({ top: (tops[whole] ?? 0) + (place - whole) * (lengths[whole] ?? 0), behavior: "instant" });
+  }
 }
 
 /** The place in the film for where the page is scrolled to. */
@@ -305,11 +336,11 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-d
 
 const INTRO_HOLD = 0.55;
 const INTRO_LENGTH = 1.7;
-/** How fast the playhead catches up with the scrolling, per second. */
-const CATCH_UP = 6.5;
 
+let playhead = new Playhead(0);
+/** What the film shows: the playhead, or a still without motion. */
 let at = 0;
-let introFrom = -1;
+let introTime = 0;
 let intro = 0;
 let arrived = false;
 let shownPaper = "";
@@ -349,14 +380,16 @@ function drawPreviews(frame: Frame): void {
 }
 
 function render(now: number): void {
-  if (!settled) {
+  if (!settled || innerHeight < 1 || root.clientWidth < 1) {
     running = false;
     return;
   }
+  fitWindow();
   const step = Math.min((now - last) / 1000, 0.05);
   last = now;
   const still = reducedMotion();
   const target = scrolledTo();
+  place = target;
 
   if (still) {
     // Without motion the film is a slide show: one good frame a scene.
@@ -372,14 +405,14 @@ function render(now: number): void {
   } else {
     time += step;
     beat += step * sound;
-    at += (target - at) * (1 - Math.exp(-CATCH_UP * step));
-    if (Math.abs(target - at) < 0.0004) {
-      at = target;
-    }
     if (intro < 1) {
-      introFrom = introFrom < 0 ? now : introFrom;
-      intro = span((now - introFrom) / 1000, INTRO_HOLD, INTRO_HOLD + INTRO_LENGTH);
+      // Whoever scrolls on does not wait for the opening.
+      introTime += step * (target > 0.02 ? 4 : 1);
+      intro = span(introTime, INTRO_HOLD, INTRO_HOLD + INTRO_LENGTH);
+    } else {
+      playhead.step(target, step);
     }
+    at = playhead.at;
   }
   sound += ((playing ? 1 : 0) - sound) * (still ? 1 : 1 - Math.exp(-7 * step));
   if (sound < 0.005) {
@@ -393,7 +426,7 @@ function render(now: number): void {
   if (context !== null) {
     const scale = devicePixelRatio;
     context.setTransform(scale, 0, 0, scale, 0, 0);
-    drawFilm(context, stageWidth, innerHeight, frame);
+    drawFilm(context, stageWidth, stageHeight, frame);
   }
   placeWords(at, still);
   openingWords(frame);
@@ -414,11 +447,12 @@ function render(now: number): void {
     root.style.setProperty("--paper", paper);
   }
   body.classList.toggle("is-out", at > 0.16 && at < 1.9 && !still);
-  body.classList.toggle("is-away", !isRunning || (at > 4.93 && at < 5.8));
+  body.classList.toggle("is-away", !isRunning || oldTaskbar());
+  body.classList.toggle("is-quit", !isRunning);
   const season = seasonOf(at);
   island.wear(season === null ? inSeason : (themes.get(SEASON_IDS[season] ?? "") ?? null));
   island.mirrorDial(dialAt(at));
-  island.setFront(sceneAt(target));
+  island.setFront(sceneAt(still ? target : playhead.rest));
   root.classList.toggle("is-music", at > 0.95 && at < 1.7);
   drawPreviews(frame);
 
@@ -436,7 +470,7 @@ function openingWords(frame: Frame): void {
     opening.style.clipPath = "";
     return;
   }
-  const edge = ribbonEdge(stageWidth, innerHeight, frame)
+  const edge = ribbonEdge(stageWidth, stageHeight, frame)
     .map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`)
     .join(", ");
   opening.style.clipPath = `polygon(${edge}, ${stageWidth}px ${innerHeight}px, 0 ${innerHeight}px)`;
@@ -455,6 +489,9 @@ function wake(): void {
 
 let isRunning = true;
 
+/** Whether the film shows the old taskbar, so the island is away. */
+const oldTaskbar = (): boolean => at > 4.93 && at < 5.8;
+
 function setRunning(on: boolean): void {
   isRunning = on;
   island.closeDropdown();
@@ -468,7 +505,13 @@ function buildBar(): void {
   start.type = "button";
   start.className = "bar-start";
   start.textContent = "Start Islet";
-  start.addEventListener("click", () => setRunning(true));
+  start.addEventListener("click", () => {
+    setRunning(true);
+    // In the scene with the old taskbar Islet comes back in the next one.
+    if (oldTaskbar()) {
+      openScene(SCENES - 1);
+    }
+  });
   row.append(start);
   scenes.forEach(({ name, icon }, i) => {
     const button = document.createElement("button");
@@ -495,8 +538,12 @@ function settle(): void {
     return;
   }
   settled = true;
+  layoutHeight = innerHeight;
   layOut();
-  at = scrolledTo();
+  sizeCanvas();
+  place = scrolledTo();
+  playhead = new Playhead(place);
+  at = playhead.at;
   if (at > 0.02 || reducedMotion()) {
     intro = 1;
   }
@@ -509,15 +556,7 @@ settle();
 
 addEventListener("scroll", () => wake(), { passive: true });
 addEventListener("resize", () => {
-  if (!settled || innerHeight < 1) {
-    settle();
-    return;
-  }
-  const scene = at;
-  layOut();
-  // Keep the place in the film when the window changes.
-  const whole = Math.floor(scene);
-  scrollTo({ top: (tops[whole] ?? 0) + (scene - whole) * (lengths[whole] ?? 0) });
+  settle();
   wake();
 });
 addEventListener(
@@ -534,6 +573,11 @@ document.addEventListener("click", (event) => {
   const on = event.target instanceof Element && event.target.closest(".host, .drop, .bar, a, button, summary") === null;
   if (on && at > 0.95 && at < 1.7) {
     island.toggleMusic();
+  }
+  // The icons on the film's taskbar open their scenes too.
+  const icon = on && oldTaskbar() ? iconAt(event.clientX, event.clientY, stageWidth, stageHeight, scenes.length) : null;
+  if (icon !== null) {
+    openScene(icon);
   }
 });
 document.addEventListener("visibilitychange", () => wake());

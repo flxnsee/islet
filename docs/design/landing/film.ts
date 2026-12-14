@@ -123,6 +123,24 @@ export const SEASON_IDS = ["winter", "spring", "autumn", "halloween"] as const;
 const TURN = [0.16, 0.66, 0.72, 0.7, 0.88, 0.56, 1] as const;
 export const SCENES = TURN.length;
 
+export interface Turning {
+  from: number;
+  to: number;
+  /** How long it plays. */
+  seconds: number;
+}
+
+/** Every stretch of the film in which one thing turns into another. */
+export const TURNS: readonly Turning[] = [
+  ...[1.5, 1.2, 1.3, 1.2, 1.2, 1.3].map((seconds, scene) => ({ from: scene + (TURN[scene] ?? 1), to: scene + 1, seconds })),
+  // The seasons turn within their scene.
+  ...[0, 1, 2].map((season) => ({
+    from: 4 + (TURN[4] * (season + 0.55)) / 4,
+    to: 4 + (TURN[4] * (season + 1)) / 4,
+    seconds: 1,
+  })),
+].sort((a, b) => a.from - b.from);
+
 /** The scene on stage: the next one once it is half way in. */
 export function sceneAt(at: number): number {
   const scene = Math.min(Math.floor(at), SCENES - 1);
@@ -188,7 +206,7 @@ export function wordsAt(scene: number, at: number): { come: number; go: number }
   const before = TURN[scene - 1] ?? 0;
   return {
     come: scene === 0 ? 1 : span(at, scene - (1 - before) * 0.42, scene - 0.005),
-    go: scene === SCENES - 1 ? 0 : span(at - scene, turn - 0.03, turn + (1 - turn) * 0.34),
+    go: scene === SCENES - 1 ? 0 : span(at - scene, turn, turn + (1 - turn) * 0.34),
   };
 }
 
@@ -498,10 +516,10 @@ function pieces(s: Stage): Piece[] {
     case 2: {
       const drained = span(p, 0.04, start - 0.05);
       // It rings when the time is up.
-      const ring = Math.sin(span(p, start - 0.05, start + 0.06) * Math.PI * 7) * 0.05 * (1 - turn);
+      const ring = Math.sin(span(turn, 0, 0.4) * Math.PI * 6) * 0.06;
       return all((i) => {
         const on = bent(s, i, 1, drained);
-                const dx = on.x - s.cx;
+        const dx = on.x - s.cx;
         const dy = on.y - s.cy;
         const rung = {
           ...on,
@@ -735,7 +753,7 @@ function query(ctx: CanvasRenderingContext2D, s: Stage, tile: Piece | undefined)
   }
   const progress = span(scene, 0.02, TURN[3]);
   const { ink } = toneOf(3, s.frame.look);
-  const gone = span(scene, TURN[3] - 0.04, TURN[3] + 0.06);
+  const gone = span(scene, TURN[3], TURN[3] + 0.06);
   const size = s.u * 0.085;
   const text = progress < 0.3 ? "" : progress < 0.6 ? "p" : "ph";
   const y = s.h * 0.175 + 8;
@@ -784,6 +802,15 @@ function query(ctx: CanvasRenderingContext2D, s: Stage, tile: Piece | undefined)
   }
 }
 
+const barHeight = (h: number): number => Math.min(52, h * 0.1);
+const iconStep = (w: number, count: number): number => Math.min(46, w / (count + 2));
+
+/** The icon on the old taskbar under a point of the stage, if there is one. */
+export function iconAt(x: number, y: number, w: number, h: number, count: number): number | null {
+  const icon = Math.round((x - w / 2) / iconStep(w, count) + (count - 1) / 2);
+  return y > h - barHeight(h) && icon >= 0 && icon < count ? icon : null;
+}
+
 /** The section icons, riding on the taskbar: the pieces carry them. */
 function riders(ctx: CanvasRenderingContext2D, s: Stage, list: readonly Piece[]): void {
   const { at, intro, images, marks, clock } = s.frame;
@@ -792,7 +819,7 @@ function riders(ctx: CanvasRenderingContext2D, s: Stage, list: readonly Piece[])
   if (show === 0 || list.length === 0) {
     return;
   }
-  const step = Math.min(46, s.w / (images.length + 2));
+  const step = iconStep(s.w, images.length);
   images.forEach((image, i) => {
     const from = s.cx + (i - (images.length - 1) / 2) * step;
     const mark = marks.icons[i];
@@ -860,7 +887,7 @@ export function drawFilm(ctx: CanvasRenderingContext2D, w: number, h: number, fr
     cx: w / 2,
     cy: h * 0.43,
     u: Math.min(w * 1.08, h * 0.92),
-    bar: Math.min(52, h * 0.1),
+    bar: barHeight(h),
     frame,
   };
   paper(ctx, s);
@@ -901,7 +928,7 @@ export function drawFilm(ctx: CanvasRenderingContext2D, w: number, h: number, fr
 
 /** The lower edge of the bar on its way up, for uncovering the headline behind it. */
 export function ribbonEdge(w: number, h: number, frame: Frame): [number, number][] {
-  const s: Stage = { w, h, cx: w / 2, cy: 0, u: 0, bar: Math.min(52, h * 0.1), frame };
+  const s: Stage = { w, h, cx: w / 2, cy: 0, u: 0, bar: barHeight(h), frame };
   const list = pieces(s);
   const first = list[0];
   const last = list.at(-1);
