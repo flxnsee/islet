@@ -19,7 +19,7 @@ use std::thread;
 use islet_core::taskbar::{self, Startup, TaskbarState, TaskbarStore};
 use islet_windows::taskbar::{self as native, TaskbarEvent};
 use islet_windows::taskbar_share::{TakeoverHold, TakeoverLock};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager as _};
 
 use crate::settings::Config;
 
@@ -93,9 +93,19 @@ pub fn put_back(dir: &Path) {
 }
 
 /// Takes over the taskbar or gives it back, after the setting changed.
-pub fn set_take_over(take_over: bool) {
-    lock().take_over = take_over;
+pub fn refresh(app: &AppHandle) {
+    note_setting(&CONTROL, || {
+        app.state::<Config>().settings().taskbar.take_over
+    });
     spawn("taskbar-setting", follow_setting);
+}
+
+/// Remembers the setting. It is read only once it is this call's turn, so
+/// that of two quick changes the one that ends last does not bring back
+/// the older setting.
+fn note_setting(control: &Mutex<Control>, read: impl FnOnce() -> bool) {
+    let mut control = control.lock().unwrap_or_else(PoisonError::into_inner);
+    control.take_over = read();
 }
 
 /// Brings the taskbar in line with the setting as it is now, so however
@@ -325,5 +335,33 @@ fn try_end() {
         Err(TryLockError::WouldBlock) => {
             tracing::warn!("the taskbar is busy, the next launch puts it back");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
+
+    use super::*;
+
+    #[test]
+    fn the_newest_setting_counts_however_long_a_change_waits() {
+        let control = Mutex::new(Control {
+            store: None,
+            take_over: false,
+            active: None,
+            ended: false,
+        });
+        let setting = AtomicBool::new(true);
+        thread::scope(|scope| {
+            let busy = control.lock().expect("lock");
+            scope.spawn(|| note_setting(&control, || setting.load(Ordering::SeqCst)));
+            // Changed again while the first change waits for its turn.
+            thread::sleep(Duration::from_millis(50));
+            setting.store(false, Ordering::SeqCst);
+            drop(busy);
+        });
+        assert!(!control.lock().expect("lock").take_over);
     }
 }
