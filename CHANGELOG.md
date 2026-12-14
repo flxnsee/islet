@@ -22,6 +22,8 @@ project uses [Semantic Versioning](https://semver.org/).
   in, gets it later. It used to keep a letter until Islet was restarted.
 - With two Wi-Fi adapters, networks are listed when only one adapter
   answers, and connecting uses the adapter that knows the password.
+- Pinned apps are no longer lost if another program holds their file when
+  Islet starts. They come back once the file can be read.
 
 ## [0.4.0] - 2026-12-14
 

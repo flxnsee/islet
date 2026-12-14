@@ -336,8 +336,10 @@ to try every state; its search field is a preview of the app launcher.
    not match the app's windows, so an app never shows twice.
 3. The worker thread in `apps_watch.rs` owns the pins. At startup it reads
    `pins.json` from Islet's config folder (`%APPDATA%\app.islet.desktop`);
-   a missing file means no pins, and a file that cannot be read is moved
-   to `pins.json.bak` so it is never overwritten. Every pin, unpin or
+   a missing file means no pins, and a file that is not valid is moved to
+   `pins.json.bak`. While another program holds the file, the row has no
+   pins and none can be changed, so the file is never overwritten; it is
+   read again when a window changes or a pin would. Every pin, unpin or
    move saves the whole file, written to a temporary file first and then
    renamed over the old one. At most 32 apps can be pinned.
 4. Pins ride along in `apps-changed` next to the running apps. The UI

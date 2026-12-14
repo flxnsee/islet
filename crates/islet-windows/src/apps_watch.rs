@@ -230,11 +230,14 @@ fn run(
     match setup {
         Ok(setup) => {
             let _ = ready.send(Ok(setup.window as usize));
-            let pins = store.as_ref().map_or_else(Pins::default, load_pins);
+            let pins = store
+                .as_ref()
+                .map_or_else(|| Some(Pins::default()), load_pins);
             Worker {
                 lister: WindowLister::new(),
                 apps: RunningApps::default(),
-                pins,
+                pins_unread: pins.is_none(),
+                pins: pins.unwrap_or_default(),
                 store,
                 installed: HashMap::new(),
                 icons: HashMap::new(),
@@ -327,17 +330,17 @@ impl Drop for Setup {
     }
 }
 
-/// Reads the saved pins. If they cannot be read, Islet starts without
-/// pins rather than not at all.
-fn load_pins(store: &PinStore) -> Pins {
+/// Reads the saved pins, or returns `None` if they cannot be read. Islet
+/// then runs without pins rather than not at all.
+fn load_pins(store: &PinStore) -> Option<Pins> {
     match store.load() {
         Ok(pins) => {
             tracing::info!(pins = pins.len(), "loaded pinned apps");
-            pins
+            Some(pins)
         }
         Err(err) => {
-            tracing::warn!(error = %err, path = %store.path().display(), "starting without pinned apps");
-            Pins::default()
+            tracing::warn!(error = %err, path = %store.path().display(), "no pinned apps for now");
+            None
         }
     }
 }
@@ -346,6 +349,9 @@ struct Worker<F> {
     lister: WindowLister,
     apps: RunningApps,
     pins: Pins,
+    /// Whether the saved pins could not be read yet. Nothing is saved
+    /// until they are, which would replace them.
+    pins_unread: bool,
     store: Option<PinStore>,
     /// How to start each app the launcher listed last.
     installed: HashMap<AppKey, AppSource>,
@@ -429,6 +435,13 @@ impl<F: Fn(AppsChange)> Worker<F> {
     }
 
     fn command(&mut self, command: AppsCommand) {
+        let changes_pins = matches!(
+            command,
+            AppsCommand::Pin { .. } | AppsCommand::Unpin { .. } | AppsCommand::MovePin { .. }
+        );
+        if changes_pins && !self.read_pins() {
+            return;
+        }
         let changed = match command {
             AppsCommand::Launch { app } => {
                 self.launch(&app);
@@ -509,6 +522,25 @@ impl<F: Fn(AppsChange)> Worker<F> {
         }
     }
 
+    /// Reads the saved pins if that did not work before. Returns whether
+    /// they are known now.
+    fn read_pins(&mut self) -> bool {
+        if self.pins_unread
+            && let Some(store) = &self.store
+        {
+            match store.load() {
+                Ok(pins) => {
+                    tracing::info!(pins = pins.len(), "loaded pinned apps after all");
+                    self.pins = pins;
+                    self.pins_unread = false;
+                }
+                // Told at startup already, and this can happen often.
+                Err(err) => tracing::debug!(error = %err, "still no pinned apps"),
+            }
+        }
+        !self.pins_unread
+    }
+
     fn save_pins(&self) {
         if let Some(store) = &self.store
             && let Err(err) = store.save(&self.pins)
@@ -538,6 +570,7 @@ impl<F: Fn(AppsChange)> Worker<F> {
     fn refresh(&mut self, first: bool) {
         let windows = self.lister.list();
         let mut changed = self.apps.update(windows, foreground_window()) || first;
+        changed |= self.pins_unread && self.read_pins();
         let mut attention = None;
         for window in FLASHES.take() {
             if self.apps.flash(window) {
@@ -662,6 +695,9 @@ fn hwnd(address: usize) -> HWND {
 
 #[cfg(test)]
 mod tests {
+    use std::fs::{self, OpenOptions};
+    use std::os::windows::fs::OpenOptionsExt as _;
+
     use super::*;
     use crate::com::with_com;
 
@@ -671,6 +707,7 @@ mod tests {
             lister: WindowLister::new(),
             apps: RunningApps::default(),
             pins: Pins::default(),
+            pins_unread: false,
             store,
             installed: HashMap::new(),
             icons: HashMap::new(),
@@ -701,5 +738,40 @@ mod tests {
         // Kept from now on.
         worker.installed.clear();
         assert_eq!(icon(&mut worker), drawn);
+    }
+
+    #[test]
+    fn pins_survive_a_file_that_was_held_at_startup() {
+        let dir = std::env::temp_dir().join(format!("islet-held-pins-{}", std::process::id()));
+        let store = PinStore::new(dir.join("pins.json"));
+        let pin = |name: &str| Pin {
+            name: name.to_owned(),
+            aumid: None,
+            path: Some(format!(r"C:\Apps\{name}.exe")),
+        };
+        let [a, b] = ["A", "B"].map(|name| pin(name).key().expect("key"));
+        let mut saved = Pins::default();
+        saved.pin(pin("A"), None);
+        saved.pin(pin("B"), None);
+        store.save(&saved).expect("save");
+
+        // As a backup or virus scanner does.
+        let held = OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(store.path())
+            .expect("held");
+        assert!(load_pins(&store).is_none());
+        let mut worker = worker(Some(store.clone()));
+        worker.pins_unread = true;
+        worker.command(AppsCommand::Unpin { app: a.clone() });
+        drop(held);
+        assert_eq!(store.load().expect("load"), saved, "left alone");
+
+        // Once it can be read, the change is made to the saved pins.
+        worker.command(AppsCommand::Unpin { app: a.clone() });
+        let left = store.load().expect("load");
+        assert!(left.contains(&b) && !left.contains(&a));
+        fs::remove_dir_all(dir).expect("remove");
     }
 }
