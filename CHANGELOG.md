@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The language mark follows a Microsoft Store app in front, such as
+  Calculator or Settings. It used to keep the language from before.
+
 ## [0.4.1] - 2026-12-14
 
 ### Fixed
