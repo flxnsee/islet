@@ -107,6 +107,11 @@ designed in. Open it through `npm run dev` at
 `http://localhost:1420/@fs/<path to the repo>/docs/design/islet-redesign.html`
 to try every state; its search field is a preview of the app launcher.
 
+`docs/design/landing.html` is the prototype of a landing page. The island on
+it is the real one from `ui/src`, with the page's sections as its apps. Its
+source is in `docs/design/landing/`; after a change, put it back together with
+`npx vite build --config docs/design/landing/vite.config.ts`.
+
 ## How now playing works
 
 1. `islet-windows` asks Windows for its media session manager and follows

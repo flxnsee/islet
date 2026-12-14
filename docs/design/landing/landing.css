@@ -1,0 +1,450 @@
+/*
+ * The landing page around the island. The island brings its own stylesheet
+ * and its themes, and the page is drawn in the same custom properties, so
+ * a theme dresses both at once.
+ */
+@import "../../../ui/src/style.css";
+
+/* ---------- The desktop: one wallpaper per theme ---------- */
+
+:root {
+  --sky: #dfe6f0;
+  --haze: #ebe8ef;
+  --left: #c5dbf0;
+  --right: #f8d3c3;
+  /* Body text: softer than headings, and still easy to read. */
+  --text: color-mix(in oklab, var(--ink) 82%, var(--surface));
+  --button: #4f4391;
+  --button-ink: #fff;
+}
+
+[data-theme="winter"] { --sky: #cfe0f1; --haze: #e3ecf6; --left: #b4d0ec; --right: #dcd8f3; --button: #2c5f95; }
+[data-theme="spring"] { --sky: #d6ecdc; --haze: #eef3e6; --left: #bfe3cc; --right: #f8d0dc; --button: #9a2f53; }
+[data-theme="autumn"] { --sky: #f2dfc4; --haze: #f7ead8; --left: #f0cfa0; --right: #efbfa0; --button: #9c4316; }
+[data-theme="halloween"] { --sky: #e0cfe6; --haze: #f3ddd6; --left: #ccb4da; --right: #ffc894; --button: #5b2f74; }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sky: #171b26;
+    --haze: #232637;
+    --left: #23374d;
+    --right: #4a3e58;
+    --button: #cdc1f7;
+    --button-ink: #2a2350;
+  }
+
+  [data-theme="winter"] { --sky: #0f1824; --haze: #1a2636; --left: #1f3c5c; --right: #333457; --button: #b5d6f5; --button-ink: #16304b; }
+  [data-theme="spring"] { --sky: #0f1f1c; --haze: #1b2f29; --left: #1f4638; --right: #4d3041; --button: #ffbfd1; --button-ink: #55172e; }
+  [data-theme="autumn"] { --sky: #1d1410; --haze: #2d2019; --left: #4c3118; --right: #552c1c; --button: #ffc397; --button-ink: #4d210a; }
+  [data-theme="halloween"] { --sky: #150d20; --haze: #251734; --left: #3a2156; --right: #5b3222; --button: #ffbd80; --button-ink: #3d1a4d; }
+}
+
+html,
+body {
+  height: auto;
+  overflow: visible;
+}
+
+html { scroll-behavior: smooth; scroll-padding-top: 78px; background: var(--sky); }
+
+body {
+  min-height: 100vh;
+  overflow-x: clip;
+  color: var(--ink);
+  user-select: auto;
+  cursor: auto;
+}
+
+/* The wallpaper stays put while the page scrolls over it. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background:
+    radial-gradient(60% 55% at 82% 88%, var(--right) 0%, transparent 72%),
+    radial-gradient(65% 60% at 8% 74%, var(--left) 0%, transparent 72%),
+    linear-gradient(180deg, var(--sky) 0%, var(--haze) 100%);
+}
+
+.weather {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+.weather.on { opacity: 1; }
+
+/* ---------- Text ---------- */
+
+main {
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 18px;
+  line-height: 1.55;
+}
+
+h1,
+h2,
+h3 { margin: 0; text-wrap: balance; }
+
+h1,
+h2 {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-weight: 600;
+}
+
+h1 { font-size: clamp(44px, 7.4vw, 108px); line-height: 1; letter-spacing: -0.035em; }
+h2 { font-size: clamp(30px, 3.9vw, 50px); line-height: 1.08; letter-spacing: -0.025em; }
+h3 { font-size: 18px; font-weight: 600; }
+
+main p { margin: 0; color: var(--text); text-wrap: pretty; }
+main .fine { font-size: 15px; }
+
+main a:not(.cta) {
+  color: inherit;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+main a:not(.cta):hover { text-decoration-thickness: 3px; }
+
+main button,
+.bar button { cursor: pointer; }
+
+:is(main, .bar, .line, .drop) :focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.search input:focus-visible { outline: none; }
+
+.cta {
+  display: inline-block;
+  padding: 15px 28px 16px;
+  border-radius: 30px;
+  background: var(--button);
+  color: var(--button-ink);
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform var(--pop-ms) var(--pop), background-color 0.4s ease;
+}
+
+.cta:hover { transform: scale(1.035); }
+.cta:active { transform: scale(0.97); transition-duration: 0.1s; }
+
+/* ---------- The empty desktop ---------- */
+
+.hero {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 26px;
+  min-height: 100svh;
+  padding: 110px 24px 90px;
+  text-align: center;
+}
+
+.hero h1 { max-width: 10.5em; }
+.hero > p:not(.fine) { max-width: 33em; font-size: clamp(18px, 1.5vw, 21px); }
+.get { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 28px; margin-top: 8px; }
+
+/* ---------- The strip: the island's line, the size of a page ----------
+
+   Each section is a stub of one long ticket. Between two stubs the strip
+   has the line's own notch: two bites and a perforation. */
+
+.strip {
+  --bite: 15px;
+  width: min(1120px, calc(100% - 32px));
+  margin: 0 auto;
+  filter: var(--line-shadow);
+}
+
+.stub {
+  --top: var(--bite);
+  --bottom: var(--bite);
+  position: relative;
+  padding: clamp(52px, 7vw, 92px) clamp(24px, 6vw, 80px);
+  background: var(--surface);
+  transition: background-color 0.4s ease;
+  mask:
+    radial-gradient(circle var(--top) at 0 0, #0000 calc(100% - 0.6px), #000),
+    radial-gradient(circle var(--top) at 100% 0, #0000 calc(100% - 0.6px), #000),
+    radial-gradient(circle var(--bottom) at 0 100%, #0000 calc(100% - 0.6px), #000),
+    radial-gradient(circle var(--bottom) at 100% 100%, #0000 calc(100% - 0.6px), #000);
+  mask-composite: intersect;
+}
+
+.stub[hidden] { display: none; }
+.stub.is-first { --top: 1px; border-radius: 44px 44px 0 0; }
+.stub.is-last { --bottom: 1px; border-radius: 0 0 44px 44px; }
+.stub.is-first.is-last { border-radius: 44px; }
+
+.stub:not(.is-last)::after {
+  content: "";
+  position: absolute;
+  right: 30px;
+  bottom: 0;
+  left: 30px;
+  height: 4px;
+  background: radial-gradient(circle, var(--ink-3) 1.7px, transparent 2.2px) left center / 11px 4px repeat-x;
+}
+
+/* Make something happen */
+
+.happen { display: grid; grid-template-columns: 1fr 1fr; gap: 40px clamp(32px, 6vw, 88px); align-items: center; }
+.happen p { margin-top: 18px; }
+.triggers { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.triggers button,
+.looks button {
+  min-height: 48px;
+  padding: 0 21px;
+  border-radius: 24px;
+  background: var(--tb);
+  color: var(--ti);
+  font-size: 16px;
+  font-weight: 600;
+  transition: transform var(--pop-ms) var(--pop), background-color 0.4s ease;
+}
+
+/* The ribbon's Halloween colour, which no activity has. */
+.looks [data-tint="plum"] { --tb: #7c4d9a; --ti: #fff; }
+
+.triggers button:hover,
+.looks button:hover { transform: translateY(-2px); }
+.triggers button:active,
+.looks button:active { transform: scale(0.95); transition-duration: 0.1s; }
+
+/* The taskbar's job */
+
+.work h2 { max-width: 12em; }
+
+.work img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 36px 0 44px;
+  border-radius: 14px;
+}
+
+.jobs { display: grid; grid-template-columns: 1fr 1fr; gap: 34px clamp(32px, 6vw, 88px); }
+.jobs p { margin-top: 4px; }
+
+.inline {
+  color: var(--ink);
+  text-decoration: underline 1.5px var(--accent);
+  text-underline-offset: 4px;
+}
+
+.inline:hover { text-decoration-thickness: 3px; }
+
+/* The year */
+
+.year-head { display: grid; grid-template-columns: 1.25fr 1fr; gap: 24px clamp(32px, 6vw, 88px); align-items: end; }
+.year-head p { margin-top: 18px; }
+.day { display: grid; justify-items: end; line-height: 1.2; text-align: right; }
+
+.day b {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-size: clamp(28px, 3.3vw, 42px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.day span { color: var(--text); }
+
+.days {
+  display: block;
+  width: 100%;
+  height: 56px;
+  margin: 40px 0 0;
+  appearance: none;
+  background: none;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.days:active { cursor: grabbing; }
+.days::-webkit-slider-runnable-track { height: 44px; border-radius: 22px; background: var(--seasons); }
+.days::-moz-range-track { height: 44px; border-radius: 22px; background: var(--seasons); }
+
+.days::-webkit-slider-thumb {
+  appearance: none;
+  width: 26px;
+  height: 56px;
+  margin-top: -6px;
+  border: 5px solid var(--surface);
+  border-radius: 13px;
+  background: var(--button);
+  box-shadow: var(--drop-shadow);
+}
+
+.days::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 26px;
+  height: 56px;
+  border: 5px solid var(--surface);
+  border-radius: 13px;
+  background: var(--button);
+  box-shadow: var(--drop-shadow);
+}
+
+/* Inset like the thumb, so a month starts where its first day is. */
+.months { position: relative; height: 24px; margin: 6px 13px 0; color: var(--text); font-size: 14px; }
+.months span { position: absolute; }
+.looks { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0 24px; }
+.looks button[aria-pressed="true"] { box-shadow: inset 0 0 0 2.5px currentColor; }
+
+/* Going back */
+
+.back { display: grid; grid-template-columns: 1fr 1.15fr; gap: 44px clamp(32px, 6vw, 88px); }
+.back > div > p { margin: 18px 0 28px; }
+dl { display: grid; gap: 26px; margin: 0; }
+dt { font-weight: 600; }
+dd { margin: 4px 0 0; color: var(--text); text-wrap: pretty; }
+
+.switch { display: inline-flex; align-items: center; gap: 14px; min-height: 44px; font-size: 18px; font-weight: 600; }
+
+.switch i {
+  position: relative;
+  width: 60px;
+  height: 34px;
+  border-radius: 17px;
+  background: color-mix(in oklab, var(--ink-2) 60%, var(--surface));
+  transition: background-color 0.25s ease;
+}
+
+.switch i::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--surface);
+  transition: transform var(--pop-ms) var(--pop);
+}
+
+.switch[aria-checked="true"] i { background: var(--button); }
+.switch[aria-checked="true"] i::before { transform: translateX(26px); }
+
+/* Installing */
+
+.install { display: grid; grid-template-columns: 1fr 1.15fr; gap: 40px clamp(32px, 6vw, 88px); }
+.install .cta { margin: 26px 0 18px; }
+.install ol { display: grid; gap: 18px; margin: 6px 0 0; padding-left: 1.3em; color: var(--text); }
+.install li { padding-left: 8px; text-wrap: pretty; }
+.install li::marker { color: var(--ink); font-weight: 600; }
+
+footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 32px; padding: 44px 24px 92px; font-size: 16px; }
+
+/* ---------- The island on a page ---------- */
+
+/* The strip is the line's own colour, so over it the line needs an edge. */
+.host {
+  z-index: 20;
+  filter: drop-shadow(0 0 0.6px color-mix(in oklab, var(--ink) 45%, transparent))
+    drop-shadow(0 3px 8px color-mix(in oklab, var(--ink) 16%, transparent));
+}
+.drop { z-index: 21; }
+.tip { z-index: 22; }
+.line,
+.drop { user-select: none; }
+
+/* Quit: it leaves through the top edge. */
+.is-off .host { transform: translateY(-70px); visibility: hidden; transition: transform 0.3s ease-in, visibility 0s 0.3s; }
+
+/* The picture of a section in its preview: the section itself, small. */
+.thumb { position: relative; overflow: hidden; }
+.thumb:has(.mini) { display: block; background: var(--haze); }
+.thumb:has(.mini) > .app-art { display: none; }
+.mini { position: absolute; top: 0; left: 0; transform-origin: 0 0; pointer-events: none; }
+.mini .stub { --top: 1px; --bottom: 1px; border-radius: 0; }
+.mini .hero { min-height: 0; }
+
+/* ---------- The old taskbar ---------- */
+
+.bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  background: #e8e9ed;
+  color: #2b2b30;
+  font-size: 12px;
+  transform: translateY(101%);
+  visibility: hidden;
+  transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s 0.45s;
+}
+
+.bar.on { transform: none; visibility: visible; transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.bar-apps { display: flex; gap: 4px; }
+.bar button { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 5px; }
+.bar button:hover { background: rgb(255 255 255 / 65%); }
+.bar img { display: block; width: 25px; height: 25px; }
+.bar time { position: absolute; right: 18px; }
+.bar .bar-start { display: none; width: auto; padding: 0 14px; background: #4f4391; color: #fff; font-size: 14px; font-weight: 600; }
+.is-off .bar.can-start .bar-start { display: block; }
+.bar .bar-start:hover { background: #3f357a; }
+
+@media (prefers-color-scheme: dark) {
+  .host {
+    filter: drop-shadow(0 0 0.6px color-mix(in oklab, var(--ink) 75%, transparent))
+      drop-shadow(0 4px 10px rgb(0 0 0 / 45%));
+  }
+
+  .bar { background: #1f1f23; color: #ededf0; }
+  .bar button:hover { background: rgb(255 255 255 / 10%); }
+}
+
+/* ---------- Smaller windows ---------- */
+
+@media (max-width: 980px) {
+  .tray,
+  .lang { display: none; }
+}
+
+@media (max-width: 820px) {
+  .happen,
+  .year-head,
+  .back,
+  .install { grid-template-columns: 1fr; }
+  .day { justify-items: start; text-align: left; }
+  .status { display: none; }
+  /* A popup takes the song's place, so the sections keep theirs. */
+  #media:has(~ #popup .cap) { display: none; }
+  .pop-face.peek { max-width: 230px; }
+}
+
+@media (max-width: 620px) {
+  main { font-size: 17px; }
+  .jobs { grid-template-columns: 1fr; }
+  /* A phone has room for Start, what is going on, and the clock. The
+     sections are in the search. */
+  .row,
+  .start-sep { display: none; }
+  .title { max-width: 120px; }
+  .pop-face.peek { max-width: calc(100vw - 170px); }
+  .stub { padding-inline: 22px; }
+  .strip { width: calc(100% - 16px); --bite: 11px; }
+  .months span:nth-child(even) { display: none; }
+  .bar time { display: none; }
+  .bar button { width: 38px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
