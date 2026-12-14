@@ -1,3 +1,4 @@
+import { layoutRect } from "./hitArea";
 import { OUT, animate } from "./motion";
 
 /** Space between the line and a dropdown. */
@@ -245,19 +246,23 @@ export class Dropdown {
     onClose?.();
   }
 
-  /** Centres the dropdown under its anchor, inside the window. */
+  /**
+   * Centres the dropdown under its anchor, inside the window. The line may
+   * still be tucked away or on its way back, as when the shortcut opens the
+   * launcher, so what counts is where the line comes to rest.
+   */
   private place(): void {
     const anchor = this.anchor;
     if (anchor === null) {
       return;
     }
     const rect = anchor.getBoundingClientRect();
-    const line = this.line.getBoundingClientRect();
+    const line = layoutRect(this.line);
     const width = this.el.offsetWidth;
     const centre = rect.left + rect.width / 2;
     const left = Math.min(Math.max(centre - width / 2, EDGE), innerWidth - width - EDGE);
     this.el.style.left = `${Math.round(left)}px`;
-    this.el.style.top = `${Math.round(line.bottom + GAP)}px`;
+    this.el.style.top = `${Math.round(line.y + line.height + GAP)}px`;
     this.el.style.transformOrigin = `${Math.round(centre - left)}px -12px`;
   }
 }
