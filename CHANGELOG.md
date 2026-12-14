@@ -31,6 +31,8 @@ project uses [Semantic Versioning](https://semver.org/).
 - Switching "Hide the Windows taskbar" off and on quickly always ends with
   the taskbar as the setting shows.
 - Muting right after moving the volume slider keeps the new volume.
+- The island hides for a fullscreen app even if another window, such as a
+  splash screen, was in front for a moment as it opened.
 
 ## [0.4.0] - 2026-12-14
 

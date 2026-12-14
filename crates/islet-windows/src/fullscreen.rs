@@ -46,7 +46,13 @@ pub struct FullscreenReport {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FullscreenEvent {
     /// The shell reported a fullscreen app opening or closing.
-    Reported(FullscreenReport),
+    Reported {
+        report: FullscreenReport,
+        /// Whether the shell said that one opened. The report can still say
+        /// otherwise, if another window was in front at that moment. The
+        /// shell does not tell again once the fullscreen app is.
+        opened: bool,
+    },
     /// Explorer restarted and forgot the window, which has registered
     /// again. This is what is in front now. The shell only reports a
     /// fullscreen app closing to appbars that saw it open, so one that is
@@ -304,10 +310,14 @@ unsafe extern "system" fn subclass_proc(
             // The report can come while another window is briefly in
             // front, such as the island giving the keyboard back to the
             // desktop. Only a window that covers its monitor counts.
-            (watch.on_event)(FullscreenEvent::Reported(FullscreenReport {
-                fullscreen: lparam.0 != 0 && covers_its_monitor(front),
-                foreground: foreground(hwnd, front),
-            }));
+            let opened = lparam.0 != 0;
+            (watch.on_event)(FullscreenEvent::Reported {
+                report: FullscreenReport {
+                    fullscreen: opened && covers_its_monitor(front),
+                    foreground: foreground(hwnd, front),
+                },
+                opened,
+            });
         }
         return LRESULT(0);
     }
@@ -381,6 +391,18 @@ mod tests {
             // Registered again, so the next broadcast changes nothing.
             SendMessageW(hwnd, created, None, None);
             assert_eq!(events.borrow().len(), 1);
+
+            // What the shell sends is passed on, whatever is in front.
+            let message = RegisterWindowMessageW(w!("IsletAppBarNotify"));
+            for opens in [true, false] {
+                events.borrow_mut().clear();
+                let code = WPARAM(ABN_FULLSCREENAPP as usize);
+                SendMessageW(hwnd, message, Some(code), Some(LPARAM(opens.into())));
+                assert!(matches!(
+                    events.borrow().as_slice(),
+                    [FullscreenEvent::Reported { opened, .. }] if *opened == opens
+                ));
+            }
             DestroyWindow(hwnd).expect("destroy");
         }
     }
