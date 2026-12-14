@@ -8,6 +8,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- An app that blinks its icon among the hidden icons no longer shows a
+  black square in between.
 - The launcher opens with the first app selected. It used to keep the row
   from last time, so Enter could start the wrong app.
 - Alt+Space opens the launcher below the island while a window covers it.
