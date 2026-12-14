@@ -60,15 +60,51 @@ work on the UI and the platform-independent core from any OS (see below).
 
 The first build compiles all dependencies and takes a few minutes; later
 builds are much faster. The island appears at the top of your primary
-monitor. Stop it with `Ctrl+C` in the terminal.
+monitor. Stop it with the Quit button in the clock's dropdown, which also puts
+the native taskbar back. Set `RUST_LOG=debug` for more detailed logs.
 
 ### Working without Windows, or without Rust
 
 - **UI only:** `npm run dev` serves the UI at <http://localhost:1420>. Open it
-  in any browser to see and click the island. Changes reload instantly.
+  in any browser to see and click the island. Changes reload instantly. Add
+  `?demo` to the URL for stand-in apps and a fake media session, then press
+  `c`, `f`, `l` or `k` to try the battery popups. The other keys are in
+  [docs/architecture.md](docs/architecture.md#the-ui).
 - **Core logic:** `cargo test -p islet-core` builds and tests the
   platform-independent crate on any OS.
 - **UI tests:** `npm test` runs the Vitest suite on any OS.
+
+### Build the installers
+
+On x64 Windows, with PowerShell:
+
+```sh
+npm run setup
+```
+
+This puts `Islet_<version>_x64_Setup.exe` in `target/release/bundle/` and its
+MSI in the `msi/` subfolder. `npm run tauri build` builds just the MSI.
+
+To work on Setup itself, `cargo run -p islet-setup` opens it without an
+installer inside. After building the MSI,
+`./crates/islet-setup/package.ps1 -Verify` in PowerShell also tests cancelling
+and unpacking into a temporary folder, without installing anything on your PC.
+
+### Where things live
+
+```
+crates/
+  islet-core/     platform-independent layout, state and activities
+  islet-themes/   theme packs: format, checks and loading
+  islet-windows/  Windows API integrations (documented APIs only)
+  islet-app/      Tauri app, window management, IPC
+  islet-setup/    Islet Setup, the installer with a live preview
+ui/               frontend (the line, capsules, settings)
+site/             the website, with the real island from ui/
+themes/           built-in themes
+docs/             contributor documentation
+.github/          CI, issue templates and automation
+```
 
 ### Troubleshooting
 
