@@ -3,6 +3,7 @@ import {
   type InstalledApp,
   Match,
   fold,
+  launcherKey,
   matchName,
   moveSelection,
   nameWords,
@@ -104,5 +105,22 @@ describe("moveSelection", () => {
 
   it("has nothing to select without results", () => {
     expect(moveSelection(0, 1, 0)).toBe(-1);
+  });
+});
+
+describe("launcherKey", () => {
+  it("moves, starts and closes", () => {
+    const action = (key: string) => launcherKey({ key, isComposing: false });
+    expect(action("ArrowDown")).toBe("next");
+    expect(action("ArrowUp")).toBe("previous");
+    expect(action("Enter")).toBe("launch");
+    expect(action("Escape")).toBe("close");
+    expect(action("a")).toBeNull();
+  });
+
+  it("leaves every key to an input method while it composes", () => {
+    for (const key of ["ArrowDown", "ArrowUp", "Enter", "Escape"]) {
+      expect(launcherKey({ key, isComposing: true })).toBeNull();
+    }
   });
 });

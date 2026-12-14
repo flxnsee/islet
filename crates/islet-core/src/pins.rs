@@ -210,21 +210,25 @@ impl PinStore {
 
     /// Reads the saved pins. No file yet means no pins.
     ///
-    /// A file that cannot be read as pins is moved aside to a `.bak` file
-    /// next to it, so saving new pins never destroys it.
+    /// A file that does not hold pins is moved aside to a `.bak` file next
+    /// to it, so the next call finds no file and no pins.
     ///
     /// # Errors
     ///
     /// Returns an error if the file exists but cannot be read or is not
-    /// valid. The caller should start with no pins.
+    /// valid. The caller should go on without pins, and not save any until
+    /// this succeeds, since saving would destroy what the file holds.
     pub fn load(&self) -> Result<Pins, PinsError> {
-        let text = match fs::read_to_string(&self.path) {
-            Ok(text) => text,
+        let pins = match fs::read_to_string(&self.path) {
+            Ok(text) => Pins::from_json(&text),
             Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Pins::default()),
+            // Not text at all.
+            Err(err) if err.kind() == io::ErrorKind::InvalidData => Err(PinsError::Read(err)),
+            // Such as while another program holds the file: it may be fine.
             Err(err) => return Err(PinsError::Read(err)),
         };
-        Pins::from_json(&text).inspect_err(|_| {
-            // Best effort: if this fails too, the next save overwrites it.
+        pins.inspect_err(|_| {
+            // Best effort: if this fails, so does the next call.
             let _ = fs::rename(&self.path, self.path.with_extension("json.bak"));
         })
     }
@@ -427,5 +431,18 @@ mod tests {
         assert!(!store.path().exists());
         let backup = store.path().with_extension("json.bak");
         assert_eq!(fs::read_to_string(backup).expect("backup"), "{ broken");
+        assert!(store.load().expect("no file any more").is_empty());
+    }
+
+    #[test]
+    fn store_moves_a_file_that_is_not_text_aside() {
+        let dir = TempDir::new("bytes");
+        fs::create_dir_all(&dir.0).expect("dir");
+        let store = PinStore::new(dir.0.join("pins.json"));
+        fs::write(store.path(), [0xFF, 0xFE, 0x7B, 0x00]).expect("write");
+        assert!(matches!(store.load(), Err(PinsError::Read(_))));
+        assert!(!store.path().exists());
+        let backup = store.path().with_extension("json.bak");
+        assert_eq!(fs::read(backup).expect("backup"), [0xFF, 0xFE, 0x7B, 0x00]);
     }
 }

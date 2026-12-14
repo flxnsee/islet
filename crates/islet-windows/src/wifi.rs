@@ -15,6 +15,9 @@ use windows::Win32::NetworkManagement::WiFi::{
 };
 use windows::core::{GUID, PCWSTR};
 
+/// What an adapter says about the networks in reach.
+type Listed = Result<Vec<WLAN_AVAILABLE_NETWORK>, WifiError>;
+
 /// Errors from listing networks or connecting to one.
 #[derive(Debug, thiserror::Error)]
 pub enum WifiError {
@@ -72,7 +75,7 @@ impl Client {
         }
     }
 
-    fn networks(&self, adapter: &GUID) -> Result<Vec<WLAN_AVAILABLE_NETWORK>, WifiError> {
+    fn networks(&self, adapter: &GUID) -> Listed {
         let mut list: *mut WLAN_AVAILABLE_NETWORK_LIST = std::ptr::null_mut();
         // SAFETY: as in `adapters`.
         unsafe {
@@ -114,6 +117,62 @@ fn describe(network: &WLAN_AVAILABLE_NETWORK) -> WifiNetwork {
     }
 }
 
+/// The networks of every adapter together. One that cannot tell, such as
+/// an adapter that is turned off, does not hide those of the others.
+fn gather(lists: impl IntoIterator<Item = Listed>) -> Result<Vec<WifiNetwork>, WifiError> {
+    let mut found = Vec::new();
+    let mut listed = false;
+    let mut problem = None;
+    for list in lists {
+        match list {
+            Ok(networks) => {
+                listed = true;
+                found.extend(networks.iter().map(describe));
+            }
+            Err(err) => {
+                tracing::debug!(error = %err, "an adapter did not list its networks");
+                problem.get_or_insert(err);
+            }
+        }
+    }
+    match problem {
+        Some(err) if !listed => Err(err),
+        _ => Ok(network_list(found)),
+    }
+}
+
+/// The first adapter that can connect to the network called `name`, with
+/// its entry for the network. Each adapter has its own known networks, so
+/// one may need a password that another already has.
+fn pick<A>(
+    adapters: impl IntoIterator<Item = (A, Listed)>,
+    name: &str,
+) -> Result<(A, WLAN_AVAILABLE_NETWORK), WifiError> {
+    let mut problem = None;
+    for (adapter, list) in adapters {
+        let mut networks = match list {
+            Ok(networks) => networks,
+            Err(err) => {
+                problem.get_or_insert(err);
+                continue;
+            }
+        };
+        networks.retain(|network| ssid_name(&network.dot11Ssid) == name);
+        // One entry of a known network has the profile.
+        networks.sort_by_key(|network| !describe(network).saved);
+        let Some(network) = networks.first() else {
+            continue;
+        };
+        let look = describe(network);
+        if look.saved || !look.secured {
+            return Ok((adapter, *network));
+        }
+        // Worth more to the user than why another adapter did not answer.
+        problem = Some(WifiError::Password);
+    }
+    Err(problem.unwrap_or(WifiError::Missing))
+}
+
 /// The networks in reach. Also starts looking for new ones, which takes a
 /// few seconds, so a later call may list more.
 ///
@@ -122,14 +181,14 @@ fn describe(network: &WLAN_AVAILABLE_NETWORK) -> WifiNetwork {
 /// Returns an error without Wi-Fi, or if Windows does not say.
 pub fn networks() -> Result<Vec<WifiNetwork>, WifiError> {
     let client = Client::open()?;
-    let mut found = Vec::new();
-    for adapter in client.adapters()? {
-        found.extend(client.networks(&adapter)?.iter().map(describe));
+    let adapters = client.adapters()?;
+    let networks = gather(adapters.iter().map(|adapter| client.networks(adapter)));
+    for adapter in &adapters {
         // SAFETY: plain call; the adapter id outlives it. Failing to look
         // for new networks is fine.
-        unsafe { WlanScan(client.0, &raw const adapter, None, None, None) };
+        unsafe { WlanScan(client.0, adapter, None, None, None) };
     }
-    Ok(network_list(found))
+    networks
 }
 
 /// Connects to the network called `name`. Returns once Windows starts
@@ -141,32 +200,105 @@ pub fn networks() -> Result<Vec<WifiNetwork>, WifiError> {
 /// Windows does not have, or cannot be connected to.
 pub fn connect(name: &str) -> Result<(), WifiError> {
     let client = Client::open()?;
-    for adapter in client.adapters()? {
-        let mut networks = client.networks(&adapter)?;
-        networks.retain(|network| ssid_name(&network.dot11Ssid) == name);
-        // One entry of a known network has the profile.
-        networks.sort_by_key(|network| !describe(network).saved);
-        let Some(network) = networks.first_mut() else {
-            continue;
-        };
-        let look = describe(network);
-        let mut params = WLAN_CONNECTION_PARAMETERS {
-            dot11BssType: network.dot11BssType,
-            ..WLAN_CONNECTION_PARAMETERS::default()
-        };
-        if look.saved {
-            params.wlanConnectionMode = wlan_connection_mode_profile;
-            params.strProfile = PCWSTR(network.strProfileName.as_ptr());
-        } else if look.secured {
-            return Err(WifiError::Password);
-        } else {
-            params.wlanConnectionMode = wlan_connection_mode_discovery_unsecure;
-            params.pDot11Ssid = &raw mut network.dot11Ssid;
-        }
-        // SAFETY: what `params` points to outlives the call.
-        return check(unsafe {
-            WlanConnect(client.0, &raw const adapter, &raw const params, None)
-        });
+    let lists = client.adapters()?.into_iter().map(|adapter| {
+        let networks = client.networks(&adapter);
+        (adapter, networks)
+    });
+    let (adapter, mut network) = pick(lists, name)?;
+    let mut params = WLAN_CONNECTION_PARAMETERS {
+        dot11BssType: network.dot11BssType,
+        ..WLAN_CONNECTION_PARAMETERS::default()
+    };
+    if describe(&network).saved {
+        params.wlanConnectionMode = wlan_connection_mode_profile;
+        params.strProfile = PCWSTR(network.strProfileName.as_ptr());
+    } else {
+        params.wlanConnectionMode = wlan_connection_mode_discovery_unsecure;
+        params.pDot11Ssid = &raw mut network.dot11Ssid;
     }
-    Err(WifiError::Missing)
+    // SAFETY: what `params` points to outlives the call.
+    check(unsafe { WlanConnect(client.0, &raw const adapter, &raw const params, None) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SAVED: u32 = WLAN_AVAILABLE_NETWORK_HAS_PROFILE;
+
+    fn network(name: &str, secured: bool, flags: u32) -> WLAN_AVAILABLE_NETWORK {
+        let mut network = WLAN_AVAILABLE_NETWORK {
+            wlanSignalQuality: 80,
+            bSecurityEnabled: secured.into(),
+            dwFlags: flags,
+            ..WLAN_AVAILABLE_NETWORK::default()
+        };
+        network.dot11Ssid.uSSIDLength = u32::try_from(name.len()).expect("length");
+        network.dot11Ssid.ucSSID[..name.len()].copy_from_slice(name.as_bytes());
+        network
+    }
+
+    fn names(networks: &[WifiNetwork]) -> Vec<&str> {
+        networks.iter().map(|n| n.name.as_str()).collect()
+    }
+
+    #[test]
+    fn lists_networks_when_one_adapter_cannot() {
+        let home = || Ok(vec![network("Home", true, SAVED)]);
+        for lists in [
+            [home(), Err(WifiError::Missing)],
+            [Err(WifiError::Missing), home()],
+        ] {
+            assert_eq!(names(&gather(lists).expect("networks")), ["Home"]);
+        }
+        // An adapter that finds nothing has still answered.
+        let lists = [Err(WifiError::Missing), Ok(Vec::new())];
+        assert!(gather(lists).expect("none in reach").is_empty());
+    }
+
+    #[test]
+    fn tells_why_when_no_adapter_lists_networks() {
+        let lists = [Err(WifiError::Location), Err(WifiError::Missing)];
+        assert!(matches!(gather(lists), Err(WifiError::Location)));
+        assert!(gather([]).expect("no adapters").is_empty());
+    }
+
+    #[test]
+    fn connects_with_the_adapter_that_can() {
+        let known = || Ok(vec![network("Home", true, 0), network("Home", true, SAVED)]);
+        let unknown = || Ok(vec![network("Home", true, 0)]);
+        let adapter = |lists: [Listed; 2]| {
+            pick(["first", "second"].into_iter().zip(lists), "Home").map(|(adapter, network)| {
+                assert!(describe(&network).saved);
+                adapter
+            })
+        };
+        assert_eq!(adapter([known(), unknown()]).expect("known"), "first");
+        assert_eq!(adapter([unknown(), known()]).expect("known"), "second");
+        let failed = || Err(WifiError::Missing);
+        assert_eq!(adapter([failed(), known()]).expect("known"), "second");
+    }
+
+    #[test]
+    fn tells_why_no_adapter_can_connect() {
+        let pick = |lists: [Listed; 2], name| {
+            let picked = pick(["first", "second"].into_iter().zip(lists), name);
+            picked.map(|(adapter, _)| adapter)
+        };
+        let locked = || Ok(vec![network("Home", true, 0)]);
+        assert!(matches!(
+            pick([Err(WifiError::Location), locked()], "Home"),
+            Err(WifiError::Password)
+        ));
+        assert!(matches!(
+            pick([locked(), Err(WifiError::Location)], "Cafe"),
+            Err(WifiError::Location)
+        ));
+        assert!(matches!(
+            pick([locked(), locked()], "Cafe"),
+            Err(WifiError::Missing)
+        ));
+        let open = Ok(vec![network("Cafe", false, 0)]);
+        assert_eq!(pick([locked(), open], "Cafe").expect("open"), "second");
+    }
 }

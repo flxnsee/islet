@@ -19,6 +19,12 @@ use crate::settings::Config;
 /// app whose closing the shell will not report.
 const RECHECK: Duration = Duration::from_secs(1);
 
+/// How often, and how many times, to look again after a fullscreen app
+/// opened behind another window. Such a window, a splash screen or one that
+/// is just closing, is gone within a moment.
+const OPENING_RECHECK: Duration = Duration::from_millis(250);
+const OPENING_RECHECKS: usize = 12;
+
 /// Whether the island is hidden, shared by the shell's reports and the
 /// recheck.
 #[derive(Debug, Default)]
@@ -54,6 +60,12 @@ impl Fullscreen {
             .unwrap_or_else(PoisonError::into_inner)
             .visibility()
     }
+
+    /// Whether a fullscreen app may have opened without hiding the island,
+    /// after the shell said that one did, or closed.
+    fn may_have_missed(&self, opened: bool) -> bool {
+        opened && self.visibility() == Visibility::Shown
+    }
 }
 
 /// Starts following fullscreen apps and returns whether the island should
@@ -70,14 +82,21 @@ pub fn watch(app: &AppHandle, own: OwnWindow) -> anyhow::Result<Visibility> {
     own.watch_fullscreen(move |event| {
         let state = handle.state::<Fullscreen>();
         state.next_recheck();
-        let (FullscreenEvent::Reported(report) | FullscreenEvent::Restarted(report)) = event;
+        let (FullscreenEvent::Reported { report, .. } | FullscreenEvent::Restarted(report)) = event;
         if let Some(visibility) = state.record(report) {
             schedule(&handle, visibility);
         }
-        if matches!(event, FullscreenEvent::Restarted(_)) {
-            tracing::info!("following fullscreen apps again after explorer restarted");
-            if state.visibility() == Visibility::Hidden {
-                recheck_until_settled(&handle);
+        match event {
+            FullscreenEvent::Reported { opened, .. } => {
+                if state.may_have_missed(opened) {
+                    recheck_every(&handle, OPENING_RECHECK, OPENING_RECHECKS);
+                }
+            }
+            FullscreenEvent::Restarted(_) => {
+                tracing::info!("following fullscreen apps again after explorer restarted");
+                if state.visibility() == Visibility::Hidden {
+                    recheck_until_settled(&handle);
+                }
             }
         }
     })
@@ -129,13 +148,22 @@ fn schedule(app: &AppHandle, visibility: Visibility) {
 /// until the shell takes over or the app leaves. This only runs in that
 /// rare case, so idle cost stays at zero.
 fn recheck_until_settled(app: &AppHandle) {
+    recheck_every(app, RECHECK, usize::MAX);
+}
+
+/// Looks again every `pause`, at most `times` times, until the island shows
+/// or hides or the shell sends a report.
+fn recheck_every(app: &AppHandle, pause: Duration, times: usize) {
     let app = app.clone();
     let number = app.state::<Fullscreen>().next_recheck();
     let spawned = thread::Builder::new()
         .name("islet-fullscreen-recheck".to_owned())
         .spawn(move || {
-            while app.state::<Fullscreen>().rechecking(number) {
-                thread::sleep(RECHECK);
+            for _ in 0..times {
+                if !app.state::<Fullscreen>().rechecking(number) {
+                    return;
+                }
+                thread::sleep(pause);
                 let handle = app.clone();
                 if app
                     .run_on_main_thread(move || recheck(&handle, number))
@@ -197,4 +225,28 @@ fn apply(app: &AppHandle, visibility: Visibility) {
 /// The native handle cannot cross threads, so look the window up again.
 fn own_window(app: &AppHandle) -> anyhow::Result<OwnWindow> {
     crate::window::island_window(app).and_then(|window| crate::window::own_window(&window))
+}
+
+#[cfg(test)]
+mod tests {
+    use islet_core::fullscreen::Foreground;
+
+    use super::*;
+
+    #[test]
+    fn looks_again_only_if_an_opened_app_did_not_hide_the_island() {
+        let state = Fullscreen::default();
+        let report = |fullscreen| FullscreenReport {
+            fullscreen,
+            foreground: Foreground::App,
+        };
+        // Another window was in front as the fullscreen app opened.
+        assert_eq!(state.record(report(false)), None);
+        assert!(state.may_have_missed(true));
+        assert!(!state.may_have_missed(false), "one closed");
+
+        // The next look finds the app itself.
+        assert_eq!(state.record(report(true)), Some(Visibility::Hidden));
+        assert!(!state.may_have_missed(true));
+    }
 }

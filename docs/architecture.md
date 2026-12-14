@@ -191,7 +191,10 @@ to try every state; its search field is a preview of the app launcher.
    monitor, or an app on the island's monitor.
 3. `islet-core`'s `FullscreenTracker` hides the island only for an app on
    its own monitor, since the shell sometimes reports the desktop as
-   fullscreen, and reports only changes.
+   fullscreen, and reports only changes. If the shell says an app opened
+   while another window is in front, such as a splash screen, `islet-app`
+   looks again four times a second for three seconds, since the shell
+   does not tell again.
 4. `islet-app` hides the window with `SW_HIDE` and shows it again with
    `SW_SHOWNOACTIVATE`, so it never takes focus from a game. Tauri's own
    `show` would activate it. Tauri does not hear about these calls, and
@@ -285,7 +288,9 @@ to try every state; its search field is a preview of the app launcher.
 5. Icons are not in the event, which is sent on every title change. The
    UI asks for each app's icon once with `app_icon`; the worker draws it
    at 64 px through `IShellItemImageFactory` and `islet-core` encodes it
-   as a PNG.
+   as a PNG. Only a missing icon is looked for again, at most every 30
+   seconds and only when the island draws the app anyway, since Windows
+   can fail to draw one while it is still starting.
 6. A click calls `apps_command`, a quick synchronous command, because
    Windows only lets Islet bring a window to the front right after the
    user's input. `RunningApps::resolve` turns a click into an action on a
@@ -334,8 +339,10 @@ to try every state; its search field is a preview of the app launcher.
    not match the app's windows, so an app never shows twice.
 3. The worker thread in `apps_watch.rs` owns the pins. At startup it reads
    `pins.json` from Islet's config folder (`%APPDATA%\app.islet.desktop`);
-   a missing file means no pins, and a file that cannot be read is moved
-   to `pins.json.bak` so it is never overwritten. Every pin, unpin or
+   a missing file means no pins, and a file that is not valid is moved to
+   `pins.json.bak`. While another program holds the file, the row has no
+   pins and none can be changed, so the file is never overwritten; it is
+   read again when a window changes or a pin would. Every pin, unpin or
    move saves the whole file, written to a temporary file first and then
    renamed over the old one. At most 32 apps can be pinned.
 4. Pins ride along in `apps-changed` next to the running apps. The UI
@@ -702,7 +709,8 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
    manifest of every pack and wears the one whose `schedule` holds the
    date. When several do, the shortest season wins, so a theme for
    Christmas week can sit inside one for the whole winter; equal seasons
-   go by id. Themes without a schedule are only worn when chosen. With
+   go by id. If that one cannot be loaded, the next one in season is
+   worn. Themes without a schedule are only worn when chosen. With
    `auto` off, the island keeps its own look. The UI only puts a theme on
    again when the answer names a different one.
 4. `islet-themes` reads `theme.json` and checks every field as it reads

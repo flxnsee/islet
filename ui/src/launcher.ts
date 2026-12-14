@@ -134,6 +134,35 @@ export function moveSelection(index: number, delta: number, count: number): numb
   return (((index + delta) % count) + count) % count;
 }
 
+/** What a key does in the launcher, besides typing. */
+export type LauncherKey = "next" | "previous" | "launch" | "close";
+
+/**
+ * What a key does in the launcher, or `null` if it only types. While an
+ * input method composes text, such as Japanese, its keys are its own:
+ * Enter takes the text then, and starts nothing.
+ */
+export function launcherKey({
+  key,
+  isComposing,
+}: Pick<KeyboardEvent, "key" | "isComposing">): LauncherKey | null {
+  if (isComposing) {
+    return null;
+  }
+  switch (key) {
+    case "ArrowDown":
+      return "next";
+    case "ArrowUp":
+      return "previous";
+    case "Enter":
+      return "launch";
+    case "Escape":
+      return "close";
+    default:
+      return null;
+  }
+}
+
 /** Asks Rust for the installed apps. Outside Tauri there are none. */
 export function loadInstalledApps(): Promise<InstalledApp[]> {
   if (!isTauri()) {

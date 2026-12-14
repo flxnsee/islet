@@ -152,7 +152,7 @@ pub fn change_settings(app: AppHandle, change: SettingsChange) -> Result<(), Str
 /// by itself.
 fn take_effect(app: &AppHandle, before: &Settings, after: &Settings) {
     if before.taskbar != after.taskbar {
-        crate::taskbar::set_take_over(after.taskbar.take_over);
+        crate::taskbar::refresh(app);
         crate::tray::refresh(app);
     }
     if before.launcher != after.launcher {

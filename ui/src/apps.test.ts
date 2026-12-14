@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   type AppWindow,
+  ICON_RETRY,
   IconCache,
   NO_APPS,
   type PinnedApp,
@@ -122,6 +123,38 @@ describe("IconCache", () => {
     await new Promise<void>((resolve) => cache.request("b", () => resolve()));
     expect(cache.get("b")).toBeNull();
     spy.mockRestore();
+  });
+
+  it("asks again for a missing icon, but only after a while", async () => {
+    vi.useFakeTimers();
+    const load = vi.fn<(app: string) => Promise<string | null>>(async () => null);
+    const cache = new IconCache(load);
+    const onLoad = vi.fn();
+    const request = async (): Promise<void> => {
+      cache.request("a", onLoad);
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    await request();
+    await request();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(onLoad).toHaveBeenCalledTimes(1);
+
+    // Still none: nothing to draw again.
+    vi.advanceTimersByTime(ICON_RETRY);
+    await request();
+    await request();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(onLoad).toHaveBeenCalledTimes(1);
+
+    load.mockResolvedValue("data:a");
+    vi.advanceTimersByTime(ICON_RETRY);
+    await request();
+    expect(cache.get("a")).toBe("data:a");
+    expect(onLoad).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(ICON_RETRY);
+    await request();
+    expect(load).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
   });
 });
 

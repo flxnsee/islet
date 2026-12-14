@@ -10,8 +10,33 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - An app that blinks its icon among the hidden icons no longer shows a
   black square in between.
+- The launcher opens with the first app selected. It used to keep the row
+  from last time, so Enter could start the wrong app.
 - Alt+Space opens the launcher below the island while a window covers it.
   It used to open over the island, on top of the Start button and apps.
+- The icon of an app that closes shrinks away where it is. It used to jump
+  behind the other apps first.
+- The app row shows what changed while an icon was pressed, such as an app
+  asking for attention. It used to wait for the next change.
+- The menu of an app closes by itself if the pointer left the island just
+  before it opened. It used to stay open.
+- Typing Japanese, Chinese or Korean in the launcher works: Enter takes the
+  text being written instead of starting an app.
+- An app whose icon could not be drawn, as can happen right after signing
+  in, gets it later. It used to keep a letter until Islet was restarted.
+- With two Wi-Fi adapters, networks are listed when only one adapter
+  answers, and connecting uses the adapter that knows the password.
+- Pinned apps are no longer lost if another program holds their file when
+  Islet starts. They come back once the file can be read.
+- Starting with Windows keeps pointing at an Islet on a drive that is not
+  connected right now, instead of switching to another copy.
+- If the theme in season cannot be loaded, the next one in season is worn
+  instead of none.
+- Switching "Hide the Windows taskbar" off and on quickly always ends with
+  the taskbar as the setting shows.
+- Muting right after moving the volume slider keeps the new volume.
+- The island hides for a fullscreen app even if another window, such as a
+  splash screen, was in front for a moment as it opened.
 
 ## [0.4.0] - 2026-12-14
 

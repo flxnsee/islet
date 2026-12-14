@@ -126,10 +126,7 @@ impl StartupEntry {
             Err(ERROR_FILE_NOT_FOUND) => return Ok(false),
             Err(status) => return Err(AutostartError::Read(status.into())),
         };
-        // Only a path that is certainly gone: one that cannot be looked at
-        // may be fine again at the next sign-in.
-        let gone = autostart::executable(&command)
-            .is_some_and(|path| path.try_exists().is_ok_and(|exists| !exists));
+        let gone = autostart::executable(&command).is_some_and(is_gone);
         if gone {
             self.turn_on(exe)?;
         }
@@ -155,6 +152,16 @@ impl StartupEntry {
         }
         Ok(own)
     }
+}
+
+/// Whether there is certainly nothing at `path` any more. If it cannot be
+/// looked at, or its whole drive or network share is missing, it may be
+/// fine again at the next sign-in.
+fn is_gone(path: &Path) -> bool {
+    let missing = path.try_exists().is_ok_and(|exists| !exists);
+    // The last one is the root, such as `D:\`.
+    let root = path.ancestors().last();
+    missing && root.is_some_and(|root| root.try_exists().unwrap_or(false))
 }
 
 /// Whether two paths lead to the same file, however they are written.
@@ -302,6 +309,23 @@ mod tests {
         // Another copy that is still there keeps its place.
         assert!(!test.entry.repair(&gone).expect("fine"));
         assert_eq!(autostart::executable(&test.command()), Some(here.as_path()));
+    }
+
+    #[test]
+    fn leaves_an_entry_on_a_drive_that_is_not_there() {
+        let Some(root) = ('D'..='Z')
+            .map(|letter| format!(r"{letter}:\"))
+            .find(|root| !Path::new(root).exists())
+        else {
+            // Every letter is taken, so there is nothing to check.
+            return;
+        };
+        let test = TestEntry::new("drive");
+        let here = std::env::current_exe().expect("exe");
+        let away = Path::new(&root).join("Islet").join("islet.exe");
+        test.entry.turn_on(&away).expect("on");
+        assert!(!test.entry.repair(&here).expect("away"));
+        assert_eq!(autostart::executable(&test.command()), Some(away.as_path()));
     }
 
     #[test]
