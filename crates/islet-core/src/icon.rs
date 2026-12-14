@@ -28,7 +28,8 @@ impl IconPixels {
     /// any colour channel is brighter than its alpha, which premultiplied
     /// pixels never are, the pixels are taken as straight alpha. Older
     /// icons have no alpha channel and leave it at zero everywhere; those
-    /// are treated as fully opaque.
+    /// are treated as fully opaque. If the colours are zero everywhere too,
+    /// nothing was drawn, and the icon stays blank.
     ///
     /// Returns `None` if the size is zero, larger than [`MAX_ICON_SIZE`], or
     /// does not match `bgra`.
@@ -42,7 +43,7 @@ impl IconPixels {
             return None;
         }
         let (pixels, _) = bgra.as_chunks::<4>();
-        let opaque = pixels.iter().all(|px| px[3] == 0);
+        let opaque = pixels.iter().all(|px| px[3] == 0) && bgra.iter().any(|&byte| byte != 0);
         let straight = pixels.iter().any(|&[b, g, r, a]| b.max(g).max(r) > a);
         let rgba = pixels
             .iter()
@@ -263,8 +264,7 @@ mod tests {
         let icon = IconPixels::from_bgra(1, 2, &[0, 0, 0, 0, 5, 5, 5, 0]).expect("icon");
         // Without any alpha it counts as an old opaque icon, not blank.
         assert!(!icon.is_blank());
-        let mut blank = icon;
-        blank.rgba = vec![0; 8];
-        assert!(blank.is_blank());
+        let blank = IconPixels::from_bgra(1, 2, &[0; 8]).expect("icon");
+        assert!(blank.is_blank(), "nothing was drawn, not a black icon");
     }
 }

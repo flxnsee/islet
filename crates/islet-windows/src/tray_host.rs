@@ -546,7 +546,9 @@ fn is_own(window: u32) -> bool {
     }
 }
 
-/// Draws an icon of another app. Icon handles work in every process.
+/// Draws an icon of another app. Icon handles work in every process. An
+/// empty icon, as an app shows to blink, is drawn as one, so it keeps its
+/// place among the others.
 fn draw(icon: HICON) -> Option<IconPixels> {
     let size = icon_size(icon)?;
     let mut bgra = draw_layer(icon, size, DI_NORMAL)?;
@@ -567,7 +569,7 @@ fn draw(icon: HICON) -> Option<IconPixels> {
         }
     }
     let edge = u32::try_from(size).ok()?;
-    IconPixels::from_bgra(edge, edge, &bgra).filter(|pixels| !pixels.is_blank())
+    IconPixels::from_bgra(edge, edge, &bgra)
 }
 
 /// The edge of an icon, in pixels.
@@ -658,7 +660,9 @@ fn to_icon(icon: u32) -> HICON {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::UI::WindowsAndMessaging::{IDI_APPLICATION, LoadIconW};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateIcon, DestroyIcon, IDI_APPLICATION, LoadIconW,
+    };
 
     #[test]
     fn draws_icons() {
@@ -667,6 +671,25 @@ mod tests {
         let pixels = draw(icon).expect("pixels");
         assert_eq!(pixels.width(), pixels.height());
         assert!(draw(HICON::default()).is_none());
+    }
+
+    #[test]
+    fn draws_an_empty_icon_as_nothing() {
+        // What an app that blinks its icon shows in between: the mask
+        // leaves out every pixel.
+        let mask = [0xFF_u8; 16 * 16 / 8];
+        let colours = [0_u8; 16 * 16 * 4];
+        // SAFETY: the bits are for 16 by 16 pixels, at 1 and 32 bits each,
+        // and the icon is destroyed once it is drawn.
+        let pixels = unsafe {
+            let icon = CreateIcon(None, 16, 16, 1, 32, mask.as_ptr(), colours.as_ptr());
+            let icon = icon.expect("icon");
+            let pixels = draw(icon);
+            DestroyIcon(icon).expect("destroyed");
+            pixels
+        };
+        // It keeps its place in the tray, so it is drawn, just not black.
+        assert!(pixels.expect("pixels").is_blank());
     }
 
     #[test]

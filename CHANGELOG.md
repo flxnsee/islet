@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- An app that blinks its icon among the hidden icons no longer shows a
+  black square in between.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added
