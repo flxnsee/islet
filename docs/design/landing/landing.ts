@@ -10,22 +10,19 @@ import {
   type Frame,
   type Look,
   type Marks,
-  type Rgb,
   SCENES,
   SEASON_IDS,
-  css,
   dialAt,
   drawFilm,
-  hex,
   inkAt,
-  isAlive,
   ribbonEdge,
   sceneAt,
   seasonOf,
   seasonRoll,
-  span,
   wordsAt,
 } from "./film";
+import { type LandName, isLand } from "./backdrop";
+import { type Rgb, css, hex, span } from "./shapes";
 import { type Scene, get, startIsland } from "./island";
 
 /** A pastel tile with a glyph, as in the brand banner. */
@@ -161,7 +158,7 @@ function readLook(): void {
   look = {
     dark: dark.matches,
     surface: /^#[0-9a-f]{6}$/i.test(surface) ? hex(surface) : ([251, 250, 254] as Rgb),
-    opening: { paper: hex(paper), ink: hex(ink) },
+    opening: { paper: hex(paper), ink: hex(ink), land: isLand(inSeason?.id ?? null) ? (inSeason?.id as LandName) : "none" },
   };
 }
 
@@ -317,9 +314,11 @@ let intro = 0;
 let arrived = false;
 let shownPaper = "";
 let time = 0;
+let beat = 0;
 let last = 0;
 let running = false;
-let awakeUntil = 0;
+/** Whether the page has had a size to be laid out in. */
+let settled = false;
 const pointer = { x: -9999, y: -9999, force: 0 };
 let pointerUntil = 0;
 
@@ -341,6 +340,7 @@ function drawPreviews(frame: Frame): void {
       ...frame,
       at: scene === 0 ? 0 : from + long * loop,
       intro: scene === 0 ? Math.min(loop * 1.25, 0.9999) : 1,
+      beat: time,
       sound: 1,
       pointer: { x: 0, y: 0, force: 0 },
       marks: scene === 0 ? { ...frame.marks, line, icons: [] } : frame.marks,
@@ -349,6 +349,10 @@ function drawPreviews(frame: Frame): void {
 }
 
 function render(now: number): void {
+  if (!settled) {
+    running = false;
+    return;
+  }
   const step = Math.min((now - last) / 1000, 0.05);
   last = now;
   const still = reducedMotion();
@@ -363,9 +367,11 @@ function render(now: number): void {
       at = 4.06 + 0.22 * Math.min(Math.floor((target - 4) / 0.22), 3);
     }
     time = 1.2;
+    beat = 1.2;
     intro = 1;
   } else {
-    time += step * (document.hidden ? 0 : 1);
+    time += step;
+    beat += step * sound;
     at += (target - at) * (1 - Math.exp(-CATCH_UP * step));
     if (Math.abs(target - at) < 0.0004) {
       at = target;
@@ -383,7 +389,7 @@ function render(now: number): void {
   pointer.force += (near - pointer.force) * (1 - Math.exp(-8 * step));
 
   const marks = readMarks();
-  const frame: Frame = { at, time, sound, intro: Math.min(intro, 1), pointer, marks, look, images, clock };
+  const frame: Frame = { at, time, beat, sound, intro: Math.min(intro, 1), pointer, marks, look, images, clock };
   if (context !== null) {
     const scale = devicePixelRatio;
     context.setTransform(scale, 0, 0, scale, 0, 0);
@@ -416,14 +422,8 @@ function render(now: number): void {
   root.classList.toggle("is-music", at > 0.95 && at < 1.7);
   drawPreviews(frame);
 
-  const moving =
-    intro < 1 ||
-    at !== target ||
-    previews.length > 0 ||
-    pointer.force > 0.01 ||
-    (sound !== 0 && sound < 0.995) ||
-    isAlive(at, sound);
-  running = !document.hidden && !still && (moving || now < awakeUntil);
+  // There is always something in the back that moves.
+  running = !document.hidden && !still;
   if (running) {
     requestAnimationFrame(render);
   }
@@ -442,9 +442,8 @@ function openingWords(frame: Frame): void {
   opening.style.clipPath = `polygon(${edge}, ${stageWidth}px ${innerHeight}px, 0 ${innerHeight}px)`;
 }
 
-/** Draws frames until everything has come to rest. An idle page draws none. */
-function wake(ms = 200): void {
-  awakeUntil = Math.max(awakeUntil, performance.now() + ms);
+/** Draws frames for as long as anyone can see them. */
+function wake(): void {
   if (!running) {
     running = true;
     last = performance.now();
@@ -487,16 +486,33 @@ function buildBar(): void {
 
 /* ---------- Starting ---------- */
 
-buildBar();
-layOut();
-readLook();
-at = scrolledTo();
-if (at > 0.02 || reducedMotion()) {
-  intro = 1;
+/**
+ * Takes its place in the film once the page has a size. In a panel that is
+ * still opening it has none, and without one every scene is in one spot.
+ */
+function settle(): void {
+  if (settled || innerHeight < 1 || root.clientWidth < 1) {
+    return;
+  }
+  settled = true;
+  layOut();
+  at = scrolledTo();
+  if (at > 0.02 || reducedMotion()) {
+    intro = 1;
+  }
+  wake();
 }
+
+buildBar();
+readLook();
+settle();
 
 addEventListener("scroll", () => wake(), { passive: true });
 addEventListener("resize", () => {
+  if (!settled || innerHeight < 1) {
+    settle();
+    return;
+  }
   const scene = at;
   layOut();
   // Keep the place in the film when the window changes.
@@ -510,9 +526,6 @@ addEventListener(
     pointer.x = event.clientX;
     pointer.y = event.clientY;
     pointerUntil = performance.now() + 1200;
-    if (at > 1 && at < 4.9) {
-      wake();
-    }
   },
   { passive: true },
 );
@@ -528,5 +541,5 @@ dark.addEventListener("change", () => {
   readLook();
   wake();
 });
-get("#ending details").addEventListener("toggle", () => wake(400));
-wake(400);
+get("#ending details").addEventListener("toggle", () => wake());
+wake();

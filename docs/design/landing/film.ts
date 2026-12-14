@@ -8,11 +8,11 @@
  * runs backwards as well as forwards, and the island's previews can draw
  * any scene of it at any size.
  */
+import { type LandName, type View, echoes, landscape, rings, sweep, tiles } from "./backdrop";
+import { type Rgb, blend, clamp, css, hex, mix, noise, span } from "./shapes";
 
 /** How many pieces there are: one for each minute on the dial. */
 export const PIECES = 60;
-
-export type Rgb = readonly [number, number, number];
 
 export interface Box {
   x: number;
@@ -38,7 +38,7 @@ export interface Look {
   /** The line's own colour. */
   surface: Rgb;
   /** The opening scene wears the theme in season. */
-  opening: { paper: Rgb; ink: Rgb };
+  opening: { paper: Rgb; ink: Rgb; land: LandName };
 }
 
 export interface Frame {
@@ -46,6 +46,8 @@ export interface Frame {
   at: number;
   /** Seconds, for what moves by itself. */
   time: number;
+  /** Seconds of music so far: they stop when it does. */
+  beat: number;
   /** From 0, paused, to 1, playing. */
   sound: number;
   /** The taskbar turning into the line, from 0 to 1, when the page opens. */
@@ -74,10 +76,6 @@ const TAU = Math.PI * 2;
 
 /* ---------- Easing ---------- */
 
-const clamp = (n: number): number => Math.min(Math.max(n, 0), 1);
-/** How far `n` is from `from` to `to`, from 0 to 1. */
-export const span = (n: number, from: number, to: number): number => clamp((n - from) / (to - from));
-const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 const inOut = (t: number): number => (t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2);
 const out = (t: number): number => 1 - (1 - t) ** 4;
 const fall = (t: number): number => t * t;
@@ -99,17 +97,7 @@ const leap = (t: number): number => {
   return 1 + 0.05 * Math.cos(rest * Math.PI * 1.5) * (1 - rest);
 };
 
-export const hex = (value: string): Rgb => {
-  const n = Number.parseInt(value.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-};
-const blend = (a: Rgb, b: Rgb, t: number): Rgb => {
-  const k = clamp(t);
-  return [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
-};
-export const css = (c: Rgb): string => `rgb(${c.map(Math.round).join(" ")})`;
-
-/* ---------- Colour: one flat paper and one ink per scene ---------- */
+/* ---------- Colour: one paper and one ink per scene ---------- */
 
 export interface Tone {
   paper: Rgb;
@@ -121,7 +109,7 @@ const tone = (paper: string, ink: string): Tone => ({ paper: hex(paper), ink: he
 const MUSIC = tone("#ffdcd2", "#7a3425");
 const TIMER = tone("#fff0bf", "#624708");
 const SEARCH = tone("#d3f1de", "#1d5739");
-const BACK = tone("#e2e6f0", "#33384c");
+const BACK = tone("#d3e6f8", "#28425e");
 const GET = tone("#e6defa", "#46378a");
 const SEASONS: readonly Tone[] = [
   tone("#d6e8f9", "#234a73"),
@@ -221,12 +209,6 @@ interface Stage {
   bar: number;
   frame: Frame;
 }
-
-/** A number from 0 to 1 that is always the same for `i`. */
-const noise = (i: number, salt = 0): number => {
-  const n = Math.sin((i + 1) * 127.1 + salt * 311.7) * 43758.5453;
-  return n - Math.floor(n);
-};
 
 const piece = (
   x: number,
@@ -564,9 +546,9 @@ function paper(ctx: CanvasRenderingContext2D, s: Stage): void {
   let x = s.cx;
   let y = s.cy;
   if (scene === 4) {
-    const { season: which, turn } = seasonAt(span(p, 0, start));
-    now = toneOf(4, look, which);
-    next = turn > 0 ? toneOf(4, look, which + 1) : null;
+    const { season, turn } = seasonAt(span(p, 0, start));
+    now = toneOf(4, look, season);
+    next = turn > 0 ? toneOf(4, look, season + 1) : null;
     wipe = span(turn, 0.25, 0.95);
   }
   if (p > start && scene < SCENES - 1) {
@@ -580,19 +562,68 @@ function paper(ctx: CanvasRenderingContext2D, s: Stage): void {
       y = s.frame.marks.button.y + s.frame.marks.button.h / 2;
     }
   }
-  ctx.fillStyle = css(now.paper);
-  ctx.fillRect(0, 0, s.w, s.h);
-  if (next !== null && wipe > 0) {
-    ctx.fillStyle = css(next.paper);
+  const which = scene === 4 ? seasonAt(span(p, 0, start)).season : 0;
+  const radius = inOut(wipe) * Math.hypot(s.w, s.h);
+  // The next one covers all of it before the circle is done.
+  const covered = next !== null && radius > Math.hypot(Math.max(x, s.w - x), Math.max(y, s.h - y));
+  if (!covered) {
+    wallpaper(ctx, s, scene, now.paper, which);
+  }
+  if (next !== null && radius > 0) {
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(x, y, inOut(wipe) * Math.hypot(s.w, s.h), 0, TAU);
-    ctx.fill();
+    ctx.arc(x, y, radius, 0, TAU);
+    ctx.clip();
+    if (scene === 4 && p <= start) {
+      wallpaper(ctx, s, 4, next.paper, which + 1);
+    } else {
+      wallpaper(ctx, s, scene + 1, next.paper, 0);
+    }
+    ctx.restore();
+  }
+}
+
+/** The paper of one scene, with what is on it. */
+function wallpaper(ctx: CanvasRenderingContext2D, s: Stage, scene: number, paper: Rgb, which: number): void {
+  const { at, time, beat, look, marks } = s.frame;
+  const view: View = { ctx, w: s.w, h: s.h, cx: s.cx, cy: s.cy, u: s.u, time, dark: look.dark, paper };
+  ctx.fillStyle = css(paper);
+  ctx.fillRect(0, 0, s.w, s.h);
+  switch (scene) {
+    case 0:
+      // The sun is low, clear of the headline, and sets as you leave.
+      landscape(view, look.opening.land, 0.86 + at * 0.1, 0.82, 0.3 - at * 0.25);
+      break;
+    case 1:
+      rings(view, beat);
+      break;
+    case 2:
+      sweep(view, 1 - span(at - 2, 0.04, TURN[2] - 0.05));
+      break;
+    case 3:
+      tiles(view, span(at - 3, 0.02, TURN[3]));
+      break;
+    case 4: {
+      // A year goes by, and the sun crosses the sky once: quickly past the
+      // middle, where the flower and the leaves are.
+      const year = span(at - 4, 0, TURN[4]);
+      // On a phone there is only room above them.
+      const high = s.w < s.h ? 0.74 : 0.56;
+      const across = mix(year, inOut(span(year, 0.34, 0.58)), 0.8);
+      landscape(view, SEASON_IDS[which] ?? "winter", year, mix(0.13, 0.87, across), high + 0.2 * Math.sin(across * Math.PI));
+      break;
+    }
+    case 5:
+      landscape(view, "desktop", 0.2 + (at - 5) * 0.3, 0.16, 0.74);
+      break;
+    default:
+      echoes(view, marks.button, [GET, SEASONS[0], SEARCH, TIMER, MUSIC, SEASONS[1]].map((each) => (look.dark ? atNight(each ?? GET) : (each ?? GET)).paper));
   }
 }
 
 /** The album art: drops out of the line, lands, plays, and makes way for the time. */
 function disc(ctx: CanvasRenderingContext2D, s: Stage): void {
-  const { at, time, marks, sound } = s.frame;
+  const { at, beat, marks } = s.frame;
   if (at <= TURN[0] || at >= 2) {
     return;
   }
@@ -620,7 +651,7 @@ function disc(ctx: CanvasRenderingContext2D, s: Stage): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(1 + squash, 1 - squash);
-  ctx.rotate(at < 1 ? at * 5 : 5 + time * 0.8 * (sound > 0.02 ? 1 : 0));
+  ctx.rotate(at * 5 + beat * 0.8);
   const art = ctx.createLinearGradient(-r * 0.7, -r * 0.8, r * 0.7, r * 0.8);
   art.addColorStop(0, "#ffd0b5");
   art.addColorStop(0.55, "#f6a6b8");
@@ -837,7 +868,8 @@ export function drawFilm(ctx: CanvasRenderingContext2D, w: number, h: number, fr
   const { pointer, at, intro } = frame;
   // A bar and a button are one thing, so the pointer does not part them.
   const loose = intro >= 1 && at > 1 && at < 4.9 ? pointer.force : 0;
-  if (isRibbon(frame)) {
+  // At the very end the page's own button has taken its place.
+  if (isRibbon(frame) && at < SCENES - 1) {
     ribbon(ctx, list);
   }
   for (const part of isRibbon(frame) ? [] : list) {
@@ -876,9 +908,4 @@ export function ribbonEdge(w: number, h: number, frame: Frame): [number, number]
   return first === undefined || last === undefined
     ? []
     : [[0, first.y], ...list.map(({ x, y }): [number, number] => [x, y]), [w, last.y]];
-}
-
-/** Whether something in the film moves by itself at `at`. */
-export function isAlive(at: number, sound: number): boolean {
-  return (at > 0.5 && at < 2 && sound > 0.01) || (at > 2.9 && at < 5);
 }
