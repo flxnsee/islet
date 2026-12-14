@@ -6,6 +6,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
 ### Added
 
 - Autumn runs from September 1 to November 30. Amber and rust leaves fall
@@ -14,8 +16,10 @@ project uses [Semantic Versioning](https://semver.org/).
 - Alt+Space opens the launcher from any window, so an app can be found and
   started without the mouse. The same keys or Escape close it and go back
   to the window you were in. Fullscreen apps and games that hide the
-  island keep the keys for themselves. "Search apps with Alt+Space" in the
-  settings turns it off, and says so when another app has the shortcut.
+  island keep the keys for themselves. While Islet has the keys, they no
+  longer open the window menu of the app in front. "Search apps with
+  Alt+Space" in the settings turns it off, and says so when another app
+  has the shortcut.
 - A theme can choose the colours of its particles with `colors` in
   `theme.json`, for light and for dark mode.
 
@@ -363,7 +367,8 @@ project uses [Semantic Versioning](https://semver.org/).
   cannot be read is kept as `pins.json.bak` (`islet-core` pins,
   `islet-windows` apps). The `?demo` page starts with two pins.
 
-[Unreleased]: https://github.com/flxnsee/islet/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/flxnsee/islet/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/flxnsee/islet/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/flxnsee/islet/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/flxnsee/islet/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/flxnsee/islet/compare/v0.1.0...v0.2.0
