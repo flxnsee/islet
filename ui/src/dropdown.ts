@@ -57,6 +57,8 @@ export class Dropdown {
   private touched = 0;
   /** Whether a press that began in the dropdown is still held. */
   private pressed = false;
+  /** Whether the pointer is outside the island. */
+  private away = false;
 
   /**
    * @param el the dropdown element.
@@ -86,11 +88,14 @@ export class Dropdown {
       });
     }
     document.addEventListener("pointerout", (event) => {
-      if (event.relatedTarget === null && this.current !== null && this.options.stayOnLeave !== true) {
-        this.closeLater(this.options.hover === true ? HOVER_LEAVE_DELAY : LEAVE_DELAY);
+      if (event.relatedTarget === null) {
+        // A finger lifted off what it tapped has not gone elsewhere.
+        this.away = event.pointerType !== "touch";
+        this.closeAfterLeaving();
       }
     });
     document.addEventListener("pointerover", (event) => {
+      this.away = false;
       clearTimeout(this.leaveTimer);
       const target = event.target;
       if (this.current !== null && this.options.hover === true && target instanceof Node) {
@@ -163,6 +168,11 @@ export class Dropdown {
         { delay: 50 + i * 35, fill: "backwards" },
       );
     });
+    // An app's menu waits for its recent files, and the pointer can leave
+    // in the meantime.
+    if (this.away) {
+      this.closeAfterLeaving();
+    }
     this.onChange();
   }
 
@@ -225,6 +235,13 @@ export class Dropdown {
       this.closing = null;
       done();
     };
+  }
+
+  /** Closes after a moment, for when the pointer is outside the island. */
+  private closeAfterLeaving(): void {
+    if (this.current !== null && this.options.stayOnLeave !== true) {
+      this.closeLater(this.options.hover === true ? HOVER_LEAVE_DELAY : LEAVE_DELAY);
+    }
   }
 
   private closeLater(delay: number): void {
