@@ -11,8 +11,8 @@
     <link rel="stylesheet" href="./landing.css" />
     <script type="module" src="./landing.ts"></script>
   </head>
-  <body class="is-off">
-    <canvas id="weather" class="weather" aria-hidden="true"></canvas>
+  <body class="is-arriving">
+    <canvas id="film" class="film" aria-hidden="true"></canvas>
 
     <!-- The island, as in ui/index.html. -->
     <header class="host">
@@ -36,134 +36,52 @@
     <div id="drop" class="drop" role="menu"></div>
     <div id="tip" class="tip" role="tooltip"></div>
 
+    <!-- Each section is a stretch of scrolling. Its words stand still over the
+         film and come and go with it. -->
     <main>
-      <section class="hero" id="welcome">
-        <h1>Your taskbar could be this small</h1>
-        <p>
-          Islet puts your apps, music, timers, clock and quick settings into one soft line at the
-          top of the screen. You’re looking at it. Everything up there works, so click around.
-        </p>
-        <div class="get">
+      <section data-length="130">
+        <div class="words is-middle" id="opening">
+          <h1>Your taskbar could be this small</h1>
           <a class="cta" href="https://github.com/flxnsee/islet/releases/latest">Download for Windows</a>
-          <a class="plain" href="https://github.com/flxnsee/islet">See the source</a>
+          <p>Free and open source</p>
         </div>
-        <p class="fine">Free and open source. 4.6 MB, for Windows 10 and 11.</p>
       </section>
-
-      <div class="strip">
-        <section class="stub happen" id="live">
-          <div>
-            <h2>Things show up, then get out of the way</h2>
-            <p>
-              Music and timers sit in the line as small capsules. A popup stays a few seconds and
-              leaves. Make something happen and watch the island.
-            </p>
-          </div>
-          <div class="triggers">
-            <button type="button" data-do="charge" data-tint="mint">Plug in the charger</button>
-            <button type="button" data-do="volume" data-tint="lilac">Turn up the volume</button>
-            <button type="button" data-do="message" data-tint="sky">Get a message</button>
-            <button type="button" data-do="focus" data-tint="rose">Start a focus session</button>
-            <button type="button" data-do="skip" data-tint="peach">Play the next song</button>
-            <button type="button" data-do="call" data-tint="apricot">Join a call</button>
-          </div>
-        </section>
-
-        <section class="stub work" id="apps-section">
-          <h2>It does the taskbar’s job</h2>
-          <img
-            src="../../screenshots/desktop.png"
-            width="1904"
-            height="1066"
-            alt="A Windows 11 desktop with a code editor, a browser and a terminal open and no taskbar. Islet sits at the top center with the running apps, the song that is playing, the clock and the status marks."
-          />
-          <div class="jobs">
-            <div>
-              <h3>Switch between apps</h3>
-              <p>Pinned and running apps sit in the line. Rest on one to see its windows live, as you can with the sections of this page.</p>
-            </div>
-            <div>
-              <h3>Find anything installed</h3>
-              <p>Press Alt+Space in any window and type a few letters. <button type="button" class="inline" data-do="search">Try the search</button></p>
-            </div>
-            <div>
-              <h3>Change settings in place</h3>
-              <p>Wi-Fi, Bluetooth, volume, brightness and input language open under the line. <button type="button" class="inline" data-do="quick">Open quick settings</button></p>
-            </div>
-            <div>
-              <h3>Keep your tray</h3>
-              <p>Icons that apps put in the tray come along, and so do your notifications and calendar.</p>
-            </div>
-          </div>
-        </section>
-
-        <section class="stub year" id="seasons">
-          <div class="year-head">
-            <div>
-              <h2>It dresses for the season</h2>
-              <p>Islet changes its look with the date. Drag through the year, and this page changes with it.</p>
-            </div>
-            <output class="day" for="day"><b id="day-date"></b><span id="day-theme"></span></output>
-          </div>
-          <input id="day" class="days" type="range" min="1" max="365" step="1" aria-label="Day of the year" />
-          <div class="months" aria-hidden="true"></div>
-          <div class="looks" role="group" aria-label="Themes"></div>
-          <p class="fine">
-            You can also keep one theme all year, or
-            <a href="https://github.com/flxnsee/islet/blob/main/docs/themes.md">make your own</a>.
-          </p>
-        </section>
-
-        <section class="stub back" id="questions">
-          <div>
-            <h2>You can always go back</h2>
-            <p>Quit Islet and the old taskbar returns the way you had it. Try it here.</p>
-            <button type="button" id="power" class="switch" role="switch" aria-checked="true">
-              <i aria-hidden="true"></i><span>Islet is running</span>
-            </button>
-          </div>
-          <dl>
-            <div>
-              <dt>What happens to the Windows taskbar?</dt>
-              <dd>Islet hides it and doesn’t remove it. Touch the bottom edge of the screen and it slides in. If Islet ever crashes, your setting comes back the next time Islet starts.</dd>
-            </div>
-            <div>
-              <dt>Will it slow down my PC?</dt>
-              <dd>Islet waits for Windows to say that something changed, so it’s built to use almost no processor time while idle.</dd>
-            </div>
-            <div>
-              <dt>Does it get in the way of games?</dt>
-              <dd>It hides while a game or a video is fullscreen, and it never hooks into other apps.</dd>
-            </div>
-            <div>
-              <dt>How does it update?</dt>
-              <dd>It looks for new versions and tells you. Nothing is installed until you click.</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section class="stub install" id="download">
-          <div>
-            <h2>Get Islet</h2>
-            <a class="cta" href="https://github.com/flxnsee/islet/releases/latest">Download for Windows</a>
-            <p class="fine">Version 0.4.1, 4.6 MB. Needs Windows 10 or 11.</p>
-          </div>
-          <ol>
-            <li>Open the Setup file you downloaded from the release page.</li>
-            <li>Windows may warn you about it, because the installer isn’t signed yet. If you got it from our GitHub page, choose More info, then Run anyway.</li>
-            <li>Choose whether to hide the taskbar and start with Windows, then click Install Islet.</li>
-          </ol>
-        </section>
-      </div>
-
-      <footer>
-        <a href="https://github.com/flxnsee/islet">GitHub</a>
-        <a href="https://github.com/flxnsee/islet/issues/new/choose">Report a problem</a>
-        <a href="https://github.com/flxnsee/islet/blob/main/LICENSE">MIT license</a>
-      </footer>
+      <section data-length="230">
+        <div class="words"><h2>Music plays in the line</h2></div>
+      </section>
+      <section data-length="260">
+        <div class="words"><h2>Timers count down beside it</h2></div>
+      </section>
+      <section data-length="270">
+        <div class="words"><h2>Two letters find any app</h2></div>
+      </section>
+      <section data-length="560">
+        <div class="words">
+          <h2>It dresses for <span class="seasons"><span>winter</span><span>spring</span><span>autumn</span><span>Halloween</span></span></h2>
+        </div>
+      </section>
+      <section data-length="240">
+        <div class="words is-middle"><h2>Quit, and your old taskbar is back</h2></div>
+      </section>
+      <section data-length="100">
+        <div class="words is-middle" id="ending">
+          <h2>Get Islet</h2>
+          <a class="cta" id="get" href="https://github.com/flxnsee/islet/releases/latest">Download for Windows</a>
+          <p>Version 0.4.1 for Windows 10 and 11</p>
+          <details>
+            <summary>Windows shows a warning?</summary>
+            <p>The installer isn’t signed yet. If you got it from our GitHub page, choose More info, then Run anyway.</p>
+          </details>
+          <nav aria-label="Project">
+            <a href="https://github.com/flxnsee/islet">Source</a>
+            <a href="https://github.com/flxnsee/islet/issues/new/choose">Report a problem</a>
+            <a href="https://github.com/flxnsee/islet/blob/main/LICENSE">MIT license</a>
+          </nav>
+        </div>
+      </section>
     </main>
 
-    <!-- A stand-in for the native taskbar, there until the island takes over. -->
+    <!-- A stand-in for the native taskbar, for when the visitor quits Islet. -->
     <nav id="bar" class="bar" aria-label="Old taskbar">
       <div class="bar-apps"></div>
       <time></time>

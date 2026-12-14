@@ -1,783 +1,466 @@
 /**
- * The landing page prototype. The island at the top is the real one: the
- * views in `ui/src`, wired up as in `main.ts`, with this page standing in
- * for Windows. The sections of the page are its apps, so switching,
- * closing, previews and search all do something here.
+ * The landing page: scrolling moves the playhead of the film, the words of
+ * each scene come and go with it, and the island at the top plays along.
  */
-import {
-  type AppsCommand,
-  IconCache,
-  NO_APPS,
-  type PinnedApp,
-  type RunningApp,
-  applyAppsPayload,
-} from "../../../ui/src/apps";
-import { AppsView } from "../../../ui/src/appsView";
-import { type BatteryReading, alertDuration } from "../../../ui/src/battery";
-import { BatteryView } from "../../../ui/src/batteryView";
-import { ClockView } from "../../../ui/src/clock";
-import { Dropdown } from "../../../ui/src/dropdown";
-import { LauncherView } from "../../../ui/src/launcherView";
-import { LEVEL_DURATION } from "../../../ui/src/level";
-import { LevelView } from "../../../ui/src/levelView";
-import type { MediaCommand } from "../../../ui/src/media";
-import { animate, installEasings, kick, onMotionFrame, reducedMotion } from "../../../ui/src/motion";
-import { updateNotches } from "../../../ui/src/notch";
-import { NotificationsView } from "../../../ui/src/notificationsView";
-import { NowPlayingView } from "../../../ui/src/nowPlaying";
-import { ParticleView } from "../../../ui/src/particleView";
-import { ParticleField, particleAlpha, particleX } from "../../../ui/src/particles";
-import { PEEK_DURATION, peekFace } from "../../../ui/src/peek";
-import { PopupSlot } from "../../../ui/src/popup";
-import { NO_SENSORS, PRIVACY_ALERT_DURATION } from "../../../ui/src/privacy";
-import { PrivacyView } from "../../../ui/src/privacyView";
-import { QuickView } from "../../../ui/src/quickView";
-import { StartMenu } from "../../../ui/src/startMenu";
-import type { InputLanguage, SoundReading } from "../../../ui/src/status";
-import { LANGUAGES } from "../../../ui/src/statusDemo";
-import { StatusView } from "../../../ui/src/statusView";
-import { systemCalls } from "../../../ui/src/system";
-import { startSystemDemo } from "../../../ui/src/systemDemo";
-import { type ThemePayload, ThemeView } from "../../../ui/src/theme";
+import { monthDay, type ThemePayload } from "../../../ui/src/theme";
 import { demoThemes } from "../../../ui/src/themeDemo";
+import { reducedMotion } from "../../../ui/src/motion";
 import {
-  NO_TIMER,
-  type PomodoroPhase,
-  TIMER_ALERT_DURATION,
-  type TimerAlert,
-  type TimerCommand,
-  type TimerView,
-  applyTimerPayload,
-} from "../../../ui/src/timer";
-import { TimerActivityView, alertTint } from "../../../ui/src/timerView";
-import { Tooltip } from "../../../ui/src/tooltip";
-import { TrayView } from "../../../ui/src/trayView";
-
-function get<T extends HTMLElement = HTMLElement>(selector: string): T {
-  const el = document.querySelector<T>(selector);
-  if (el === null) {
-    throw new Error(`the page has no ${selector}`);
-  }
-  return el;
-}
-
-const body = document.body;
-const line = get("#line");
-const drop = get("#drop");
-const bar = get("#bar");
-
-/* ---------- The sections, as apps ---------- */
-
-interface Section {
-  id: string;
-  name: string;
-  el: HTMLElement;
-  icon: string;
-  /** Closed sections fold away, and their icon brings them back. */
-  running: boolean;
-  minimized: boolean;
-}
+  type Box,
+  type Frame,
+  type Look,
+  type Marks,
+  type Rgb,
+  SCENES,
+  SEASON_IDS,
+  css,
+  dialAt,
+  drawFilm,
+  hex,
+  inkAt,
+  isAlive,
+  ribbonEdge,
+  sceneAt,
+  seasonOf,
+  seasonRoll,
+  span,
+  wordsAt,
+} from "./film";
+import { type Scene, get, startIsland } from "./island";
 
 /** A pastel tile with a glyph, as in the brand banner. */
 function tile(fill: string, ink: string, glyph: string): string {
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 32 32">` +
     `<rect width="32" height="32" rx="9" fill="${fill}"/>` +
     `<g fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${glyph}</g></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-const section = (id: string, name: string, selector: string, icon: string): Section => ({
-  id,
-  name,
-  el: get(selector),
-  icon,
-  running: true,
-  minimized: false,
-});
-
-const sections: Section[] = [
-  section("welcome", "Welcome", "#welcome", tile("#e6defa", "#5a4a9e", `<rect x="7" y="12.5" width="18" height="7" rx="3.5"/>`)),
-  section("live", "Live activities", "#live", tile("#ffdcd2", "#a3503d", `<path d="M10 13v6M16 9v14M22 12v8"/>`)),
-  section("apps", "Apps and search", "#apps-section", tile("#d3f1de", "#2c7550", `<rect x="9" y="9" width="14" height="14" rx="4"/>`)),
-  section("seasons", "Seasons", "#seasons", tile("#fff0bf", "#85640c", `<circle cx="16" cy="16" r="4"/><path d="M16 7v1M16 24v1M7 16h1M24 16h1"/>`)),
-  section("questions", "Going back", "#questions", tile("#d8e9f8", "#2f5f88", `<path d="M12 9l-4 4 4 4M8 13h10a5 5 0 0 1 0 10h-4"/>`)),
-  section("download", "Download", "#download", tile("#fbd6de", "#a33a55", `<path d="M16 8v12M11 15.5l5 5 5-5M10 25h12"/>`)),
+const scenes: Scene[] = [
+  { id: "welcome", name: "Welcome", icon: tile("#e6defa", "#5a4a9e", `<rect x="7" y="12.5" width="18" height="7" rx="3.5"/>`) },
+  { id: "music", name: "Music", icon: tile("#ffdcd2", "#a3503d", `<path d="M10 13v6M16 9v14M22 12v8"/>`) },
+  { id: "timers", name: "Timers", icon: tile("#fff0bf", "#85640c", `<circle cx="16" cy="16" r="8"/><path d="M16 12v4l2.5 2"/>`) },
+  { id: "search", name: "Search", icon: tile("#d3f1de", "#2c7550", `<circle cx="15" cy="15" r="6"/><path d="M19.5 19.5L24 24"/>`) },
+  { id: "seasons", name: "Seasons", icon: tile("#d8e9f8", "#2f5f88", `<path d="M16 8v16M9 12l14 8M23 12L9 20"/>`) },
+  { id: "back", name: "Going back", icon: tile("#ffe3c7", "#94551a", `<path d="M12 9l-4 4 4 4M8 13h10a5 5 0 0 1 0 10h-4"/>`) },
+  { id: "download", name: "Download", icon: tile("#fbd6de", "#a33a55", `<path d="M16 8v12M11 15.5l5 5 5-5M10 25h12"/>`) },
 ];
 
-const byId = (id: string): Section | undefined => sections.find((s) => s.id === id);
+const root = document.documentElement;
+const body = document.body;
+const canvas = get<HTMLCanvasElement>("#film");
+const context = canvas.getContext("2d", { alpha: false });
+const bar = get("#bar");
+const line = get("#line");
+const sections = [...document.querySelectorAll<HTMLElement>("main section")];
+const words = sections.map((section) => section.querySelector<HTMLElement>(".words") ?? section);
+const dark = matchMedia("(prefers-color-scheme: dark)");
 
-/* ---------- The island ---------- */
+/* ---------- The playhead ---------- */
 
-installEasings();
-const theme = new ThemeView();
-const particles = new ParticleView(get<HTMLCanvasElement>("#particles"));
-line.addEventListener("pointermove", () => particles.wake());
+/** Where the sections start, and how long they are, in pixels. */
+let tops: number[] = [];
+let lengths: number[] = [];
 
-const dropdown = new Dropdown(drop, line, () => tooltip.refresh());
-const tooltip = new Tooltip(line, get("#tip"), () => {});
-const follow = (): void => updateNotches(line);
-onMotionFrame(follow);
-new ResizeObserver(follow).observe(line);
+/** Where the page opens each scene: past its entrance, with room to play. */
+const OPENS = [0, 0.08, 0.03, 0.02, 0.02, 0.1, 0];
 
-const calls = systemCalls();
-const icons = new IconCache((id) => Promise.resolve(byId(id)?.icon ?? null));
-const apps = new AppsView(get("#apps"), {
-  onCommand: (command) => onAppsCommand(command),
-  icons,
-  dropdown,
-  onPreviewsChange: () => {},
-  loadRecent: () => Promise.resolve([]),
-  onRecent: () => {},
-});
-const startMenu = new StartMenu(get("#start"), dropdown, calls);
-const launcher = new LauncherView(get("#start"), {
-  dropdown,
-  icons,
-  loadApps: () => Promise.resolve(sections.map(({ id, name }) => ({ id, name }))),
-  onLaunch: (app) => onAppsCommand({ type: "launch", app }),
-  onFocus: () => Promise.resolve(),
-  onMenu: () => startMenu.open(),
-});
-const quick = new QuickView(get("#status"), dropdown, calls);
-const notifications = new NotificationsView(calls, () => onlyInTheApp(), () => dropdown.close());
-new ClockView(get("#clock"), {
-  dropdown,
-  onTimerCommand: (command) => timerCommand(command),
-  notifications,
-  onQuickSettings: (anchor) => quick.toggle(anchor),
-  needsQuickSettings: () => !quick.reachable,
-  onSettings: () => onlyInTheApp(),
-  onQuit: () => setRunning(false),
-  update: () => null,
-  onUpdate: () => {},
-});
-const nowPlaying = new NowPlayingView(get("#media"), (command) => mediaCommand(command));
-const timerView = new TimerActivityView(get("#timer"), (command) => timerCommand(command));
-const privacy = new PrivacyView(get("#status"));
-const statusView = new StatusView(get("#status"));
-const battery = new BatteryView(get("#status"));
-const tray = new TrayView(get("#tray"), get("#lang"), dropdown, calls);
-const levels = new LevelView();
-const popup = new PopupSlot(
-  get("#popup"),
-  () => {},
-  () => particles.wake(),
-);
+/** The stage is as wide as the page, so it and the island share a middle. */
+let stageWidth = root.clientWidth;
 
-const say = (title: string, text: string, tint = "sky", duration = PEEK_DURATION): void => {
-  popup.show("peek", peekFace({ id: 0, appName: "Islet", title, text, image: null }), tint, duration);
-};
-
-/** For what would leave the island: there is no Windows behind this page. */
-function onlyInTheApp(): void {
-  dropdown.close();
-  say("Not on this page", "that part needs the real Islet", "butter", 4000);
-}
-
-/* ---------- Sections open, close and scroll like windows ---------- */
-
-let pins = sections.map((s) => s.id);
-let front = "welcome";
-let revision = 0;
-let shown = NO_APPS;
-
-function renderApps(): void {
-  const running: RunningApp[] = sections
-    .filter((s) => s.running)
-    .map((s) => {
-      const active = s.id === front && !s.minimized;
-      const window = { id: sections.indexOf(s), title: s.name, minimized: s.minimized, active, attention: false };
-      return { id: s.id, name: s.name, active, attention: false, windows: [window] };
-    });
-  const pinned: PinnedApp[] = pins.flatMap((id) => {
-    const s = byId(id);
-    return s === undefined ? [] : [{ id, name: s.name }];
-  });
-  revision += 1;
-  shown = applyAppsPayload(shown, { revision, apps: running, pins: pinned, attention: null });
-  apps.render(shown.apps, shown.pins);
-  tooltip.refresh();
-}
-
-function tearStrip(): void {
-  const stubs = sections.map((s) => s.el).filter((el) => el.classList.contains("stub") && !el.hidden);
-  for (const s of sections) {
-    s.el.classList.toggle("is-first", s.el === stubs[0]);
-    s.el.classList.toggle("is-last", s.el === stubs.at(-1));
+function layOut(): void {
+  let top = 0;
+  tops = [];
+  lengths = [];
+  for (const section of sections) {
+    const length = (Number(section.dataset.length) / 100) * innerHeight;
+    section.style.height = `${length}px`;
+    tops.push(top);
+    lengths.push(length);
+    top += length;
   }
+  stageWidth = root.clientWidth;
+  const scale = devicePixelRatio;
+  canvas.width = Math.round(stageWidth * scale);
+  canvas.height = Math.round(innerHeight * scale);
 }
 
-function goTo(s: Section): void {
-  const opening = s.el.hidden;
-  s.running = true;
-  s.minimized = false;
-  s.el.hidden = false;
-  tearStrip();
-  if (opening) {
-    animate(s.el, [{ opacity: 0, transform: "scale(0.97)" }, { opacity: 1, transform: "none" }]);
-  }
-  front = s.id;
-  renderApps();
-  s.el.scrollIntoView({ block: "start" });
-}
-
-function putAway(s: Section, running: boolean): void {
-  s.running = running;
-  s.minimized = running;
-  s.el.hidden = true;
-  tearStrip();
-  findFront();
-  renderApps();
-}
-
-function onAppsCommand(command: AppsCommand): void {
-  if (command.type === "activate" || command.type === "minimize" || command.type === "close") {
-    const s = sections[command.window];
-    if (s === undefined) {
-      return;
+/** The place in the film for where the page is scrolled to. */
+function scrolledTo(): number {
+  const y = Math.max(scrollY, 0);
+  const last = SCENES - 1;
+  for (let scene = last; scene >= 0; scene--) {
+    const top = tops[scene] ?? 0;
+    // The end of the page is where the last section starts, give or take
+    // what rounding leaves.
+    if (y >= top - 1.5) {
+      return scene === last ? last : scene + Math.min(Math.max(y - top, 0) / (lengths[scene] ?? 1), 0.9999);
     }
-    if (command.type === "activate") {
-      goTo(s);
-    } else {
-      putAway(s, command.type === "minimize");
-    }
-    return;
   }
-  const s = byId(command.app);
-  if (s === undefined) {
-    return;
-  }
-  switch (command.type) {
-    case "click":
-    case "launch":
-      goTo(s);
-      return;
-    case "pin":
-      pins.splice(command.index ?? pins.length, 0, s.id);
-      break;
-    case "unpin":
-      pins = pins.filter((id) => id !== s.id);
-      break;
-    case "movePin":
-      pins = pins.filter((id) => id !== s.id);
-      pins.splice(command.index, 0, s.id);
-      break;
-  }
-  renderApps();
+  return 0;
 }
 
-/** The section in front is the one across the middle of the window. */
-function findFront(): boolean {
-  const middle = innerHeight * 0.45;
-  const open = sections.filter((s) => !s.el.hidden);
-  const at = open.filter((s) => s.el.getBoundingClientRect().top <= middle).at(-1) ?? open[0];
-  const next = at?.id ?? "";
-  if (next === front) {
-    return false;
-  }
-  front = next;
-  return true;
+function openScene(scene: number): void {
+  const y = (tops[scene] ?? 0) + (OPENS[scene] ?? 0) * (lengths[scene] ?? 0);
+  // The film itself is the smooth scrolling: the playhead runs after it.
+  scrollTo({ top: y });
+  wake();
 }
 
-addEventListener(
-  "scroll",
-  () => {
-    weather.wake();
-    if (findFront()) {
-      renderApps();
-    }
-  },
-  { passive: true },
-);
+/* ---------- The themes ---------- */
 
-// Windows draws live pictures of windows into the previews. Here each
-// preview gets a small copy of its section.
-new MutationObserver(() => {
-  for (const thumb of drop.querySelectorAll<HTMLElement>(".thumb[data-window]:not(:has(.mini))")) {
-    const s = sections[Number(thumb.dataset.window)];
-    if (s === undefined || s.el.hidden) {
-      continue;
-    }
-    const copy = s.el.cloneNode(true) as HTMLElement;
-    for (const el of [copy, ...copy.querySelectorAll("[id]")]) {
-      el.removeAttribute("id");
-    }
-    const width = s.el.offsetWidth;
-    const mini = document.createElement("main");
-    mini.className = "mini";
-    mini.inert = true;
-    mini.setAttribute("aria-hidden", "true");
-    mini.style.width = `${width}px`;
-    mini.style.transform = `scale(${thumb.clientWidth / width})`;
-    mini.append(copy);
-    thumb.append(mini);
-  }
-}).observe(drop, { childList: true });
-
-/* ---------- Music ---------- */
-
-const SONGS = ["Snow on the Roof", "Paper Lanterns", "Slow Tide"].map((title) => ({
-  title,
-  artist: "The Small Hours",
-}));
-let song = 0;
-let playing = true;
-
-function showMedia(): void {
-  const { title, artist } = SONGS[song] ?? { title: "", artist: "" };
-  nowPlaying.render({
-    session: {
-      title,
-      artist,
-      album: "",
-      status: playing ? "playing" : "paused",
-      controls: { play: !playing, pause: playing, next: true, previous: true },
-    },
-    artwork: null,
-    revision: 0,
-    artworkRevision: 0,
-  });
-  theme.setActive("mediaPlaying", playing);
-  tooltip.refresh();
-}
-
-function mediaCommand(command: MediaCommand): void {
-  if (command === "next" || command === "previous") {
-    song = (song + (command === "next" ? 1 : SONGS.length - 1)) % SONGS.length;
-    playing = true;
-  } else {
-    playing = command === "togglePlayPause" ? !playing : command === "play";
-  }
-  showMedia();
-}
-
-/* ---------- Timers ---------- */
-
-const MINUTE = 60_000;
-const PHASES: Record<PomodoroPhase, number> = {
-  focus: 25 * MINUTE,
-  shortBreak: 5 * MINUTE,
-  longBreak: 15 * MINUTE,
-};
-const ROUNDS = 4;
-
-let timer: TimerView | null = null;
-let timerSince = 0;
-let timerStatus = NO_TIMER;
-let timerEnd: ReturnType<typeof setTimeout> | undefined;
-
-function phase(next: PomodoroPhase, round: number): TimerView {
-  return { mode: "pomodoro", running: true, elapsedMs: 0, durationMs: PHASES[next], phase: next, round, rounds: ROUNDS };
-}
-
-function nextPhase({ phase: now, round }: TimerView): TimerView {
-  const at = round ?? 1;
-  if (now === "focus") {
-    return phase(at >= ROUNDS ? "longBreak" : "shortBreak", at);
-  }
-  return phase("focus", now === "shortBreak" ? at + 1 : 1);
-}
-
-function showTimer(alert: TimerAlert | null = null): void {
-  clearTimeout(timerEnd);
-  timerSince = performance.now();
-  timerStatus = applyTimerPayload(timerStatus, { revision: timerStatus.revision + 1, timer, alert }, timerSince);
-  timerView.setStatus(timerStatus);
-  theme.setActive("timerRunning", timer?.running === true);
-  tooltip.refresh();
-  if (alert !== null) {
-    popup.show("timer", timerView.alertContent(alert, timer), alertTint(alert), TIMER_ALERT_DURATION);
-  }
-  if (timer?.running && timer.durationMs !== null) {
-    timerEnd = setTimeout(() => {
-      timer = timer?.mode === "pomodoro" ? nextPhase(timer) : null;
-      showTimer(timer?.phase ?? "finished");
-    }, timer.durationMs - timer.elapsedMs);
-  }
-}
-
-function timerCommand(command: TimerCommand): void {
-  const fresh = { elapsedMs: 0, running: true, phase: null, round: null, rounds: null };
-  switch (command.type) {
-    case "startCountdown":
-      timer = { ...fresh, mode: "countdown", durationMs: command.seconds * 1000 };
-      break;
-    case "startStopwatch":
-      timer = { ...fresh, mode: "stopwatch", durationMs: null };
-      break;
-    case "startPomodoro":
-      timer = phase("focus", 1);
-      break;
-    case "skip":
-      timer = timer?.mode === "pomodoro" ? nextPhase(timer) : timer;
-      break;
-    case "cancel":
-      timer = null;
-      break;
-    default:
-      if (timer !== null) {
-        const counted = timer.running ? performance.now() - timerSince : 0;
-        const running = command.type === "togglePause" ? !timer.running : command.type === "resume";
-        timer = { ...timer, elapsedMs: timer.elapsedMs + counted, running };
-      }
-  }
-  showTimer();
-}
-
-/* ---------- Battery, sound and calls ---------- */
-
-let sound: SoundReading = { percent: 40, muted: false };
-let language: InputLanguage | null = LANGUAGES[0] ?? null;
-let statusRevision = 0;
-
-function showStatus(): void {
-  statusRevision += 1;
-  const status = {
-    revision: statusRevision,
-    network: { connection: "wifi" as const, internet: true, bars: 5, name: "Lighthouse" },
-    sound,
-    language,
-  };
-  statusView.set(status);
-  quick.setStatus(status);
-  tray.setLanguage(language);
-  tooltip.refresh();
-}
-
-let power: BatteryReading = { percent: 64, pluggedIn: false, charging: false };
-
-function plug(): void {
-  const pluggedIn = !power.pluggedIn;
-  power = { ...power, pluggedIn, charging: pluggedIn };
-  showBattery();
-  const alert = pluggedIn ? "pluggedIn" : "unplugged";
-  battery.setAlert(alert);
-  popup.show("battery", battery.element, battery.tint, alertDuration(alert));
-}
-
-function showBattery(): void {
-  battery.setReading(power);
-  quick.setBattery(power);
-  theme.setActive("charging", power.charging);
-}
-
-function louder(): void {
-  sound = { percent: sound.percent >= 100 ? 10 : Math.min(sound.percent + 10, 100), muted: false };
-  showStatus();
-  const level = { kind: "volume" as const, ...sound };
-  quick.setLevel(level);
-  levels.render(level);
-  popup.show("level", levels.element, levels.tint, LEVEL_DURATION);
-}
-
-let onCall = false;
-
-function call(): void {
-  onCall = !onCall;
-  const using = onCall ? { camera: [], microphone: ["Discord"] } : NO_SENSORS;
-  privacy.setApps(using);
-  if (onCall) {
-    privacy.setStarted(using);
-    popup.show("privacy", privacy.element, privacy.tint, PRIVACY_ALERT_DURATION);
-  } else if (popup.kind === "privacy") {
-    popup.dismiss();
-  }
-}
-
-startSystemDemo(
-  calls,
-  {
-    setSound: (change) => {
-      sound = { ...sound, ...change };
-      showStatus();
-    },
-    setLanguage: (code) => {
-      language = LANGUAGES.find((entry) => entry?.code === code) ?? null;
-      showStatus();
-    },
-    onLevel: () => {},
-  },
-  (list) => tray.setIcons(list),
-);
-for (const name of ["trayClick", "openTool", "power", "openNotification"] as const) {
-  calls[name] = () => {
-    onlyInTheApp();
-    return Promise.resolve();
-  };
-}
-
-/* ---------- Buttons in the page ---------- */
-
-const MESSAGES = [
-  ["Olena", "Are we still on for tomorrow at seven?"],
-  ["Marko", "The photos from Sunday are up"],
-  ["Calendar", "Dentist in an hour"],
-] as const;
-let message = 0;
-
-const ACTIONS: Record<string, (button: HTMLElement) => void> = {
-  charge: (button) => {
-    plug();
-    button.textContent = power.pluggedIn ? "Unplug the charger" : "Plug in the charger";
-  },
-  volume: louder,
-  message: () => {
-    const [title, text] = MESSAGES[message++ % MESSAGES.length] ?? MESSAGES[0];
-    say(title, text);
-  },
-  focus: () => timerCommand({ type: "startPomodoro" }),
-  skip: () => mediaCommand("next"),
-  call: (button) => {
-    call();
-    button.textContent = onCall ? "Leave the call" : "Join a call";
-  },
-  search: () => launcher.toggle(),
-  quick: () => quick.toggle(quick.reachable ? get("#status") : get("#clock")),
-};
-
-document.addEventListener("click", (event) => {
-  const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-do]") : null;
-  const action = ACTIONS[button?.dataset.do ?? ""];
-  if (button !== null && action !== undefined) {
-    // They all happen on the island, so it has to be there.
-    setRunning(true);
-    action(button);
-  }
-});
-
-/* ---------- The year ---------- */
-
-const LOOKS: Record<string, { tint: string; light: string }> = {
-  winter: { tint: "sky", light: "#bcd7f2" },
-  spring: { tint: "mint", light: "#bfe6c9" },
-  autumn: { tint: "apricot", light: "#f3c78f" },
-  halloween: { tint: "plum", light: "#8a5aa8" },
-};
-const OWN = { tint: "lilac", light: "#ddd3f6" };
-
-interface Season {
-  theme: ThemePayload;
-  /** Days of the year; a season can run across the new year. */
-  from: number;
-  to: number;
-}
-
-const YEAR = 2027; // Any year without a leap day.
-const dayOf = (monthDay: string): number => {
-  const [month = 1, day = 1] = monthDay.split("-").map(Number);
-  return Math.round((Date.UTC(YEAR, month - 1, day) - Date.UTC(YEAR, 0, 0)) / 86_400_000);
-};
-
+const themes = new Map(demoThemes().map((theme) => [theme.id, theme]));
 const schedules = import.meta.glob<{ from: string; to: string }>("../../../themes/*/theme.json", {
   eager: true,
   import: "schedule",
 });
-const seasons: Season[] = demoThemes().flatMap((look) => {
-  const schedule = schedules[`../../../themes/${look.id}/theme.json`];
-  return schedule === undefined
-    ? []
-    : [{ theme: look, from: dayOf(schedule.from), to: dayOf(schedule.to) }];
-});
-const length = ({ from, to }: Season): number => (to - from + 365) % 365;
 
-/** The season `day` is in. The shortest wins, so Halloween interrupts autumn. */
-function seasonOn(day: number): Season | undefined {
-  return seasons
-    .filter(({ from, to }) => (from <= to ? day >= from && day <= to : day >= from || day <= to))
-    .sort((a, b) => length(a) - length(b))[0];
+/** Days from `from` to `to`, both written `MM-DD`, give or take a leap day. */
+function days(from: string, to: string): number {
+  const day = (text: string): number => {
+    const [month = 1, date = 1] = text.split("-").map(Number);
+    return Date.UTC(2027, month - 1, date) / 86_400_000;
+  };
+  return (day(to) - day(from) + 365) % 365;
 }
 
-const slider = get<HTMLInputElement>("#day");
-const dayDate = get("#day-date");
-const dayTheme = get("#day-theme");
-const looks = get(".looks");
-const monthDay = new Intl.DateTimeFormat("en", { day: "numeric", month: "long", timeZone: "UTC" });
-const dateOn = (day: number): string => monthDay.format(new Date(Date.UTC(YEAR, 0, day)));
-
-const now = new Date();
-const today = dayOf(`${now.getMonth() + 1}-${Math.min(now.getDate(), now.getMonth() === 1 ? 28 : 31)}`);
-
-function setDay(day: number): void {
-  slider.value = String(day);
-  const look = seasonOn(day)?.theme ?? null;
-  const name = look?.name ?? "Islet’s own look";
-  dayDate.textContent = dateOn(day);
-  dayTheme.textContent = day === today ? `${name}, today` : name;
-  slider.setAttribute("aria-valuetext", `${dateOn(day)}, ${name}`);
-  if ((look?.id ?? null) !== (theme.current?.id ?? null)) {
-    theme.apply(look);
-    particles.set(look?.particles ?? null);
-    weather.set(look);
-  }
-  for (const button of looks.querySelectorAll<HTMLElement>("button")) {
-    button.setAttribute("aria-pressed", String(button.dataset.look === (look?.id ?? "")));
-  }
-}
-
-function buildYear(): void {
-  // One hard-edged stripe per run of days with the same look.
-  const stops: string[] = [];
-  const at = (day: number): string => `calc(13px + (100% - 26px) * ${((day - 1) / 364).toFixed(4)})`;
-  let start = 1;
-  for (let day = 2; day <= 366; day++) {
-    const id = seasonOn(start)?.theme.id;
-    if (day === 366 || seasonOn(day)?.theme.id !== id) {
-      const colour = (id === undefined ? OWN : LOOKS[id])?.light ?? OWN.light;
-      stops.push(`${colour} ${start === 1 ? "0" : at(start)} ${day === 366 ? "100%" : at(day)}`);
-      start = day;
-    }
-  }
-  slider.style.setProperty("--seasons", `linear-gradient(to right, ${stops.join(", ")})`);
-
-  const months = get(".months");
-  for (let month = 0; month < 12; month++) {
-    const label = document.createElement("span");
-    label.textContent = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(
-      Date.UTC(YEAR, month, 1),
-    );
-    label.style.left = `${((dayOf(`${month + 1}-1`) - 1) / 364) * 100}%`;
-    months.append(label);
-  }
-
-  const add = (id: string, name: string, day: number): void => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.look = id;
-    button.dataset.tint = (LOOKS[id] ?? OWN).tint;
-    button.textContent = name;
-    button.addEventListener("click", () => setDay(day));
-    looks.append(button);
-  };
-  for (const id of ["winter", "spring", "autumn", "halloween"]) {
-    const season = seasons.find((s) => s.theme.id === id);
-    if (season !== undefined) {
-      add(id, season.theme.name, id === "halloween" ? season.to : ((season.from + 13) % 365) + 1);
-    }
-  }
-  add("", "Islet’s own look", dayOf("07-15"));
-  slider.addEventListener("input", () => setDay(Number(slider.value)));
-}
-
-/* ---------- Weather: the theme's particles over the whole desktop ---------- */
-
-/** How long after the last thing the visitor did the weather keeps going. */
-const WEATHER_CALM = 9_000;
-
-const weather = (() => {
-  const canvas = get<HTMLCanvasElement>("#weather");
-  const context = canvas.getContext("2d");
-  const dark = matchMedia("(prefers-color-scheme: dark)");
-  let field: ParticleField | null = null;
-  let kind = "snow";
-  let awakeUntil = 0;
-  let last = 0;
-  let running = false;
-
-  const size = (): void => {
-    const scale = devicePixelRatio;
-    canvas.width = Math.round(innerWidth * scale);
-    canvas.height = Math.round(innerHeight * scale);
-    // Drawn twice as large as in the line.
-    field?.setSize(innerWidth / 2, innerHeight / 2);
-  };
-
-  const draw = (): void => {
-    if (context === null || field === null) {
-      return;
-    }
-    const scale = devicePixelRatio * 2;
-    context.setTransform(scale, 0, 0, scale, 0, 0);
-    context.clearRect(0, 0, innerWidth, innerHeight);
-    // On the pale wallpaper snow is white; in the line it has to be blue.
-    const tones = kind === "snow" ? ["#ffffff"] : dark.matches ? field.style.dark : field.style.light;
-    for (const particle of field.particles) {
-      context.globalAlpha = particleAlpha(particle, innerHeight / 2);
-      context.fillStyle = tones[particle.tone % tones.length] ?? "#fff";
-      context.save();
-      context.translate(particleX(particle), particle.y);
-      context.rotate(particle.angle);
-      context.beginPath();
-      const flat = kind === "petals" || kind === "leaves";
-      context.ellipse(0, 0, particle.size, particle.size * (flat ? 0.5 : 1), 0, 0, Math.PI * 2);
-      context.fill();
-      context.restore();
-    }
-  };
-
-  const frame = (time: number): void => {
-    const seconds = (time - last) / 1000;
-    last = time;
-    const awake = time < awakeUntil;
-    canvas.classList.toggle("on", awake);
-    field?.step(seconds, true);
-    draw();
-    // After it has faded out, nothing runs until the visitor is back.
-    running = field !== null && !document.hidden && time < awakeUntil + 1300;
-    if (running) {
-      requestAnimationFrame(frame);
-    }
-  };
-
-  const wake = (): void => {
-    if (field === null || reducedMotion()) {
-      return;
-    }
-    awakeUntil = performance.now() + WEATHER_CALM;
-    if (!running) {
-      running = true;
-      last = performance.now();
-      requestAnimationFrame(frame);
-    }
-  };
-
-  addEventListener("resize", size);
-  addEventListener("pointermove", wake, { passive: true });
-  size();
-
-  return {
-    wake,
-    set(look: ThemePayload | null): void {
-      field = look?.particles ? new ParticleField(look.particles) : null;
-      kind = look?.particles?.type ?? "snow";
-      context?.reset();
-      size();
-      // It has been snowing for a while when the page opens.
-      for (let i = 0; i < 1600; i++) {
-        field?.step(0.05, true);
+/** The theme in season today. The shortest season wins, as in Islet. */
+function themeToday(): ThemePayload | null {
+  const today = monthDay(new Date());
+  const [id] = [...themes.keys()]
+    .flatMap((id): [string, number][] => {
+      const when = schedules[`../../../themes/${id}/theme.json`];
+      if (when === undefined) {
+        return [];
       }
-      wake();
-    },
+      const long = days(when.from, when.to);
+      return days(when.from, today) <= long ? [[id, long]] : [];
+    })
+    .sort((a, b) => a[1] - b[1])[0] ?? [null];
+  return id === null ? null : (themes.get(id) ?? null);
+}
+
+const inSeason = themeToday();
+
+/** The opening is drawn in the colours of the season too. */
+const OPENINGS: Record<string, { light: [string, string]; dark: [string, string] }> = {
+  winter: { light: ["#d6e8f9", "#234a73"], dark: ["#16202e", "#d6e8f9"] },
+  spring: { light: ["#ffe1e8", "#8c2c4c"], dark: ["#2b1c26", "#ffe1e8"] },
+  autumn: { light: ["#fbe2bd", "#7d3a12"], dark: ["#2a1f18", "#fbe2bd"] },
+  halloween: { light: ["#2a1738", "#ffd9a8"], dark: ["#2a1738", "#ffd9a8"] },
+  none: { light: ["#ebe5fb", "#46378a"], dark: ["#201e2c", "#e6defa"] },
+};
+
+let look: Look;
+
+function readLook(): void {
+  const opening = OPENINGS[inSeason?.id ?? "none"] ?? OPENINGS.none;
+  const [paper, ink] = dark.matches ? opening.dark : opening.light;
+  const surface = getComputedStyle(root).getPropertyValue("--surface").trim();
+  look = {
+    dark: dark.matches,
+    surface: /^#[0-9a-f]{6}$/i.test(surface) ? hex(surface) : ([251, 250, 254] as Rgb),
+    opening: { paper: hex(paper), ink: hex(ink) },
   };
-})();
+}
 
-/* ---------- Islet and the old taskbar take turns ---------- */
+/* ---------- The island ---------- */
 
-let isRunning = false;
+let sound = 1;
+let playing = true;
+/** The scenes shown in open previews, and where to draw them. */
+let previews: { scene: number; context: CanvasRenderingContext2D }[] = [];
 
-function setRunning(on: boolean): void {
-  if (on === isRunning) {
+const island = startIsland({
+  scenes,
+  onOpen: openScene,
+  onQuit: () => setRunning(false),
+  onPreview: (scene, frame) => {
+    const small = document.createElement("canvas");
+    small.width = Math.round(frame.clientWidth * devicePixelRatio);
+    small.height = Math.round(frame.clientHeight * devicePixelRatio);
+    frame.append(small);
+    const drawn = small.getContext("2d", { alpha: false });
+    if (drawn !== null) {
+      previews.push({ scene, context: drawn });
+      wake();
+    }
+  },
+  onSound: (on) => {
+    playing = on;
+    wake();
+  },
+});
+island.wear(inSeason);
+
+/* ---------- Words ---------- */
+
+/** Splits headings into words that can rise one after another. */
+const rising = words.map((box) =>
+  [...box.querySelectorAll<HTMLElement>("h1, h2")].flatMap((heading) => {
+    const parts: HTMLElement[] = [];
+    heading.setAttribute("aria-label", (heading.textContent ?? "").replace(/\s+/g, " ").trim());
+    for (const node of [...heading.childNodes]) {
+      if (!(node instanceof Text)) {
+        continue;
+      }
+      const made = node.data
+        .trim()
+        .split(/\s+/)
+        .filter((word) => word !== "")
+        .flatMap((word) => {
+          const frame = document.createElement("span");
+          frame.className = "w";
+          frame.setAttribute("aria-hidden", "true");
+          const inner = document.createElement("i");
+          inner.textContent = word;
+          frame.append(inner);
+          parts.push(inner);
+          return [frame, " "];
+        });
+      node.replaceWith(...made);
+    }
+    const seasons = heading.querySelector<HTMLElement>(".seasons");
+    if (seasons !== null) {
+      seasons.setAttribute("aria-hidden", "true");
+      heading.setAttribute("aria-label", "It dresses for winter, spring, autumn and Halloween");
+    }
+    return parts;
+  }),
+);
+/** What comes in after the heading: links and small print. */
+const extras = words.map((box) => [...box.children].filter((el): el is HTMLElement => el instanceof HTMLElement && !/^H\d$/.test(el.tagName)));
+const names = [...document.querySelectorAll<HTMLElement>(".seasons > span")];
+const seasonBox = document.querySelector<HTMLElement>(".seasons");
+
+const soft = (t: number): number => 1 - (1 - t) ** 4;
+const hard = (t: number): number => t ** 3;
+
+function placeWords(at: number, still: boolean): void {
+  words.forEach((box, scene) => {
+    const { come, go } = still ? { come: 1, go: 0 } : wordsAt(scene, at);
+    const here = still ? sceneAt(at) === scene : come > 0 && go < 1;
+    box.classList.toggle("is-gone", !here);
+    if (!here) {
+      return;
+    }
+    const tone = inkAt(scene, at, look);
+    box.style.setProperty("--pen", css(tone.ink));
+    box.style.setProperty("--paper", css(tone.paper));
+    const parts = rising[scene] ?? [];
+    const count = Math.max(parts.length + (scene === 4 ? 1 : 0), 1);
+    const shift = (i: number): number => {
+      const later = (i / count) * 0.5;
+      const up = soft(span(come, later, later + 0.5));
+      const off = hard(span(go, later, later + 0.5));
+      return (1 - up) * 112 - off * 112;
+    };
+    parts.forEach((part, i) => {
+      part.style.transform = `translateY(${shift(i).toFixed(2)}%)`;
+    });
+    if (scene === 4 && seasonBox !== null) {
+      const roll = seasonRoll(at);
+      const off = shift(parts.length);
+      // The box is as wide as the name in it, so the sentence stays centred.
+      const from = names[Math.floor(roll)]?.offsetWidth ?? 0;
+      const to = names[Math.ceil(roll)]?.offsetWidth ?? from;
+      seasonBox.style.width = `${(from + (to - from) * (roll % 1)).toFixed(1)}px`;
+      names.forEach((name, i) => {
+        name.style.transform = `translateY(${((i - roll) * 115 + off).toFixed(2)}%)`;
+      });
+    }
+    (extras[scene] ?? []).forEach((el, i) => {
+      const t = scene === 0 ? 1 - hard(span(go, 0, 0.6)) : soft(span(come, 0.45 + i * 0.06, 0.95));
+      // The last button is the film's until its label is in.
+      el.style.opacity = t.toFixed(3);
+      el.style.translate = el.id === "get" ? "" : `0 ${((1 - t) * (scene === 0 ? -18 : 18)).toFixed(1)}px`;
+    });
+  });
+}
+
+/* ---------- Frames ---------- */
+
+const box = (el: Element | null): Box => {
+  const r = el?.getBoundingClientRect();
+  return r === undefined ? { x: stageWidth / 2, y: 32, w: 0, h: 0 } : { x: r.left, y: r.top, w: r.width, h: r.height };
+};
+
+function readMarks(): Marks {
+  const cover = line.querySelector<HTMLElement>(".cover");
+  const art = box(cover);
+  // The art shrinks away in the line when it drops, so go by its middle.
+  const size = cover?.offsetWidth || 20;
+  return {
+    line: box(line),
+    cover: { x: art.x + art.w / 2 - size / 2, y: art.y + art.h / 2 - size / 2, w: size, h: size },
+    button: box(get("#get")),
+    icons: scenes.map(({ id }) => box(line.querySelector(`.app[data-app="${id}"] .app-art`))).filter(({ w }) => w > 0),
+  };
+}
+
+const images = scenes.map(({ icon }) => {
+  const image = new Image();
+  image.src = icon;
+  return image;
+});
+const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date());
+
+const INTRO_HOLD = 0.55;
+const INTRO_LENGTH = 1.7;
+/** How fast the playhead catches up with the scrolling, per second. */
+const CATCH_UP = 6.5;
+
+let at = 0;
+let introFrom = -1;
+let intro = 0;
+let arrived = false;
+let shownPaper = "";
+let time = 0;
+let last = 0;
+let running = false;
+let awakeUntil = 0;
+const pointer = { x: -9999, y: -9999, force: 0 };
+let pointerUntil = 0;
+
+/** Where a preview's loop runs, for each scene. */
+const LOOPS = [[0, 0], [1.1, 0.5], [2.04, 0.6], [3.02, 0.66], [4.02, 0.84], [5.3, 0.68], [5.5, 0.49]] as const;
+
+function drawPreviews(frame: Frame): void {
+  previews = previews.filter(({ context }) => context.canvas.isConnected);
+  for (const { scene, context: small } of previews) {
+    const { width, height } = small.canvas;
+    const scale = Math.max(width / stageWidth, height / innerHeight);
+    small.setTransform(scale, 0, 0, scale, (width - stageWidth * scale) / 2, (height - innerHeight * scale) / 2);
+    const [from, long] = LOOPS[scene] ?? LOOPS[0];
+    const loop = Math.min(((time * (scene === 4 ? 0.11 : 0.24)) % 1) * 1.15, 1);
+    // A far smaller picture needs a bolder line.
+    const wide = stageWidth * 0.7;
+    const line = { x: (stageWidth - wide) / 2, y: innerHeight * 0.4, w: wide, h: wide * 0.07 };
+    drawFilm(small, stageWidth, innerHeight, {
+      ...frame,
+      at: scene === 0 ? 0 : from + long * loop,
+      intro: scene === 0 ? Math.min(loop * 1.25, 0.9999) : 1,
+      sound: 1,
+      pointer: { x: 0, y: 0, force: 0 },
+      marks: scene === 0 ? { ...frame.marks, line, icons: [] } : frame.marks,
+    });
+  }
+}
+
+function render(now: number): void {
+  const step = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  const still = reducedMotion();
+  const target = scrolledTo();
+
+  if (still) {
+    // Without motion the film is a slide show: one good frame a scene.
+    const scene = sceneAt(target);
+    at = [0, 1.3, 2.25, 3.69, 4, 5.3, 6][scene] ?? 0;
+    if (scene === 4) {
+      // Four frames here, one a season.
+      at = 4.06 + 0.22 * Math.min(Math.floor((target - 4) / 0.22), 3);
+    }
+    time = 1.2;
+    intro = 1;
+  } else {
+    time += step * (document.hidden ? 0 : 1);
+    at += (target - at) * (1 - Math.exp(-CATCH_UP * step));
+    if (Math.abs(target - at) < 0.0004) {
+      at = target;
+    }
+    if (intro < 1) {
+      introFrom = introFrom < 0 ? now : introFrom;
+      intro = span((now - introFrom) / 1000, INTRO_HOLD, INTRO_HOLD + INTRO_LENGTH);
+    }
+  }
+  sound += ((playing ? 1 : 0) - sound) * (still ? 1 : 1 - Math.exp(-7 * step));
+  if (sound < 0.005) {
+    sound = 0;
+  }
+  const near = now < pointerUntil && !still ? 1 : 0;
+  pointer.force += (near - pointer.force) * (1 - Math.exp(-8 * step));
+
+  const marks = readMarks();
+  const frame: Frame = { at, time, sound, intro: Math.min(intro, 1), pointer, marks, look, images, clock };
+  if (context !== null) {
+    const scale = devicePixelRatio;
+    context.setTransform(scale, 0, 0, scale, 0, 0);
+    drawFilm(context, stageWidth, innerHeight, frame);
+  }
+  placeWords(at, still);
+  openingWords(frame);
+
+  // The island plays its part.
+  // The line shows up over the bar just before the bar is gone, so nobody
+  // sees one replace the other.
+  if (intro > 0.88) {
+    body.classList.remove("is-arriving");
+  }
+  if (intro >= 1 && !arrived) {
+    arrived = true;
+    island.arrived();
+  }
+  const paper = css(inkAt(Math.min(Math.floor(at), SCENES - 1), at, look).paper);
+  if (paper !== shownPaper) {
+    shownPaper = paper;
+    root.style.setProperty("--paper", paper);
+  }
+  body.classList.toggle("is-out", at > 0.16 && at < 1.9 && !still);
+  body.classList.toggle("is-away", !isRunning || (at > 4.93 && at < 5.8));
+  const season = seasonOf(at);
+  island.wear(season === null ? inSeason : (themes.get(SEASON_IDS[season] ?? "") ?? null));
+  island.mirrorDial(dialAt(at));
+  island.setFront(sceneAt(target));
+  root.classList.toggle("is-music", at > 0.95 && at < 1.7);
+  drawPreviews(frame);
+
+  const moving =
+    intro < 1 ||
+    at !== target ||
+    previews.length > 0 ||
+    pointer.force > 0.01 ||
+    (sound !== 0 && sound < 0.995) ||
+    isAlive(at, sound);
+  running = !document.hidden && !still && (moving || now < awakeUntil);
+  if (running) {
+    requestAnimationFrame(render);
+  }
+}
+
+/** The headline is behind the bar, and the bar uncovers it on its way up. */
+function openingWords(frame: Frame): void {
+  const opening = get("#opening");
+  if (frame.intro >= 1) {
+    opening.style.clipPath = "";
     return;
   }
-  isRunning = on;
-  dropdown.close();
-  body.classList.toggle("is-off", !on);
-  bar.classList.toggle("on", !on);
-  bar.classList.add("can-start");
-  const button = get("#power");
-  button.setAttribute("aria-checked", String(on));
-  get("#power span").textContent = on ? "Islet is running" : "Islet is off";
-  if (on) {
-    animate(
-      line,
-      [
-        { opacity: 0, transform: "translateY(-12px) scale(0.9)", filter: "blur(6px)" },
-        { opacity: 1, transform: "none", filter: "blur(0)" },
-      ],
-      { delay: 60, fill: "backwards" },
-    );
-    kick(1400);
+  const edge = ribbonEdge(stageWidth, innerHeight, frame)
+    .map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`)
+    .join(", ");
+  opening.style.clipPath = `polygon(${edge}, ${stageWidth}px ${innerHeight}px, 0 ${innerHeight}px)`;
+}
+
+/** Draws frames until everything has come to rest. An idle page draws none. */
+function wake(ms = 200): void {
+  awakeUntil = Math.max(awakeUntil, performance.now() + ms);
+  if (!running) {
+    running = true;
+    last = performance.now();
+    requestAnimationFrame(render);
   }
+}
+
+/* ---------- Quitting Islet, and starting it again ---------- */
+
+let isRunning = true;
+
+function setRunning(on: boolean): void {
+  isRunning = on;
+  island.closeDropdown();
+  bar.classList.toggle("on", !on);
+  wake();
 }
 
 function buildBar(): void {
@@ -788,65 +471,62 @@ function buildBar(): void {
   start.textContent = "Start Islet";
   start.addEventListener("click", () => setRunning(true));
   row.append(start);
-  for (const s of sections) {
+  scenes.forEach(({ name, icon }, i) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.setAttribute("aria-label", s.name);
+    button.setAttribute("aria-label", name);
     const img = document.createElement("img");
-    img.src = s.icon;
+    img.src = icon;
     img.alt = "";
     button.append(img);
-    button.addEventListener("click", () => goTo(s));
+    button.addEventListener("click", () => openScene(i));
     row.append(button);
-  }
-  get(".bar time").textContent = new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(now);
-
-  // While Islet runs, the taskbar is only hidden: the bottom edge has it.
-  let leaving: ReturnType<typeof setTimeout> | undefined;
-  document.documentElement.addEventListener("pointerleave", () => {
-    leaving = setTimeout(() => bar.classList.toggle("on", !isRunning), 900);
   });
-  document.addEventListener("pointermove", (event) => {
-    clearTimeout(leaving);
-    if (!isRunning || event.pointerType === "touch") {
-      return;
-    }
-    if (event.clientY >= innerHeight - 3) {
-      bar.classList.add("on");
-    } else if (event.clientY < innerHeight - 60) {
-      bar.classList.remove("on");
-    }
-  });
+  get(".bar time").textContent = clock;
 }
 
-/* ---------- Arriving ---------- */
+/* ---------- Starting ---------- */
 
-buildYear();
 buildBar();
-tearStrip();
-setDay(today);
-showBattery();
-showStatus();
-get("#power").addEventListener("click", () => setRunning(!isRunning));
-
-const takeOver = (): void => {
-  setRunning(true);
-  findFront();
-  renderApps();
-  showMedia();
-};
-if (reducedMotion()) {
-  takeOver();
-} else {
-  // The taskbar everyone knows is there first. Then it leaves.
-  bar.classList.add("on");
-  setTimeout(takeOver, 1100);
-  setTimeout(() => {
-    if (isRunning && popup.kind === null) {
-      say("Hello", innerWidth > 620 ? "click anything up here" : "tap away");
-    }
-  }, 3200);
+layOut();
+readLook();
+at = scrolledTo();
+if (at > 0.02 || reducedMotion()) {
+  intro = 1;
 }
+
+addEventListener("scroll", () => wake(), { passive: true });
+addEventListener("resize", () => {
+  const scene = at;
+  layOut();
+  // Keep the place in the film when the window changes.
+  const whole = Math.floor(scene);
+  scrollTo({ top: (tops[whole] ?? 0) + (scene - whole) * (lengths[whole] ?? 0) });
+  wake();
+});
+addEventListener(
+  "pointermove",
+  (event) => {
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    pointerUntil = performance.now() + 1200;
+    if (at > 1 && at < 4.9) {
+      wake();
+    }
+  },
+  { passive: true },
+);
+// A click on the record stops it, and starts it again.
+document.addEventListener("click", (event) => {
+  const on = event.target instanceof Element && event.target.closest(".host, .drop, .bar, a, button, summary") === null;
+  if (on && at > 0.95 && at < 1.7) {
+    island.toggleMusic();
+  }
+});
+document.addEventListener("visibilitychange", () => wake());
+dark.addEventListener("change", () => {
+  readLook();
+  wake();
+});
+get("#ending details").addEventListener("toggle", () => wake(400));
+wake(400);

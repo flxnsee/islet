@@ -108,8 +108,10 @@ designed in. Open it through `npm run dev` at
 to try every state; its search field is a preview of the app launcher.
 
 `docs/design/landing.html` is the prototype of a landing page. The island on
-it is the real one from `ui/src`, with the page's sections as its apps. Its
-source is in `docs/design/landing/`; after a change, put it back together with
+it is the real one from `ui/src`, with the page's scenes as its apps. Under it
+scrolling plays a film: `film.ts` draws the same sixty pieces as every scene,
+and is a pure function of the scroll position and the time. The source is in
+`docs/design/landing/`; after a change, put it back together with
 `npx vite build --config docs/design/landing/vite.config.ts`.
 
 ## How now playing works
