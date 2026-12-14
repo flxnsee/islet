@@ -28,6 +28,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - "Clear all" under the calendar clears the notifications. They used to
   come back right away.
+- Closing the launcher no longer sends what you type to an invisible
+  window when the app you came from was closed or went to the tray in the
+  meantime. The next window gets the keyboard instead.
 
 ## [0.3.1] - 2026-12-13
 
