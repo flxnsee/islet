@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Dropdown, DropdownOptions } from "./dropdown";
 
 /** As much of an element as the dropdown looks at. */
 class FakeElement {
@@ -19,17 +20,31 @@ class FakeElement {
 
   replaceChildren(): void {}
 
+  contains(other: unknown): boolean {
+    return other === this;
+  }
+
   getBoundingClientRect(): { left: number; width: number; top: number; bottom: number } {
     const top = this.offsetTop + (this.offsetParent?.offsetTop ?? 0) + this.shift;
     return { left: this.offsetLeft, width: this.offsetWidth, top, bottom: top + this.offsetHeight };
   }
 }
 
+type Listener = (event: unknown) => void;
+
+/** What listens to the whole page, by event. */
+const listeners = new Map<string, Listener>();
+
 const html = (el: FakeElement): HTMLElement => el as unknown as HTMLElement;
 
 beforeEach(() => {
+  vi.useFakeTimers();
+  listeners.clear();
   vi.stubGlobal("HTMLElement", FakeElement);
-  vi.stubGlobal("document", { addEventListener: () => {} });
+  vi.stubGlobal("Node", FakeElement);
+  vi.stubGlobal("document", {
+    addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
+  });
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -42,6 +57,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -63,5 +79,58 @@ describe("Dropdown", () => {
 
   it("opens where the line will be while it is tucked away", async () => {
     expect(await openedAt(-51)).toBe("62px");
+  });
+});
+
+describe("a dropdown that opens once the pointer is elsewhere", () => {
+  const make = async (): Promise<Dropdown> => {
+    const { Dropdown } = await import("./dropdown");
+    return new Dropdown(html(new FakeElement()), html(new FakeElement()), () => {});
+  };
+  const open = (dropdown: Dropdown, options?: DropdownOptions): void =>
+    dropdown.open("app:mail", html(new FakeElement()), "", () => {}, options);
+  const leave = (pointerType = "mouse"): void =>
+    listeners.get("pointerout")?.({ relatedTarget: null, pointerType });
+  const enter = (): void => listeners.get("pointerover")?.({ target: new FakeElement() });
+
+  it("closes after a moment", async () => {
+    const dropdown = await make();
+    leave();
+    open(dropdown);
+    expect(dropdown.key).toBe("app:mail");
+    vi.advanceTimersByTime(2000);
+    expect(dropdown.key).toBeNull();
+  });
+
+  it("stays if the pointer comes back", async () => {
+    const dropdown = await make();
+    leave();
+    open(dropdown);
+    vi.advanceTimersByTime(300);
+    enter();
+    vi.advanceTimersByTime(2000);
+    expect(dropdown.key).toBe("app:mail");
+  });
+
+  it("stays if the pointer never left, or it is typed into", async () => {
+    const dropdown = await make();
+    leave();
+    enter();
+    open(dropdown);
+    vi.advanceTimersByTime(2000);
+    expect(dropdown.key).toBe("app:mail");
+
+    leave();
+    open(dropdown, { stayOnLeave: true });
+    vi.advanceTimersByTime(2000);
+    expect(dropdown.key).toBe("app:mail");
+  });
+
+  it("stays after a tap, since a lifted finger is not elsewhere", async () => {
+    const dropdown = await make();
+    leave("touch");
+    open(dropdown);
+    vi.advanceTimersByTime(2000);
+    expect(dropdown.key).toBe("app:mail");
   });
 });

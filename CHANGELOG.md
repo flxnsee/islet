@@ -14,6 +14,8 @@ project uses [Semantic Versioning](https://semver.org/).
   behind the other apps first.
 - The app row shows what changed while an icon was pressed, such as an app
   asking for attention. It used to wait for the next change.
+- The menu of an app closes by itself if the pointer left the island just
+  before it opened. It used to stay open.
 
 ## [0.4.0] - 2026-12-14
 
