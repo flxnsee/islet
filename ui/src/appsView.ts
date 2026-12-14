@@ -664,6 +664,9 @@ export class AppsView {
       button.releasePointerCapture(event.pointerId);
     }
     if (!drag.moving) {
+      // Show what changed during the press, once its click is through:
+      // moving the icon before that would lose the click.
+      this.redrawLater(0);
       return;
     }
     this.row.classList.remove("is-dragging");
@@ -685,12 +688,17 @@ export class AppsView {
       this.row.insertBefore(button, others[drag.to] ?? null);
       this.options.onCommand(command);
     }
-    // Redraw from what Rust sent, which undoes a drop it refused.
+    // This also undoes a drop Rust refused.
+    this.redrawLater(DROP_SETTLE);
+  }
+
+  /** Redraws the row from what Rust last sent, unless an icon is held then. */
+  private redrawLater(delay: number): void {
     setTimeout(() => {
       if (this.drag === null) {
         this.renderRow();
       }
-    }, DROP_SETTLE);
+    }, delay);
   }
 }
 
