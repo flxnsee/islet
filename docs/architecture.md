@@ -191,7 +191,10 @@ to try every state; its search field is a preview of the app launcher.
    monitor, or an app on the island's monitor.
 3. `islet-core`'s `FullscreenTracker` hides the island only for an app on
    its own monitor, since the shell sometimes reports the desktop as
-   fullscreen, and reports only changes.
+   fullscreen, and reports only changes. If the shell says an app opened
+   while another window is in front, such as a splash screen, `islet-app`
+   looks again four times a second for three seconds, since the shell
+   does not tell again.
 4. `islet-app` hides the window with `SW_HIDE` and shows it again with
    `SW_SHOWNOACTIVATE`, so it never takes focus from a game. Tauri's own
    `show` would activate it. Tauri does not hear about these calls, and
