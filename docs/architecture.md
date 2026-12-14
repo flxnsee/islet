@@ -673,11 +673,15 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
 ## How updates work
 
 1. Pushing a tag such as `v0.3.0` runs `.github/workflows/release.yml`.
-   It checks that the tag matches the version in `tauri.conf.json`, builds
-   the installer with `tauri.release.conf.json` on top, which turns on
-   `createUpdaterArtifacts`, and drafts a release with the `.msi`, its
-   `.msi.sig` and `latest.json`. Publishing the draft is what releases it.
-2. The signature is made with the updater's private key, kept in the
+   It checks the version in `tauri.conf.json`, builds the MSI and asks
+   SignPath to sign the app inside it and the MSI itself. It verifies
+   both, embeds that MSI in Setup, then has Setup signed and verified.
+   See the [Code signing policy](code-signing.md) for the approval steps.
+2. Authenticode changes the MSI's bytes, so `.github/signing/update.mjs`
+   checks that Setup contains the final MSI before signing it with
+   `tauri signer sign --app-version`. A separate job drafts a release
+   with Setup, the MSI, its `.msi.sig` and `latest.json`. Publishing the
+   draft makes the update available. The updater's private key is kept in the
    `TAURI_SIGNING_PRIVATE_KEY` secret (and `..._PASSWORD`, empty for the
    current key). Its public half is `plugins.updater.pubkey` in
    `tauri.conf.json`. Islet refuses an installer that the key did not sign,

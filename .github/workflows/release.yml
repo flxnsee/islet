@@ -1,8 +1,6 @@
 name: Release
 
-# Pushing a tag such as `v0.3.0` builds the installer, signs it for the
-# updater and puts both, with `latest.json`, in a draft release. Islet
-# finds the update once the draft is published.
+# See docs/code-signing.md for the two manual SignPath approvals.
 
 on:
   push:
@@ -12,19 +10,44 @@ concurrency:
   group: release-${{ github.ref }}
 
 permissions:
-  contents: write
+  actions: read
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  release:
-    name: build and draft the release
+  sign:
+    name: sign the app, MSI, Setup and update
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      artifact: ${{ steps.signed.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - name: Check the tag and signing configuration
+        id: check
+        env:
+          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          HAS_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          $version = (Get-Content -Raw crates/islet-app/tauri.conf.json | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw "Expected tag v$version." }
+          if (!$env:ORGANIZATION -or !$env:PROJECT -or !$env:POLICY -or $env:HAS_TOKEN -ne 'true') {
+            throw 'SignPath is not configured. See docs/code-signing.md.'
+          }
+          if ($env:HAS_UPDATER_KEY -ne 'true') { throw 'Missing TAURI_SIGNING_PRIVATE_KEY.' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "MSI=Islet_${version}_x64_en-US.msi" >> $env:GITHUB_ENV
+          "SETUP=Islet_${version}_x64_Setup.exe" >> $env:GITHUB_ENV
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: npm
@@ -32,38 +55,106 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
-      - name: Check the tag matches the version
-        shell: bash
+      - name: Build the MSI
+        run: npm run tauri -- build --ci --bundles msi -- --locked
+
+      - name: Stage the MSI for SignPath
+        id: msi
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: unsigned-msi-${{ github.run_attempt }}
+          path: target/release/bundle/msi/${{ env.MSI }}
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign islet.exe inside the MSI, then the MSI
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: msi
+          parameters: |
+            version: ${{ toJSON(steps.check.outputs.version) }}
+          github-artifact-id: ${{ steps.msi.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+
+      - name: Verify the signed MSI and app, then embed that MSI in Setup
         run: |
-          version=$(node -p "require('./crates/islet-app/tauri.conf.json').version")
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match version $version"
-            exit 1
-          fi
+          ./.github/signing/verify.ps1 "signed/$env:MSI"
+          Copy-Item -LiteralPath "signed/$env:MSI" -Destination target/release/bundle/msi/
+          ./crates/islet-setup/package.ps1 -Verify
 
-      - name: Build, sign and upload
-        uses: tauri-apps/tauri-action@v1
+      - name: Stage Setup for SignPath
+        id: setup
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: unsigned-setup-${{ github.run_attempt }}
+          path: target/release/bundle/${{ env.SETUP }}
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign Setup
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: setup
+          parameters: |
+            version: ${{ toJSON(steps.check.outputs.version) }}
+          github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-setup
+
+      - name: Verify Setup
+        run: |
+          ./.github/signing/verify.ps1 "signed-setup/$env:SETUP"
+          Move-Item -LiteralPath "signed-setup/$env:SETUP" -Destination signed/
+
+      - name: Sign the final MSI for the Tauri updater
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Islet __VERSION__
-          releaseBody: See the [changelog](https://github.com/flxnsee/islet/blob/${{ github.ref_name }}/CHANGELOG.md).
-          releaseDraft: true
-          uploadUpdaterJson: true
-          args: --config crates/islet-app/tauri.release.conf.json
+        run: node .github/signing/update.mjs signed
 
-      - name: Wrap the same MSI in Islet Setup
-        shell: pwsh
+      - name: Pass the signed files to the release job
+        id: signed
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: signed-release-${{ github.run_attempt }}
+          path: signed/
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.sign.outputs.artifact }}
+          merge-multiple: true
+
+      - name: Create a draft for review
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.sign.outputs.version }}
         run: |
-          ./crates/islet-setup/package.ps1 -Verify
-          $asset = Get-Item "target/release/bundle/Islet_$($env:GITHUB_REF_NAME.Substring(1))_x64_Setup.exe"
-          gh release upload $env:GITHUB_REF_NAME $asset.FullName --clobber
+          base="https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME"
+          msi="Islet_${VERSION}_x64_en-US.msi"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Islet $VERSION" \
+            --notes "Signed by SignPath Foundation. [Code signing policy]($base/docs/code-signing.md) · [Changelog]($base/CHANGELOG.md)" \
+            "$msi" "$msi.sig" "Islet_${VERSION}_x64_Setup.exe" latest.json

@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The release workflow supports Windows code signing through SignPath
+  Foundation. It checks the app, MSI and Setup before drafting a release.
+
 ### Fixed
 
 - The language mark follows a Microsoft Store app in front, such as

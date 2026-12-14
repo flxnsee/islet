@@ -39,6 +39,9 @@ jobs:
       - name: Test frontend
         run: npm test
 
+      - name: Test release signing scripts
+        run: node --test .github/signing/test.mjs
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy

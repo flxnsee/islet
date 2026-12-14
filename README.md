@@ -95,6 +95,9 @@ You can also keep both: turn off **Hide the Windows taskbar** in the settings.
 3. Click **Install Islet**. Windows asks for administrator permission, because
    it installs for everyone on the PC.
 
+Islet 0.4.1 and earlier are unsigned. The [Code signing policy](docs/code-signing.md)
+explains how to check downloads signed by SignPath Foundation.
+
 <p align="center">
   <img src="docs/screenshots/setup.webp" width="480" alt="Islet Setup, with a preview of the desktop and two choices: hide the Windows taskbar and start Islet when you sign in.">
 </p>
@@ -105,8 +108,10 @@ You can also keep both: turn off **Hide the Windows taskbar** in the settings.
 <summary><b>Windows shows a warning when I open the installer</b></summary>
 <br>
 
-The installer isn't signed yet. If you downloaded it from this repository,
-choose **More info**, then **Run anyway**.
+SmartScreen can warn about a new download even when it's signed.
+For a signed release, right-click the file and open **Properties** >
+**Digital Signatures**. Check that Windows reports a valid signature from
+**SignPath Foundation**. If it doesn't, cancel the installation.
 </details>
 
 <details>

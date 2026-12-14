@@ -27,7 +27,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     tauri_winres::WindowsResource::new()
         .set_icon(icon)
-        .set("ProductName", "Islet Setup")
+        .set(
+            "ProductName",
+            app["productName"].as_str().ok_or("missing product name")?,
+        )
         .set("FileDescription", "Islet Setup")
         .set_manifest(
             r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
