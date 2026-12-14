@@ -10,9 +10,9 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use islet_core::apps::{WindowAction, WindowId};
+use islet_core::apps::WindowId;
 use islet_core::launcher::InstalledApp;
-use islet_windows::apps::{foreground_window, perform};
+use islet_windows::apps::{foreground_window, give_front_back};
 use tauri::{State, WebviewWindow};
 
 use crate::apps::Apps;
@@ -40,7 +40,8 @@ pub async fn launcher_apps(apps: State<'_, Apps>) -> Result<Vec<InstalledApp>, S
 }
 
 /// Takes the keyboard for the launcher (`focus`), or lets it go. Letting
-/// go with `restore` brings back the window that was in front before.
+/// go with `restore` brings back the window that was in front before, or
+/// the next one if that window is gone or hid.
 ///
 /// This is a quick, synchronous command on purpose: Windows only lets
 /// Islet come to the front right after the user's click.
@@ -80,7 +81,7 @@ pub fn launcher_focus(
         window.set_focusable(false).map_err(|err| err.to_string())?;
         if restore && let Some(before) = before {
             // Islet is in front now, so Windows lets it pass the front on.
-            if let Err(err) = perform(before, WindowAction::Activate) {
+            if let Err(err) = give_front_back(before) {
                 tracing::debug!(error = %err, "could not give focus back");
             }
         }

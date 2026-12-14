@@ -51,7 +51,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow,
     IsWindowVisible, PostMessageW, SC_CLOSE, SC_MINIMIZE, SW_RESTORE, SW_SHOWNORMAL,
     SetForegroundWindow, ShowWindowAsync, SwitchToThisWindow, WM_SYSCOMMAND, WS_EX_APPWINDOW,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
 use windows::core::{BOOL, HSTRING, Interface as _, PCWSTR, PWSTR, w};
 
@@ -125,18 +125,10 @@ impl WindowLister {
     /// Must be called on a thread with COM initialized, since app names
     /// are read through the shell.
     pub fn list(&mut self) -> Vec<WindowSnapshot> {
-        let mut handles: Vec<HWND> = Vec::new();
-        // SAFETY: `collect` only pushes to the vector behind `lparam`,
-        // which outlives the call.
-        let listed = unsafe { EnumWindows(Some(collect), LPARAM(&raw mut handles as isize)) };
-        if let Err(err) = listed {
-            tracing::warn!(error = %err, "failed to list windows");
-        }
-
         // SAFETY: plain query without arguments.
         let shell = unsafe { GetShellWindow() };
         let mut snapshot = Vec::new();
-        for hwnd in handles {
+        for hwnd in top_level_windows() {
             if let Some(window) = self.inspect(hwnd, shell) {
                 snapshot.push(window);
             }
@@ -160,36 +152,7 @@ impl WindowLister {
     }
 
     fn inspect(&mut self, hwnd: HWND, shell: HWND) -> Option<WindowSnapshot> {
-        // SAFETY: `hwnd` came from `EnumWindows`; every call below fails
-        // harmlessly if the window has been destroyed since.
-        if !unsafe { IsWindowVisible(hwnd) }.as_bool() {
-            return None;
-        }
-        let mut pid = 0;
-        // SAFETY: as above; `pid` outlives the call.
-        unsafe { GetWindowThreadProcessId(hwnd, Some(&raw mut pid)) };
-        if pid == 0 || pid == self.own_process {
-            return None;
-        }
-
-        let class = class_name(hwnd);
-        // The style bits are what they are; reinterpret them as unsigned.
-        // SAFETY: as above.
-        let ex_style = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) }.cast_unsigned();
-        let traits = WindowTraits {
-            visible: true,
-            cloaked: is_cloaked(hwnd),
-            // SAFETY: as above.
-            owned: unsafe { GetWindow(hwnd, GW_OWNER) }.is_ok_and(|owner| !owner.is_invalid()),
-            tool_window: ex_style & WS_EX_TOOLWINDOW.0 != 0,
-            app_window: ex_style & WS_EX_APPWINDOW.0 != 0,
-            no_activate: ex_style & WS_EX_NOACTIVATE.0 != 0,
-            shell: hwnd == shell || apps::is_shell_class(&class),
-        };
-        if !traits.is_listed() {
-            return None;
-        }
-
+        let (pid, class) = listed(hwnd, shell, self.own_process)?;
         let identity = self.identify(hwnd, pid, &class)?;
         let app_name = self
             .names
@@ -205,7 +168,7 @@ impl WindowLister {
             app: identity.key,
             app_name,
             title: window_title(hwnd),
-            // SAFETY: as above.
+            // SAFETY: a plain query; a destroyed window is not minimized.
             minimized: unsafe { IsIconic(hwnd) }.as_bool(),
         })
     }
@@ -242,6 +205,55 @@ impl WindowLister {
     }
 }
 
+/// Every top-level window, in the system's z-order.
+fn top_level_windows() -> Vec<HWND> {
+    let mut handles: Vec<HWND> = Vec::new();
+    // SAFETY: `collect` only pushes to the vector behind `lparam`, which
+    // outlives the call.
+    let listed = unsafe { EnumWindows(Some(collect), LPARAM(&raw mut handles as isize)) };
+    if let Err(err) = listed {
+        tracing::warn!(error = %err, "failed to list windows");
+    }
+    handles
+}
+
+/// The process and class of `hwnd` if the taskbar would list it and it is
+/// not a window of `own_process`.
+fn listed(hwnd: HWND, shell: HWND, own_process: u32) -> Option<(u32, String)> {
+    // SAFETY: `hwnd` came from `EnumWindows`; every call below fails
+    // harmlessly if the window has been destroyed since.
+    if !unsafe { IsWindowVisible(hwnd) }.as_bool() {
+        return None;
+    }
+    let mut pid = 0;
+    // SAFETY: as above; `pid` outlives the call.
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&raw mut pid)) };
+    if pid == 0 || pid == own_process {
+        return None;
+    }
+
+    let class = class_name(hwnd);
+    let ex_style = ex_style(hwnd);
+    let traits = WindowTraits {
+        visible: true,
+        cloaked: is_cloaked(hwnd),
+        // SAFETY: as above.
+        owned: unsafe { GetWindow(hwnd, GW_OWNER) }.is_ok_and(|owner| !owner.is_invalid()),
+        tool_window: ex_style & WS_EX_TOOLWINDOW.0 != 0,
+        app_window: ex_style & WS_EX_APPWINDOW.0 != 0,
+        no_activate: ex_style & WS_EX_NOACTIVATE.0 != 0,
+        shell: hwnd == shell || apps::is_shell_class(&class),
+    };
+    traits.is_listed().then_some((pid, class))
+}
+
+/// The window's extended style bits, or none of them if it is gone.
+fn ex_style(hwnd: HWND) -> u32 {
+    // The bits are what they are; reinterpret them as unsigned.
+    // SAFETY: a plain query that returns 0 for a window that is gone.
+    unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) }.cast_unsigned()
+}
+
 /// The window in front, if any.
 #[must_use]
 pub fn foreground_window() -> Option<WindowId> {
@@ -273,6 +285,53 @@ pub fn perform(window: WindowId, action: WindowAction) -> Result<(), WindowActio
         WindowAction::Minimize => system_command(hwnd, SC_MINIMIZE),
         WindowAction::Close => system_command(hwnd, SC_CLOSE),
     }
+}
+
+/// Gives the front, which Islet has, back to `window`. If that window was
+/// closed or hid in the meantime, such as into the tray, the next window
+/// gets it, or the desktop if there is none, as when Windows itself loses
+/// the window in front. Otherwise the keys would go to a window nobody can
+/// see.
+///
+/// # Errors
+///
+/// Returns an error if Windows refused.
+pub fn give_front_back(window: WindowId) -> Result<(), WindowActionError> {
+    let hwnd = to_hwnd(window);
+    if can_be_seen(hwnd) {
+        return activate(hwnd);
+    }
+    // SAFETY: plain queries without arguments.
+    let (shell, own_process) = unsafe { (GetShellWindow(), GetCurrentProcessId()) };
+    let windows: Vec<HWND> = top_level_windows()
+        .into_iter()
+        .filter(|&hwnd| can_have_front(hwnd, shell, own_process))
+        .collect();
+    // Windows kept on top, such as a small video, come first whatever was
+    // used last, so they only get the keys if there is nothing else.
+    let next = windows
+        .iter()
+        .find(|&&hwnd| ex_style(hwnd) & WS_EX_TOPMOST.0 == 0)
+        .or(windows.first());
+    activate(next.copied().unwrap_or(shell))
+}
+
+/// Whether the keys can go to `hwnd` once the window in front is lost: the
+/// taskbar would list it, it is not minimized, and it takes the keyboard.
+/// The taskbar also lists windows that do not, if they ask it to.
+fn can_have_front(hwnd: HWND, shell: HWND, own_process: u32) -> bool {
+    // SAFETY: a plain query; a destroyed window is not minimized.
+    !unsafe { IsIconic(hwnd) }.as_bool()
+        && ex_style(hwnd) & WS_EX_NOACTIVATE.0 == 0
+        && listed(hwnd, shell, own_process).is_some()
+}
+
+/// Whether `hwnd` is still a window, and one that is shown. A minimized
+/// window counts, since it can be restored.
+fn can_be_seen(hwnd: HWND) -> bool {
+    // SAFETY: a plain query that accepts any value, and is false for a
+    // window that is gone.
+    unsafe { IsWindowVisible(hwnd) }.as_bool() && !is_cloaked(hwnd)
 }
 
 fn activate(hwnd: HWND) -> Result<(), WindowActionError> {
@@ -787,4 +846,69 @@ fn window_id(hwnd: HWND) -> WindowId {
 
 pub(crate) fn to_hwnd(window: WindowId) -> HWND {
     HWND(window.0 as isize as *mut c_void)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, SW_HIDE, SW_SHOWNOACTIVATE, SetWindowLongW, ShowWindow,
+        WINDOW_EX_STYLE, WS_POPUP,
+    };
+
+    /// No process has this id, so windows of the tests count too.
+    const NO_PROCESS: u32 = 0;
+
+    /// An empty window of this thread, not shown yet.
+    fn window(style: WINDOW_EX_STYLE) -> HWND {
+        // SAFETY: a window with a system class and no parent or data.
+        unsafe {
+            CreateWindowExW(
+                style,
+                w!("STATIC"),
+                w!("Front"),
+                WS_POPUP,
+                0,
+                0,
+                0,
+                0,
+                None,
+                None,
+                None,
+                None,
+            )
+        }
+        .unwrap()
+    }
+
+    #[test]
+    fn a_hidden_or_closed_window_does_not_get_the_front_back() {
+        let hwnd = window(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+        assert!(!can_be_seen(hwnd), "not shown yet");
+        // SAFETY: the window belongs to this thread, here and below.
+        let _ = unsafe { ShowWindow(hwnd, SW_SHOWNOACTIVATE) };
+        assert!(can_be_seen(hwnd));
+        // SAFETY: as above.
+        let _ = unsafe { ShowWindow(hwnd, SW_HIDE) };
+        assert!(!can_be_seen(hwnd), "hidden");
+        // SAFETY: as above.
+        unsafe { DestroyWindow(hwnd) }.unwrap();
+        assert!(!can_be_seen(hwnd), "closed");
+    }
+
+    #[test]
+    fn a_listed_window_that_takes_no_keys_does_not_get_the_front() {
+        // Such as the island of another Islet.
+        let hwnd = window(WS_EX_NOACTIVATE | WS_EX_APPWINDOW);
+        // SAFETY: the window belongs to this thread, here and below.
+        let _ = unsafe { ShowWindow(hwnd, SW_SHOWNOACTIVATE) };
+        assert!(listed(hwnd, HWND::default(), NO_PROCESS).is_some());
+        assert!(!can_have_front(hwnd, HWND::default(), NO_PROCESS));
+        // SAFETY: as above.
+        unsafe { SetWindowLongW(hwnd, GWL_EXSTYLE, WS_EX_APPWINDOW.0.cast_signed()) };
+        assert!(can_have_front(hwnd, HWND::default(), NO_PROCESS));
+        // SAFETY: as above.
+        unsafe { DestroyWindow(hwnd) }.unwrap();
+        assert!(!can_have_front(hwnd, HWND::default(), NO_PROCESS));
+    }
 }

@@ -376,8 +376,9 @@ to try every state; its search field is a preview of the app launcher.
    would hide it, and bringing it to the front would do nothing. When the launcher closes it makes the
    window unfocusable again. If it closed without starting anything
    (Escape, or the Start button again) while Islet still has the
-   keyboard, that window gets the keyboard back. A click on another
-   window takes the keyboard from Islet, which closes the launcher.
+   keyboard, that window gets the keyboard back, or the next one if it
+   was closed or hid in the meantime. A click on another window takes the
+   keyboard from Islet, which closes the launcher.
 5. The "Power and tools" button opens the same menu as a right click on
    Start, with Windows' tools and the power buttons.
 6. Alt+Space opens and closes the launcher from any window. The island
