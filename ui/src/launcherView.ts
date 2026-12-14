@@ -2,7 +2,7 @@ import type { IconCache } from "./apps";
 import { fillAppArt } from "./appsView";
 import type { Dropdown } from "./dropdown";
 import { icon } from "./icons";
-import { type InstalledApp, moveSelection, searchApps } from "./launcher";
+import { type InstalledApp, launcherKey, moveSelection, searchApps } from "./launcher";
 import { SHORTCUT, type ShortcutState, startTip } from "./shortcut";
 
 /** Key the launcher opens the dropdown with. */
@@ -269,27 +269,27 @@ export class LauncherView {
   }
 
   private key(event: KeyboardEvent): void {
-    switch (event.key) {
-      case "ArrowDown":
-      case "ArrowUp": {
-        event.preventDefault();
-        const delta = event.key === "ArrowDown" ? 1 : -1;
+    const action = launcherKey(event);
+    if (action === null) {
+      return;
+    }
+    event.preventDefault();
+    switch (action) {
+      case "next":
+      case "previous": {
+        const delta = action === "next" ? 1 : -1;
         this.select(moveSelection(this.selected, delta, this.results.length), true);
         break;
       }
-      case "Enter": {
-        event.preventDefault();
+      case "launch": {
         const app = this.results[this.selected];
         if (app !== undefined) {
           this.launch(app);
         }
         break;
       }
-      case "Escape":
-        event.preventDefault();
+      case "close":
         this.options.dropdown.close();
-        break;
-      default:
         break;
     }
   }
