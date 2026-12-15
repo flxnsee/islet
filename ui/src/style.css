@@ -109,14 +109,19 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
    the top edge until the pointer comes for it. */
 .host.tucked { transform: translateY(-51px); }
 
-/* Nothing that loops shows in those 3px, so every loop stops there. A
-   running animation keeps WebView2 drawing 60 frames a second, about a
-   quarter of a CPU core while music plays; a paused one draws nothing.
-   Important, because the `animation` shorthand in more specific rules,
-   and in themes, sets the play state back to running. */
-.host.tucked *,
-.host.tucked *::before,
-.host.tucked *::after { animation-play-state: paused !important; }
+/* A running animation keeps WebView2 drawing 60 frames a second, about a
+   quarter of a CPU core while music plays; a paused one draws nothing. So
+   loops stop while the island is tucked, where nothing that loops shows in
+   those 3px, and while it rests (see `rest.ts`). Important, because the
+   `animation` shorthand in more specific rules, and in themes, sets the
+   play state back to running. */
+.host:is(.tucked, .resting) *,
+.host:is(.tucked, .resting) *::before,
+.host:is(.tucked, .resting) *::after { animation-play-state: paused !important; }
+
+/* An app asking for attention keeps hopping while the island rests, as a
+   taskbar button keeps flashing. */
+.host.resting:not(.tucked) .app.is-attention .app-art { animation-play-state: running !important; }
 
 .line {
   position: relative;

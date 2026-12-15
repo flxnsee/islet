@@ -58,6 +58,7 @@ import {
 } from "./privacy";
 import { PrivacyView } from "./privacyView";
 import { QuickView } from "./quickView";
+import { Rest } from "./rest";
 import {
   DEFAULT_SETTINGS,
   type Settings,
@@ -209,6 +210,7 @@ if (
   const refreshPreviews = trackPreviews(() => apps.previewRequests());
   const dropdown = new Dropdown(drop, line, () => {
     tuck.refresh();
+    rest.wake();
     refreshHitArea();
     refreshPreviews();
     // The item a dropdown opened from does not need its tooltip.
@@ -328,6 +330,7 @@ if (
     },
     () => {
       tuck.refresh();
+      rest.wake();
       if (popup.kind !== null) {
         particles?.wake();
       }
@@ -344,6 +347,8 @@ if (
       follow();
     },
   );
+  // Loops move while someone looks at the island, and rest otherwise.
+  const rest = new Rest(host, () => dropdown.element !== null || popup.kind !== null);
 
   let settings = DEFAULT_SETTINGS;
   const shows = (item: ShowItem): boolean => settings.show[item];
@@ -381,6 +386,7 @@ if (
   };
 
   let mediaState: NowPlaying | null = null;
+  let mediaMoment = "";
   const renderMedia = (): void => {
     if (mediaState !== null) {
       nowPlaying.render(shows("media") ? mediaState : { ...mediaState, session: null });
@@ -422,7 +428,14 @@ if (
     mediaState = state;
     renderMedia();
     renderLyrics();
-    theme.setActive("mediaPlaying", state.session?.status === "playing");
+    // Playing, pausing or a new song is worth a moment of movement; the
+    // position moving along is not.
+    const session = state.session;
+    const moment = session === null ? "" : `${session.status}\n${session.title}\n${session.artist}`;
+    if (theme.setActive("mediaPlaying", session?.status === "playing") || moment !== mediaMoment) {
+      rest.wake();
+    }
+    mediaMoment = moment;
     tooltip.refresh();
   };
 
@@ -434,7 +447,9 @@ if (
     }
     timerStatus = next;
     timerView.setStatus(next);
-    theme.setActive("timerRunning", next.timer?.running === true);
+    if (theme.setActive("timerRunning", next.timer?.running === true)) {
+      rest.wake();
+    }
     tooltip.refresh();
     if (payload.alert !== null) {
       popup.show(
@@ -449,7 +464,9 @@ if (
   const showBattery = (status: BatteryStatus, alert: BatteryAlert | null): void => {
     battery.setReading(status.battery);
     quick.setBattery(status.battery);
-    theme.setActive("charging", status.battery?.charging === true);
+    if (theme.setActive("charging", status.battery?.charging === true)) {
+      rest.wake();
+    }
     tooltip.refresh();
     if (alert !== null && status.battery !== null && shows("battery")) {
       battery.setAlert(alert);

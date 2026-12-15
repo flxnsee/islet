@@ -148,10 +148,10 @@ export class ThemeView {
     this.updateReactions();
   }
 
-  /** Records whether `activity` goes on now. */
-  setActive(activity: Activity, on: boolean): void {
+  /** Records whether `activity` goes on now. Returns whether that changed. */
+  setActive(activity: Activity, on: boolean): boolean {
     if (on === this.active.has(activity)) {
-      return;
+      return false;
     }
     if (on) {
       this.active.add(activity);
@@ -159,6 +159,7 @@ export class ThemeView {
       this.active.delete(activity);
     }
     this.updateReactions();
+    return true;
   }
 
   private updateReactions(): void {
