@@ -11,6 +11,11 @@ project uses [Semantic Versioning](https://semver.org/).
 - Winter has a candy cane beside the clock, as the other seasons have a
   leaf, a pumpkin or daisies.
 
+### Changed
+
+- The chevron of the hidden icons turns over to point down while they are
+  open, and turns back up as they close.
+
 ### Fixed
 
 - The Start icon stays at the centre of its circle under the pointer. It
