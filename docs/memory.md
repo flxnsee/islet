@@ -71,4 +71,25 @@ languages, the calendar with notifications, sound, and a window preview.
 
 ### An hour
 
-To be measured.
+The same build, sampled once a minute for an hour of ordinary use after
+the panels above (`-Minutes 60`), from 23:24 to 00:23.
+
+| | Private MB | Private WS MB |
+|---|---|---|
+| First ten minutes, on average | 272.2 | about 170 |
+| Last ten minutes, on average | 305.7 | about 120 |
+| Lowest and highest | 264.5 and 388.8 | 81.3 and 177.9 |
+
+At the end, by kind of process: islet 46.1, browser 33.9, GPU 113.9,
+renderer 81.7, network 12.3, storage 8.4, crashpad 3.0, total **299.5**.
+Against "collapsed again, after every panel" that is islet +5, GPU +16
+and renderer +12.
+
+- Private bytes crept up by about 30 MB over the hour. Part of that may
+  be the panels used along the way, so this needs a longer run with the
+  same steps repeated before it can be called a leak.
+- The GPU process jumps by up to 90 MB for a minute at a time and comes
+  back down. These are frames being drawn, not kept.
+- Windows trims the working set of a process that sits unused: what Task
+  Manager shows fell from about 175 to 95 MB within half an hour, and rose
+  to 136 MB again when the island was used. The private bytes stayed.
