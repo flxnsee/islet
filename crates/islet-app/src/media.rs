@@ -111,6 +111,7 @@ impl Media {
 pub fn start(app: &AppHandle) {
     let handle = app.clone();
     let result = MediaWatcher::start(move |change| {
+        crate::lyrics::follow(&handle, change.session.clone());
         let payload = handle.state::<Media>().record(change);
         if let Err(err) = handle.emit(MEDIA_CHANGED, payload) {
             tracing::warn!(error = %err, "failed to send media change to the ui");

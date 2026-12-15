@@ -9,6 +9,7 @@ mod fullscreen;
 mod hit_area;
 mod launcher;
 mod level;
+mod lyrics;
 mod media;
 mod notifications;
 mod preview;
@@ -58,6 +59,7 @@ pub fn run() -> anyhow::Result<()> {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(hit_area::LastHitArea::default())
         .manage(media::Media::default())
+        .manage(lyrics::LyricsState::default())
         .manage(battery::Battery::default())
         .manage(level::Levels::default())
         .manage(fullscreen::Fullscreen::default())
@@ -78,6 +80,7 @@ pub fn run() -> anyhow::Result<()> {
             hit_area::set_hit_area,
             media::media_state,
             media::media_command,
+            lyrics::lyrics_state,
             battery::battery_state,
             cover::cover_state,
             timer::timer_state,
@@ -130,6 +133,9 @@ pub fn run() -> anyhow::Result<()> {
             app.manage(theme::Themes::new(app.handle(), &config));
             app.manage(config);
             window::show_island(app.handle())?;
+            // Before media, so it hears about the first song.
+            let find_lyrics = app.state::<settings::Config>().settings().lyrics.find;
+            lyrics::start(app.handle(), find_lyrics);
             media::start(app.handle());
             battery::start(app.handle());
             level::start(app.handle());

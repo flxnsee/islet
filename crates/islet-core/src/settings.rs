@@ -27,6 +27,7 @@ pub struct Settings {
     pub show: ShowSettings,
     pub launcher: LauncherSettings,
     pub updates: UpdateSettings,
+    pub lyrics: LyricsSettings,
 }
 
 impl Default for Settings {
@@ -39,6 +40,7 @@ impl Default for Settings {
             show: ShowSettings::default(),
             launcher: LauncherSettings::default(),
             updates: UpdateSettings::default(),
+            lyrics: LyricsSettings::default(),
         }
     }
 }
@@ -168,6 +170,16 @@ impl Default for UpdateSettings {
     }
 }
 
+/// Song lyrics.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct LyricsSettings {
+    /// Whether Islet looks up the lyrics of the song playing on LRCLIB.
+    /// Off unless the user turns it on, since it sends the song's title
+    /// and artist to lrclib.net.
+    pub find: bool,
+}
+
 /// One of the things the line can show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -203,6 +215,8 @@ pub enum SettingsChange {
     Shortcut { on: bool },
     /// Whether Islet looks for updates by itself.
     CheckUpdates { on: bool },
+    /// Whether Islet looks up song lyrics.
+    Lyrics { on: bool },
 }
 
 impl Settings {
@@ -216,6 +230,7 @@ impl Settings {
             SettingsChange::HideInFullscreen { on } => self.island.hide_in_fullscreen = on,
             SettingsChange::Shortcut { on } => self.launcher.shortcut = on,
             SettingsChange::CheckUpdates { on } => self.updates.check = on,
+            SettingsChange::Lyrics { on } => self.lyrics.find = on,
             SettingsChange::Show { item, on } => {
                 let show = &mut self.show;
                 let shown = match item {
@@ -386,6 +401,20 @@ mod tests {
     }
 
     #[test]
+    fn finds_no_lyrics_unless_turned_on() {
+        assert!(!Settings::default().lyrics.find);
+        // Files from before the setting existed send nothing either.
+        assert!(
+            !Settings::from_json(r#"{ "version": 1 }"#)
+                .expect("old")
+                .lyrics
+                .find
+        );
+        let on = Settings::from_json(r#"{ "lyrics": { "find": true } }"#).expect("on");
+        assert!(on.lyrics.find);
+    }
+
+    #[test]
     fn reads_the_chosen_theme() {
         assert_eq!(Settings::default().theme.id, None);
         let text = r#"{ "theme": { "id": "winter" } }"#;
@@ -428,7 +457,8 @@ mod tests {
                     "notifications": true
                 },
                 "launcher": { "shortcut": true },
-                "updates": { "check": true }
+                "updates": { "check": true },
+                "lyrics": { "find": false }
             })
         );
     }
@@ -450,6 +480,7 @@ mod tests {
             r#"{ "type": "show", "item": "hiddenIcons", "on": false }"#,
             r#"{ "type": "shortcut", "on": false }"#,
             r#"{ "type": "checkUpdates", "on": false }"#,
+            r#"{ "type": "lyrics", "on": true }"#,
         ] {
             settings.apply(change(json));
         }
@@ -473,6 +504,7 @@ mod tests {
         );
         assert!(!settings.launcher.shortcut);
         assert!(!settings.updates.check);
+        assert!(settings.lyrics.find);
         settings.apply(change(r#"{ "type": "theme", "id": null, "auto": true }"#));
         assert_eq!(settings.theme, ThemeSettings::default());
     }

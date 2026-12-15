@@ -281,6 +281,13 @@ fullscreen.addEventListener("click", () => {
   change({ type: "hideInFullscreen", on: !model.current.island.hideInFullscreen });
 });
 
+/* ---------- Lyrics ---------- */
+
+const lyricsSwitch = byId("lyrics");
+lyricsSwitch.addEventListener("click", () => {
+  change({ type: "lyrics", on: !model.current.lyrics.find });
+});
+
 /* ---------- Updates ---------- */
 
 const checkUpdates = byId("check-updates");
@@ -321,6 +328,7 @@ function render(settings: Settings): void {
   setChecked(shortcutSwitch, settings.launcher.shortcut);
   setChecked(slideAway, island.slideAway);
   setChecked(fullscreen, island.hideInFullscreen);
+  setChecked(lyricsSwitch, settings.lyrics.find);
   setChecked(checkUpdates, settings.updates.check);
   // In a normal browser nothing has to be saved first.
   if (!isTauri()) {
