@@ -27,6 +27,7 @@ describe("applyChange", () => {
       { type: "hideInFullscreen", on: false },
       { type: "shortcut", on: false },
       { type: "checkUpdates", on: false },
+      { type: "lyrics", on: true },
     ];
     const changed = changes.reduce(applyChange, DEFAULT_SETTINGS);
     expect(changed).toEqual({
@@ -36,6 +37,7 @@ describe("applyChange", () => {
       show: DEFAULT_SETTINGS.show,
       launcher: { shortcut: false },
       updates: { check: false },
+      lyrics: { find: true },
     });
   });
 });

@@ -16,6 +16,9 @@ islet-core = { path = "crates/islet-core" }
 islet-themes = { path = "crates/islet-themes" }
 islet-windows = { path = "crates/islet-windows" }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
+# Only for the crypto provider reqwest's TLS needs: ring, which the updater
+# already brings.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

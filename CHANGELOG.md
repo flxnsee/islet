@@ -13,6 +13,12 @@ project uses [Semantic Versioning](https://semver.org/).
 - The now-playing capsule takes the colour of the album art and fades to
   the next song's colour when the song changes. Art that is all but grey
   keeps the usual peach.
+- Song lyrics, behind a setting that is off at first. Islet looks up the
+  song playing on lrclib.net and shows the line being sung in a small
+  pill beside the island. A click on the pill, or the lyrics button in the
+  song's capsule, opens all the lyrics, washed with the song's colour: the
+  line sung stays in focus, and a click on a line plays the song from
+  there.
 
 ### Changed
 
@@ -21,6 +27,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- An open panel, such as the calendar or the lyrics, follows the island
+  as it shrinks back, instead of staying where the island was.
 - The Start icon stays at the centre of its circle under the pointer. It
   used to rise above it.
 
