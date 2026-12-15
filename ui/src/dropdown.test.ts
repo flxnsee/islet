@@ -80,6 +80,28 @@ describe("Dropdown", () => {
   it("opens where the line will be while it is tucked away", async () => {
     expect(await openedAt(-51)).toBe("62px");
   });
+
+  it("follows its item when the line shrinks back", async () => {
+    const { Dropdown } = await import("./dropdown");
+    const host = new FakeElement({ offsetTop: 10 });
+    const line = new FakeElement({ offsetParent: host, offsetHeight: 44, offsetWidth: 600 });
+    const anchor = new FakeElement({ offsetParent: line, offsetLeft: 300, offsetWidth: 40 });
+    Object.assign(anchor, { isConnected: true });
+    const el = new FakeElement({ offsetWidth: 240 });
+    const dropdown = new Dropdown(html(el), html(line), () => {});
+    dropdown.open("lyrics", html(anchor), "", () => {});
+    expect(el.style.left).toBe("200px");
+
+    anchor.offsetLeft = 400;
+    dropdown.follow();
+    expect(el.style.left).toBe("300px");
+
+    // Once its item is gone, it stays where it was.
+    Object.assign(anchor, { isConnected: false });
+    anchor.offsetLeft = 0;
+    dropdown.follow();
+    expect(el.style.left).toBe("300px");
+  });
 });
 
 describe("a dropdown that opens once the pointer is elsewhere", () => {

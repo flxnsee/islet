@@ -221,6 +221,7 @@ if (
   const follow = (): void => {
     updateNotches(line);
     lyricsView?.place();
+    dropdown.follow();
     refreshHitArea();
     refreshPreviews();
   };

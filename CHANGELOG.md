@@ -27,6 +27,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- An open panel, such as the calendar or the lyrics, follows the island
+  as it shrinks back, instead of staying where the island was.
 - The Start icon stays at the centre of its circle under the pointer. It
   used to rise above it.
 
