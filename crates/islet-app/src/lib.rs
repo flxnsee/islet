@@ -26,6 +26,7 @@ mod timer;
 mod tray;
 mod tray_icons;
 mod update;
+mod webview;
 mod whats_new;
 mod window;
 

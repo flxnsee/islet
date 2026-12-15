@@ -24,6 +24,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - Album art is scaled down to the size the island shows it at before it
   reaches the UI, so a large cover no longer costs megabytes of memory.
+- The island lets go of memory while it is hidden behind a fullscreen app
+  or game, and takes it back when it shows again.
 - The chevron of the hidden icons turns over to point down while they are
   open, and turns back up as they close.
 
