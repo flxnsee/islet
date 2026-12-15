@@ -15,7 +15,10 @@ project uses [Semantic Versioning](https://semver.org/).
   keeps the usual peach.
 - Song lyrics, behind a setting that is off at first. Islet looks up the
   song playing on lrclib.net and shows the line being sung in a small
-  pill beside the island, which a button in the song's capsule hides.
+  pill beside the island. A click on the pill, or the lyrics button in the
+  song's capsule, opens all the lyrics: a click on a line plays the song
+  from there, and Earlier and Later move lyrics that are out of time,
+  remembered for each song.
 
 ### Changed
 

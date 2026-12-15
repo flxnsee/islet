@@ -21,6 +21,11 @@ const WORDS: Record<string, string[]> = {
   ],
 };
 
+/** A demo song whose words are not timed. */
+const PLAIN: Record<string, string> = {
+  "Deep Water": "Down where the light gives out\nThe harbour keeps its secrets\n\nDeep water, deep water\nHold me while the tide turns",
+};
+
 const made = new Map<string, LyricLine[]>();
 
 /**
@@ -29,6 +34,16 @@ const made = new Map<string, LyricLine[]>();
  */
 export function demoLyrics(session: MediaSession | null, revision: number): LyricsPayload {
   const words = session === null ? undefined : WORDS[session.title];
+  const plain = session === null ? undefined : PLAIN[session.title];
+  if (session !== null && plain !== undefined) {
+    return {
+      revision,
+      status: "found",
+      title: session.title,
+      artist: session.artist,
+      lyrics: { kind: "plain", text: plain },
+    };
+  }
   if (session === null || words === undefined) {
     return {
       revision,

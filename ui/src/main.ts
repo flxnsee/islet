@@ -29,11 +29,21 @@ import {
   type LyricsPayload,
   NO_LYRICS,
   applyLyricsPayload,
+  offsetKey,
+  readOffsets,
   syncedLines,
+  withOffset,
   watchLyrics,
 } from "./lyrics";
+import { LYRICS_PANEL, LyricsPanel, type LyricsPanelState } from "./lyricsPanel";
 import { LyricsView } from "./lyricsView";
-import { type MediaCommand, type NowPlaying, sendMediaCommand, watchMedia } from "./media";
+import {
+  type MediaCommand,
+  type MediaSession,
+  type NowPlaying,
+  sendMediaCommand,
+  watchMedia,
+} from "./media";
 import { animate, installEasings, kick, onMotionFrame } from "./motion";
 import { updateNotches } from "./notch";
 import { NotificationsView } from "./notificationsView";
@@ -91,6 +101,8 @@ const LINE_MARGIN = { x: 4, top: 3, bottom: 6 };
 /** Room for a dropdown's shadow. */
 const DROP_MARGIN = { x: 6, top: 3, bottom: 10 };
 
+/** Where each song's lyrics offset is kept. */
+const OFFSETS_KEY = "islet.lyrics.offsets";
 const LINE_RADIUS = 22;
 const DROP_RADIUS = 16;
 const TIP_RADIUS = 8;
@@ -168,8 +180,17 @@ if (
     return { ...shape, y: 0, height, radius: Math.min(shape.radius, height / 2) };
   };
   // The lyrics beside the line, where the page has room for them.
+  // A click on them opens all the lyrics.
   const lyricsView =
-    lyricPill === null ? null : new LyricsView(lyricPill, line, () => refreshHitArea());
+    lyricPill === null
+      ? null
+      : new LyricsView(
+          lyricPill,
+          line,
+          () => refreshHitArea(),
+          () => lyricsPanel.update(lyricsPanelState()),
+          () => lyricsPanel.toggle(lyricPill, lyricsPanelState()),
+        );
   const shapes = (): HitShape[] => {
     const list = [lineShape()];
     const lyricBox = lyricsView?.bounds ?? null;
@@ -251,15 +272,27 @@ if (
     update: () => islandButton(update.state),
     onUpdate: () => runUpdate("install"),
   });
-  const nowPlaying = new NowPlayingView(
-    mediaSlot,
-    (command) => onMediaCommand(command),
-    () => {
-      if (lyricsView !== null) {
-        lyricsView.setHidden(!lyricsView.hidden);
+  const lyricsPanel = new LyricsPanel({
+    dropdown,
+    onSeek: (positionMs) => onMediaCommand({ seek: { positionMs } }),
+    onOffset: (offsetMs) => {
+      const session = mediaState?.session;
+      if (session !== undefined && session !== null) {
+        const key = offsetKey(session.title, session.artist);
+        const next = withOffset(readOffsets(localStorage.getItem(OFFSETS_KEY)), key, offsetMs);
+        localStorage.setItem(OFFSETS_KEY, JSON.stringify(next));
         renderLyrics();
       }
     },
+    onPill: (hidden) => {
+      lyricsView?.setHidden(hidden);
+      renderLyrics();
+    },
+  });
+  const nowPlaying = new NowPlayingView(
+    mediaSlot,
+    (command) => onMediaCommand(command),
+    () => lyricsPanel.toggle(mediaSlot, lyricsPanelState()),
   );
   const timerView = new TimerActivityView(timerSlot, (command) => onTimerCommand(command));
   // The status marks, in the taskbar's order.
@@ -350,18 +383,39 @@ if (
     }
   };
   let lyricsPayload = NO_LYRICS;
+  /** The song the lyrics are for: the one shown, while the setting is on. */
+  const lyricsSession = (): MediaSession | null =>
+    shows("media") && settings.lyrics.find ? (mediaState?.session ?? null) : null;
+  /** How much later than the lyrics say the song shown sings each line. */
+  const lyricsOffset = (session: MediaSession | null): number => {
+    if (session === null) {
+      return 0;
+    }
+    const key = offsetKey(session.title, session.artist);
+    const offsets = readOffsets(localStorage.getItem(OFFSETS_KEY));
+    return offsets.find(([k]) => k === key)?.[1] ?? 0;
+  };
+  const lyricsPanelState = (): LyricsPanelState => {
+    const session = lyricsSession();
+    return {
+      payload: lyricsPayload,
+      session,
+      offsetMs: lyricsOffset(session),
+      pillHidden: lyricsView?.hidden ?? true,
+      sung: lyricsView?.lineSung ?? -2,
+    };
+  };
   /** The lyrics follow the song shown, while the setting is on. */
   const renderLyrics = (): void => {
-    if (lyricsView === null) {
-      return;
+    const session = lyricsSession();
+    lyricsView?.setOffset(lyricsOffset(session));
+    lyricsView?.setLines(syncedLines(lyricsPayload, session));
+    lyricsView?.setSession(session);
+    nowPlaying.setLyrics(session !== null);
+    if (session === null && dropdown.key === LYRICS_PANEL) {
+      dropdown.close();
     }
-    const session =
-      shows("media") && settings.lyrics.find ? (mediaState?.session ?? null) : null;
-    lyricsView.setLines(syncedLines(lyricsPayload, session));
-    lyricsView.setSession(session);
-    nowPlaying.setLyrics(
-      !lyricsView.available ? "none" : lyricsView.hidden ? "hidden" : "shown",
-    );
+    lyricsPanel.update(lyricsPanelState());
   };
   const showLyrics = (payload: LyricsPayload): void => {
     const next = applyLyricsPayload(lyricsPayload, payload);

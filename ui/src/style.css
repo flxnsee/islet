@@ -352,7 +352,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .cbtn:disabled { opacity: 0.35; }
 .cbtn:disabled:hover { background: none; }
 .cbtn[hidden] { display: none; }
-.lyrics-btn[aria-pressed="false"] { opacity: 0.55; }
+
 .cbtn .i { width: 15px; height: 15px; transition: transform var(--pop-ms) var(--pop); }
 .cbtn:active .i { transform: scale(0.8); transition-duration: 0.1s; }
 
@@ -408,7 +408,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 /* A pill of its own beside the line, placed by script. It buds out of the
    line's end, springs to the width of each line, and lets a long one
-   scroll under soft edges. It takes no clicks. */
+   scroll under soft edges. A click opens all the lyrics. */
 .lyric {
   position: absolute;
   top: 0;
@@ -424,7 +424,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
-  pointer-events: none;
   opacity: 0;
   transform: translateX(-18px) scale(0.55);
   transform-origin: left center;
@@ -436,6 +435,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 
 .lyric[hidden] { display: none; }
+.lyric:not(.shown) { pointer-events: none; }
 .lyric.at-left { transform: translateX(18px) scale(0.55); transform-origin: right center; }
 .lyric.shown { opacity: 1; transform: none; }
 
@@ -444,6 +444,67 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 
 .lyric-text { grid-area: 1 / 1; justify-self: start; }
+
+.lyric.shown:hover { background: var(--surface-2); }
+
+/* All the lyrics, in a dropdown: the line sung stands out, the ones
+   before it fade, and a click on a line plays from there. */
+.drop:has(> .lyr-lines) { width: 320px; white-space: normal; }
+.drop.on:has(> .lyr-lines) { display: flex; flex-direction: column; overflow: hidden; }
+.drop:has(> .lyr-lines) > :not(.lyr-lines) { flex: none; }
+
+.lyr-head { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px 8px; }
+.lyr-head b { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lyr-head span { font-size: 12px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.lyr-lines {
+  position: relative;
+  min-height: 0;
+  max-height: 280px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+  mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent);
+  padding: 14px 0;
+}
+
+.lyr-line {
+  display: block;
+  width: 100%;
+  padding: 5px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--ink-2);
+  transition: color 0.3s ease, background-color 0.15s ease, transform var(--soft-ms) var(--soft);
+  transform-origin: left center;
+}
+
+.lyr-line.past { color: var(--ink-3); }
+.lyr-line.rest { letter-spacing: 0.2em; }
+.lyr-line.now { color: var(--ink); transform: scale(1.04); }
+.can-seek .lyr-line:hover { background: var(--surface-2); color: var(--ink); }
+.lyr-lines.plain .lyr-line { color: var(--ink); font-weight: 500; padding: 2px 10px; }
+.lyr-gap { height: 10px; }
+
+.lyr-tools { display: flex; align-items: center; gap: 4px; padding: 6px 4px 2px; }
+.lyr-step, .lyr-pill {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.lyr-step:hover, .lyr-pill:hover { color: var(--ink); background: var(--ink-3); }
+.lyr-offset { min-width: 52px; font-size: 12px; text-align: center; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.lyr-pill { margin-left: auto; color: var(--ink-2); }
+.lyr-pill[aria-pressed="true"] { color: var(--ink); }
+.lyr-note, .lyr-src { padding: 4px 10px; font-size: 11px; color: var(--ink-3); }
+.lyr-src { padding-top: 2px; }
 
 /* Timer */
 

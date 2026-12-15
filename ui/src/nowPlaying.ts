@@ -75,7 +75,7 @@ export class NowPlayingView {
       togglePlayPause: button("togglePlayPause", "Play", icon("play")),
       next: button("next", "Next track", icon("next")),
     };
-    // Only there while the song has timed lyrics.
+    // Only there while lyrics are turned on.
     this.lyrics = element("button", "cbtn lyrics-btn", controls);
     this.lyrics.type = "button";
     this.lyrics.innerHTML = icon("lyrics");
@@ -83,11 +83,10 @@ export class NowPlayingView {
     this.lyrics.addEventListener("click", onLyrics);
   }
 
-  /** Shows the lyrics button for lyrics that are `shown` or `hidden`, or none. */
-  setLyrics(state: "none" | "shown" | "hidden"): void {
-    this.lyrics.hidden = state === "none";
-    this.lyrics.setAttribute("aria-pressed", String(state === "shown"));
-    this.lyrics.setAttribute("aria-label", state === "shown" ? "Hide lyrics" : "Show lyrics");
+  /** Shows the button that opens the lyrics, or hides it. */
+  setLyrics(shown: boolean): void {
+    this.lyrics.hidden = !shown;
+    this.lyrics.setAttribute("aria-label", "Lyrics");
   }
 
   /** Whether there is media to show. */

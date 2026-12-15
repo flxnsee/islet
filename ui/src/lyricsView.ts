@@ -28,18 +28,24 @@ const SCROLL_REST_MS = 500;
  * being sung. It sits to the right of the line, or to its left while the
  * island is at the right edge, and follows the line as it grows.
  *
- * It shows while a song with timed lyrics plays and the user has not hidden
- * it. A timer wakes it for each next line; nothing runs between lines, and
- * nothing at all while it is hidden.
+ * It follows the song while it has timed lyrics, and tells `onLine` which
+ * line is sung, for the lyrics panel. The pill shows while the song plays
+ * and the user has not hidden it. A timer wakes it for each next line;
+ * nothing runs between lines, and nothing at all while the song is paused.
  */
 export class LyricsView {
   private readonly pill: HTMLElement;
   private readonly line: HTMLElement;
   private readonly onLayout: () => void;
+  private readonly onLine: (index: number) => void;
   private lines: LyricLine[] | null = null;
   private session: MediaSession | null = null;
   private hiddenByUser: boolean;
-  /** The line shown, or -1 for the rest mark. */
+  /** How much later than the lyrics say the lines come, in milliseconds. */
+  private offsetMs = 0;
+  /** The line sung, -1 before the first, or -2 for no lyrics. */
+  private sung = -2;
+  /** The line the pill shows, or -1 for the rest mark. */
   private index = -2;
   private text: HTMLElement | null = null;
   private timer = 0;
@@ -56,11 +62,22 @@ export class LyricsView {
    * @param line the island's line.
    * @param onLayout called when the lyrics appear, go or change size, so
    *   the window can draw them.
+   * @param onLine called with the index of the line sung when it changes,
+   *   -1 before the first, or -2 when there are no lyrics to follow.
+   * @param onClick called when the pill is clicked.
    */
-  constructor(pill: HTMLElement, line: HTMLElement, onLayout: () => void) {
+  constructor(
+    pill: HTMLElement,
+    line: HTMLElement,
+    onLayout: () => void,
+    onLine: (index: number) => void = () => {},
+    onClick: () => void = () => {},
+  ) {
     this.pill = pill;
     this.line = line;
     this.onLayout = onLayout;
+    this.onLine = onLine;
+    pill.addEventListener("click", onClick);
     this.hiddenByUser = localStorage.getItem(HIDDEN_KEY) === "1";
     // The window can change size too, which moves the line.
     window.addEventListener("resize", () => this.place());
@@ -95,6 +112,19 @@ export class LyricsView {
   setSession(session: MediaSession | null): void {
     this.session = session;
     this.sync();
+  }
+
+  /** The line sung, -1 before the first, or -2 for no lyrics. */
+  get lineSung(): number {
+    return this.sung;
+  }
+
+  /** Lines come `ms` later than the lyrics say, or earlier if negative. */
+  setOffset(ms: number): void {
+    if (ms !== this.offsetMs) {
+      this.offsetMs = ms;
+      this.sync();
+    }
   }
 
   /** Hides or shows them, and remembers it. */
@@ -144,27 +174,37 @@ export class LyricsView {
     const { lines, session } = this;
     const playing = session?.status === "playing";
     const position = session === null ? null : positionAt(session);
-    this.wanted = lines !== null && position !== null && playing && !this.hiddenByUser;
-    if (lines === null || position === null || !this.wanted) {
+    if (lines === null || position === null) {
+      this.wanted = false;
       this.setShowing(false);
+      this.tell(-2);
       return;
     }
 
-    const at = position + LEAD_MS;
+    const at = position - this.offsetMs + LEAD_MS;
     const index = lineAt(lines, at);
+    this.tell(index);
     const text = lines[index]?.text ?? "";
     const next = lines[index + 1];
-    // Without room beside the line, the lines go on being followed, so
-    // they are right when room comes back.
-    const fits = this.room() >= MIN_WIDTH;
+    // Hidden or without room beside the line, the lines go on being
+    // followed, for the panel and for when the pill comes back.
+    this.wanted = playing && !this.hiddenByUser;
+    const fits = this.wanted && this.room() >= MIN_WIDTH;
     this.setShowing(fits);
     if (fits && index !== this.index) {
       this.index = index;
       this.showText(text === "" ? REST : text, next === undefined ? null : next.atMs - at);
     }
-    if (next !== undefined) {
+    if (playing && next !== undefined) {
       // A little late rather than early, so the line has surely started.
       this.timer = window.setTimeout(() => this.sync(), Math.max(0, next.atMs - at) + 20);
+    }
+  }
+
+  private tell(index: number): void {
+    if (index !== this.sung) {
+      this.sung = index;
+      this.onLine(index);
     }
   }
 
