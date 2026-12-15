@@ -508,6 +508,10 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .tray .i { width: 15px; height: 15px; transition: transform var(--pop-ms) var(--pop); }
 .tray:hover .i { transform: translateY(-1.5px); }
 .tray:active .i { transform: scale(0.86); transition-duration: 0.12s; }
+/* While the hidden icons are open the chevron turns over to point down at
+   them, and turns back up as they close. */
+.tray.open .i { transform: rotate(180deg); }
+.tray.open:active .i { transform: rotate(180deg) scale(0.86); }
 
 /* The status marks, which open the quick settings. */
 .status {

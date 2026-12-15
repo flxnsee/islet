@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The chevron of the hidden icons turns over to point down while they are
+  open, and turns back up as they close.
+
 ## [0.4.2] - 2026-12-15
 
 ### Fixed
