@@ -200,6 +200,11 @@ attribute.
 }
 ```
 
+An animation that loops makes the island draw every frame for as long as
+it runs, about a quarter of a CPU core. Loop only inside a reaction, so
+the loop stops when the activity does. While the island is tucked away
+under a window, Islet pauses every animation, a theme's too.
+
 ## Limits
 
 | What | Largest |

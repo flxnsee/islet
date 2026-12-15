@@ -22,6 +22,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- While a window covers the island and it is tucked away, its looping
+  animations pause. With music playing they kept WebView2 drawing every
+  frame, about a quarter of a CPU core, out of sight.
 - The chevron of the hidden icons turns over to point down while they are
   open, and turns back up as they close.
 
