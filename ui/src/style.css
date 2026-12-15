@@ -542,7 +542,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* Text from apps, such as song and window titles, reads in its own
    direction, so Arabic or Hebrew starts at the right and its ellipsis
    is on the left. */
-.title, .tip, .t, .pop-face.peek b, .pop-face.peek span, .toggle .text > *, .note b, .note p {
+.title, .tip, .t, .pop-face.peek b, .pop-face.peek span, .pop-face.attention b,
+.toggle .text > *, .note b, .note p {
   unicode-bidi: plaintext;
 }
 

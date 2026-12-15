@@ -128,4 +128,21 @@ describe("AppsView", () => {
     vi.advanceTimersByTime(0);
     expect(notes?.classList.contains("is-attention")).toBe(true);
   });
+
+  it("marks the attention popup, so the app's name reads in its own direction", async () => {
+    const { AppsView } = await import("./appsView");
+    const view = new AppsView(new FakeElement() as unknown as HTMLElement, {
+      onCommand: () => {},
+      icons: new IconCache(() => new Promise(() => {})),
+      dropdown: { key: null, close: () => {} } as unknown as Dropdown,
+      onPreviewsChange: () => {},
+      loadRecent: async () => [],
+      onRecent: () => {},
+    });
+    view.render([{ ...app("chat", true), name: "واتساب" }], []);
+    expect(view.setAlert("chat")).toBe(true);
+    const face = view.alertContent() as unknown as FakeElement | null;
+    expect(face?.className).toBe("pop-face attention");
+    expect(face?.children.map((child) => child.textContent)).toContain("واتساب");
+  });
 });
