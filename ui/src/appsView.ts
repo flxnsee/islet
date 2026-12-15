@@ -163,7 +163,7 @@ export class AppsView {
     if (app === undefined) {
       return null;
     }
-    const face = element("div", "pop-face");
+    const face = element("div", "pop-face attention");
     this.fillArt(element("div", "app-art", face), app);
     element("b", "", face).textContent = app.name;
     element("span", "", face).textContent = "needs you";

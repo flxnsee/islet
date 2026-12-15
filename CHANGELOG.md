@@ -12,9 +12,10 @@ project uses [Semantic Versioning](https://semver.org/).
   Calculator or Settings. It used to keep the language from before.
 - The launcher finds an Arabic app name typed with ه for ة or ى for ي, as
   people often write them.
-- Arabic and Hebrew song titles, window titles, notifications and
-  tooltips read from the right, and a long one is cut at its end. They
-  used to be cut at the start, with words and brackets out of order.
+- Arabic and Hebrew song titles, window titles, notifications, tooltips
+  and the name of an app asking for attention read from the right, and a
+  long one is cut at its end. They used to be cut at the start, with
+  words and brackets out of order.
 
 ## [0.4.1] - 2026-12-14
 
