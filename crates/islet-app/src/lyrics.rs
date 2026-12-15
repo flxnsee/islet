@@ -61,8 +61,8 @@ pub struct LyricsPayload {
     /// Increases with every change; the UI ignores anything older.
     revision: u64,
     status: LyricsStatus,
-    /// The title and artist the lyrics are for, so the UI can tell they
-    /// belong to the song it shows.
+    /// The title and artist the lyrics are for, as the player names
+    /// them, so the UI can tell they belong to the song it shows.
     title: String,
     artist: String,
     lyrics: Option<Lyrics>,
@@ -223,7 +223,7 @@ impl Worker {
             let (status, lyrics) = match self.cache.get(&query, now_secs()) {
                 Some(entry) => found(entry.lyrics),
                 None => {
-                    self.publish_song(&query, LyricsStatus::Looking, None);
+                    self.publish_song(LyricsStatus::Looking, None);
                     self.look_up(&query)
                 }
             };
@@ -238,7 +238,7 @@ impl Worker {
                 continue;
             }
             self.shown = Some(key);
-            self.publish_song(&query, status, lyrics);
+            self.publish_song(status, lyrics);
             return;
         }
     }
@@ -290,12 +290,19 @@ impl Worker {
         Ok(client)
     }
 
-    fn publish_song(&self, query: &Query, status: LyricsStatus, lyrics: Option<Lyrics>) {
+    /// Announces `status` and `lyrics` for the song playing, which is the
+    /// one they were looked up for.
+    fn publish_song(&self, status: LyricsStatus, lyrics: Option<Lyrics>) {
+        let track = self
+            .song
+            .as_ref()
+            .map(|song| song.track.clone())
+            .unwrap_or_default();
         self.publish(|revision| LyricsPayload {
             revision,
             status,
-            title: query.title.clone(),
-            artist: query.artist.clone(),
+            title: track.title,
+            artist: track.artist,
             lyrics,
         });
     }

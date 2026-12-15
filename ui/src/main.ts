@@ -25,6 +25,14 @@ import { type InstalledApp, loadInstalledApps, setLauncherFocus } from "./launch
 import { LAUNCHER, LauncherView } from "./launcherView";
 import { LEVEL_DURATION, type Level, watchLevels } from "./level";
 import { LevelView } from "./levelView";
+import {
+  type LyricsPayload,
+  NO_LYRICS,
+  applyLyricsPayload,
+  syncedLines,
+  watchLyrics,
+} from "./lyrics";
+import { LyricsView } from "./lyricsView";
 import { type MediaCommand, type NowPlaying, sendMediaCommand, watchMedia } from "./media";
 import { animate, installEasings, kick, onMotionFrame } from "./motion";
 import { updateNotches } from "./notch";
@@ -103,6 +111,7 @@ const mediaSlot = byId("media");
 const timerSlot = byId("timer");
 const popupSlot = byId("popup");
 const particleCanvas = byId("particles");
+const lyricPill = byId("lyric");
 
 if (
   line &&
@@ -158,8 +167,16 @@ if (
     const height = coveredHitHeight(bottom, tuck.tucked, LINE_MARGIN.bottom);
     return { ...shape, y: 0, height, radius: Math.min(shape.radius, height / 2) };
   };
+  // The lyrics beside the line, where the page has room for them.
+  const lyricsView =
+    lyricPill === null ? null : new LyricsView(lyricPill, line, () => refreshHitArea());
   const shapes = (): HitShape[] => {
     const list = [lineShape()];
+    const lyricBox = lyricsView?.bounds ?? null;
+    // Tucked away, the lyrics go up with the line and out of sight.
+    if (lyricBox !== null && !tuck.covered) {
+      list.push(withMargin(layoutRect(lyricBox), LINE_RADIUS, LINE_MARGIN));
+    }
     const open = dropdown.element;
     if (open !== null) {
       list.push(withMargin(layoutRect(open), DROP_RADIUS, DROP_MARGIN));
@@ -186,6 +203,7 @@ if (
   // anything in it moves.
   const follow = (): void => {
     updateNotches(line);
+    lyricsView?.place();
     refreshHitArea();
     refreshPreviews();
   };
@@ -233,7 +251,16 @@ if (
     update: () => islandButton(update.state),
     onUpdate: () => runUpdate("install"),
   });
-  const nowPlaying = new NowPlayingView(mediaSlot, (command) => onMediaCommand(command));
+  const nowPlaying = new NowPlayingView(
+    mediaSlot,
+    (command) => onMediaCommand(command),
+    () => {
+      if (lyricsView !== null) {
+        lyricsView.setHidden(!lyricsView.hidden);
+        renderLyrics();
+      }
+    },
+  );
   const timerView = new TimerActivityView(timerSlot, (command) => onTimerCommand(command));
   // The status marks, in the taskbar's order.
   const privacy = new PrivacyView(statusButton);
@@ -322,9 +349,31 @@ if (
       nowPlaying.render(shows("media") ? mediaState : { ...mediaState, session: null });
     }
   };
+  let lyricsPayload = NO_LYRICS;
+  /** The lyrics follow the song shown, while the setting is on. */
+  const renderLyrics = (): void => {
+    if (lyricsView === null) {
+      return;
+    }
+    const session =
+      shows("media") && settings.lyrics.find ? (mediaState?.session ?? null) : null;
+    lyricsView.setLines(syncedLines(lyricsPayload, session));
+    lyricsView.setSession(session);
+    nowPlaying.setLyrics(
+      !lyricsView.available ? "none" : lyricsView.hidden ? "hidden" : "shown",
+    );
+  };
+  const showLyrics = (payload: LyricsPayload): void => {
+    const next = applyLyricsPayload(lyricsPayload, payload);
+    if (next !== lyricsPayload) {
+      lyricsPayload = next;
+      renderLyrics();
+    }
+  };
   const showMedia = (state: NowPlaying): void => {
     mediaState = state;
     renderMedia();
+    renderLyrics();
     theme.setActive("mediaPlaying", state.session?.status === "playing");
     tooltip.refresh();
   };
@@ -451,6 +500,7 @@ if (
       place = next.island.place;
     }
     renderMedia();
+    renderLyrics();
     renderPrivacy();
     battery.setShown(next.show.battery);
     statusView.setShown(next.show.status);
@@ -498,6 +548,9 @@ if (
   });
   watchMedia(showMedia).catch((err: unknown) => {
     console.error("failed to watch media", err);
+  });
+  watchLyrics(showLyrics).catch((err: unknown) => {
+    console.error("failed to watch lyrics", err);
   });
   watchTimer(showTimer).catch((err: unknown) => {
     console.error("failed to watch the timer", err);
@@ -579,9 +632,18 @@ if (
       loadIcon = demo.loadIcon;
       loadInstalled = demo.loadInstalled;
     });
-    void import("./mediaDemo").then(({ startDemo }) => {
-      onMediaCommand = startDemo(showMedia);
-    });
+    void Promise.all([import("./mediaDemo"), import("./lyricsDemo")]).then(
+      ([{ startDemo }, { demoLyrics }]) => {
+        // The demo songs come with made-up lyrics, so they are on.
+        applySettings({ ...settings, lyrics: { find: true } });
+        let revision = 0;
+        onMediaCommand = startDemo((state) => {
+          showMedia(state);
+          revision += 1;
+          showLyrics(demoLyrics(state.session, revision));
+        });
+      },
+    );
     void import("./timerDemo").then(({ startTimerDemo }) => {
       onTimerCommand = startTimerDemo(showTimer);
     });

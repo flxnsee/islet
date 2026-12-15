@@ -13,6 +13,9 @@ project uses [Semantic Versioning](https://semver.org/).
 - The now-playing capsule takes the colour of the album art and fades to
   the next song's colour when the song changes. Art that is all but grey
   keeps the usual peach.
+- Song lyrics, behind a setting that is off at first. Islet looks up the
+  song playing on lrclib.net and shows the line being sung in a small
+  pill beside the island, which a button in the song's capsule hides.
 
 ### Changed
 

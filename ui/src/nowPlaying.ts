@@ -29,13 +29,19 @@ export class NowPlayingView {
   private readonly art: HTMLImageElement;
   private readonly title: HTMLElement;
   private readonly buttons: Record<"previous" | "togglePlayPause" | "next", HTMLButtonElement>;
+  private readonly lyrics: HTMLButtonElement;
   private shown = false;
 
   /**
    * @param slot the line's media slot.
    * @param onCommand called when a transport button is clicked.
+   * @param onLyrics called when the lyrics button is clicked.
    */
-  constructor(slot: HTMLElement, onCommand: (command: MediaCommand) => void) {
+  constructor(
+    slot: HTMLElement,
+    onCommand: (command: MediaCommand) => void,
+    onLyrics: () => void = () => {},
+  ) {
     this.slot = slot;
     this.cap = document.createElement("div");
     this.cap.className = "cap live media";
@@ -69,6 +75,19 @@ export class NowPlayingView {
       togglePlayPause: button("togglePlayPause", "Play", icon("play")),
       next: button("next", "Next track", icon("next")),
     };
+    // Only there while the song has timed lyrics.
+    this.lyrics = element("button", "cbtn lyrics-btn", controls);
+    this.lyrics.type = "button";
+    this.lyrics.innerHTML = icon("lyrics");
+    this.lyrics.hidden = true;
+    this.lyrics.addEventListener("click", onLyrics);
+  }
+
+  /** Shows the lyrics button for lyrics that are `shown` or `hidden`, or none. */
+  setLyrics(state: "none" | "shown" | "hidden"): void {
+    this.lyrics.hidden = state === "none";
+    this.lyrics.setAttribute("aria-pressed", String(state === "shown"));
+    this.lyrics.setAttribute("aria-label", state === "shown" ? "Hide lyrics" : "Show lyrics");
   }
 
   /** Whether there is media to show. */
