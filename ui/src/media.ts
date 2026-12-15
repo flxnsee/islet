@@ -3,13 +3,22 @@ import { listen } from "@tauri-apps/api/event";
 
 export type PlaybackStatus = "playing" | "paused" | "stopped";
 
-export type MediaCommand = "play" | "pause" | "togglePlayPause" | "next" | "previous";
+export type MediaCommand =
+  | "play"
+  | "pause"
+  | "togglePlayPause"
+  | "next"
+  | "previous"
+  /** Plays from `positionMs` into the track. */
+  | { seek: { positionMs: number } };
 
 export interface MediaControls {
   play: boolean;
   pause: boolean;
   next: boolean;
   previous: boolean;
+  /** Whether the app lets Islet move playback within the track. */
+  seek: boolean;
 }
 
 /**

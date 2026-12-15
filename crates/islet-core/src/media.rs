@@ -40,6 +40,8 @@ pub struct MediaControls {
     pub pause: bool,
     pub next: bool,
     pub previous: bool,
+    /// Whether the app lets others move playback within the track.
+    pub seek: bool,
 }
 
 /// Text describing the current track. Empty strings mean unknown.
@@ -189,6 +191,11 @@ pub enum MediaCommand {
     TogglePlayPause,
     Next,
     Previous,
+    /// Moves playback to `position_ms` into the track.
+    #[serde(rename_all = "camelCase")]
+    Seek {
+        position_ms: u64,
+    },
 }
 
 /// What changed since the last reported state.
@@ -270,6 +277,7 @@ mod tests {
                 pause: true,
                 next: true,
                 previous: true,
+                seek: true,
             },
             artwork: None,
             timeline: None,
@@ -507,7 +515,14 @@ mod tests {
         );
         assert_eq!(parse("\"next\""), Some(MediaCommand::Next));
         assert_eq!(parse("\"previous\""), Some(MediaCommand::Previous));
+        assert_eq!(
+            parse(r#"{"seek":{"positionMs":61500}}"#),
+            Some(MediaCommand::Seek {
+                position_ms: 61_500
+            })
+        );
         assert_eq!(parse("\"eject\""), None);
+        assert_eq!(parse(r#"{"seek":{"positionMs":-1}}"#), None);
     }
 
     #[test]
@@ -517,7 +532,13 @@ mod tests {
         let json = serde_json::to_value(MediaControls::default()).expect("serialize");
         assert_eq!(
             json,
-            serde_json::json!({"play": false, "pause": false, "next": false, "previous": false})
+            serde_json::json!({
+                "play": false,
+                "pause": false,
+                "next": false,
+                "previous": false,
+                "seek": false
+            })
         );
     }
 }

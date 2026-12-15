@@ -19,7 +19,7 @@ use islet_core::media::{
     Artwork, MAX_ARTWORK_BYTES, MediaChange, MediaCommand, MediaControls, MediaSession, MediaState,
     PlaybackStatus, Timeline, Track,
 };
-use windows::Foundation::TypedEventHandler;
+use windows::Foundation::{IAsyncOperation, TypedEventHandler};
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session,
     GlobalSystemMediaTransportControlsSessionManager as SessionManager,
@@ -280,6 +280,7 @@ impl<F: Fn(MediaChange)> Worker<F> {
             MediaCommand::TogglePlayPause => session.TryTogglePlayPauseAsync(),
             MediaCommand::Next => session.TrySkipNextAsync(),
             MediaCommand::Previous => session.TrySkipPreviousAsync(),
+            MediaCommand::Seek { position_ms } => seek(session, position_ms),
         };
         match request.and_then(|op| op.join()) {
             Ok(true) => tracing::debug!(?command, "media command sent"),
@@ -383,6 +384,7 @@ impl<F: Fn(MediaChange)> Worker<F> {
                 pause: c.IsPauseEnabled().unwrap_or(false),
                 next: c.IsNextEnabled().unwrap_or(false),
                 previous: c.IsPreviousEnabled().unwrap_or(false),
+                seek: c.IsPlaybackPositionEnabled().unwrap_or(false),
             })
             .unwrap_or_default();
 
@@ -450,6 +452,16 @@ fn timeline_from_ticks(
 }
 
 /// The clock in Unix milliseconds.
+/// Asks the app to play from `position_ms` into the track. The player
+/// counts from the track's start time, which is almost always zero.
+fn seek(session: &Session, position_ms: u64) -> windows::core::Result<IAsyncOperation<bool>> {
+    let start = session.GetTimelineProperties()?.StartTime()?.duration;
+    let into = i64::try_from(position_ms)
+        .unwrap_or(i64::MAX)
+        .saturating_mul(TICKS_PER_MS);
+    session.TryChangePlaybackPositionAsync(start.saturating_add(into))
+}
+
 fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)

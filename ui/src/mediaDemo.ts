@@ -44,7 +44,7 @@ export function startDemo(show: (state: NowPlaying) => void): (command: MediaCom
         artist: track?.artist ?? "",
         album: "",
         status: playing ? "playing" : "paused",
-        controls: { play: !playing, pause: playing, next: true, previous: true },
+        controls: { play: !playing, pause: playing, next: true, previous: true, seek: true },
         timeline: { positionMs: position, durationMs: duration, updatedAtMs: since },
       },
       artwork: track?.art ?? null,
@@ -56,7 +56,9 @@ export function startDemo(show: (state: NowPlaying) => void): (command: MediaCom
   const command = (cmd: MediaCommand): void => {
     position = now();
     since = Date.now();
-    if (cmd === "togglePlayPause" || cmd === "play" || cmd === "pause") {
+    if (typeof cmd === "object") {
+      position = Math.min(Math.max(0, Math.round(cmd.seek.positionMs)), duration);
+    } else if (cmd === "togglePlayPause" || cmd === "play" || cmd === "pause") {
       playing = cmd === "togglePlayPause" ? !playing : cmd === "play";
     } else {
       index = (index + (cmd === "next" ? 1 : tracks.length - 1)) % tracks.length;

@@ -12,7 +12,7 @@ const SONG: MediaSession = {
   artist: "Artist",
   album: "Album",
   status: "playing",
-  controls: { play: false, pause: true, next: true, previous: true },
+  controls: { play: false, pause: true, next: true, previous: true, seek: true },
   timeline: null,
 };
 
