@@ -6,6 +6,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-15
+
 ### Fixed
 
 - The language mark follows a Microsoft Store app in front, such as
@@ -412,7 +414,8 @@ project uses [Semantic Versioning](https://semver.org/).
   cannot be read is kept as `pins.json.bak` (`islet-core` pins,
   `islet-windows` apps). The `?demo` page starts with two pins.
 
-[Unreleased]: https://github.com/flxnsee/islet/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/flxnsee/islet/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/flxnsee/islet/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/flxnsee/islet/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/flxnsee/islet/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/flxnsee/islet/compare/v0.3.0...v0.3.1
