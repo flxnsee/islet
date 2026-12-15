@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The Start icon stays at the centre of its circle under the pointer. It
+  used to rise above it.
+
 ## [0.4.2] - 2026-12-15
 
 ### Fixed
