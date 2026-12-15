@@ -39,6 +39,7 @@ use tracing_subscriber::EnvFilter;
 /// Returns an error if the Tauri application cannot be built.
 pub fn run() -> anyhow::Result<()> {
     init_tracing();
+    install_crypto_provider();
     let context = tauri::generate_context!();
     if clean_up::requested(std::env::args_os().skip(1)) {
         clean_up::run(&context.config().identifier);
@@ -156,6 +157,22 @@ pub fn run() -> anyhow::Result<()> {
             }
         });
     Ok(())
+}
+
+/// Gives HTTPS its crypto. reqwest is built without a provider of its
+/// own, and building a client without one panics, which ends Islet. The
+/// updater installs ring before its own requests, but Islet's other
+/// requests may come first, or with update checks off, alone.
+fn install_crypto_provider() {
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        // Fails only if another thread installed one meanwhile, which is
+        // just as good. Ring is deprecated for lacking post-quantum key
+        // exchange, which plain lookups such as these do not need; it is
+        // the provider the updater installs, and aws-lc-rs would add a
+        // large native build.
+        #[allow(deprecated)]
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
 }
 
 fn init_tracing() {
