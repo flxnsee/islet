@@ -17,16 +17,23 @@ use std::time::{Duration, Instant};
 
 use islet_core::media::{
     Artwork, MAX_ARTWORK_BYTES, MediaChange, MediaCommand, MediaControls, MediaSession, MediaState,
-    PlaybackStatus, Track,
+    PlaybackStatus, Track, scaled_artwork_size,
 };
 use windows::Foundation::TypedEventHandler;
+use windows::Graphics::Imaging::{
+    BitmapAlphaMode, BitmapDecoder, BitmapEncoder, BitmapInterpolationMode, BitmapPixelFormat,
+    BitmapTransform, ColorManagementMode, ExifOrientationMode,
+};
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session,
     GlobalSystemMediaTransportControlsSessionManager as SessionManager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as SystemStatus,
 };
-use windows::Storage::Streams::{Buffer, DataReader, InputStreamOptions};
-use windows::core::HSTRING;
+use windows::Storage::Streams::{
+    Buffer, DataReader, IRandomAccessStream, IRandomAccessStreamReference,
+    InMemoryRandomAccessStream, InputStreamOptions,
+};
+use windows::core::{HSTRING, Interface as _};
 
 /// How long to wait for more events after the first one before refreshing.
 const SETTLE: Duration = Duration::from_millis(60);
@@ -386,19 +393,79 @@ fn text(value: windows::core::Result<HSTRING>) -> String {
     value.map(|s| s.to_string_lossy()).unwrap_or_default()
 }
 
-/// Reads the thumbnail into memory. Returns `Ok(None)` if it is too large
-/// or not a supported image.
+/// Reads the thumbnail into memory, scaled down to the size the UI shows
+/// it at. Returns `Ok(None)` if it is too large or not a supported image.
 fn read_artwork(
-    thumbnail: &windows::Storage::Streams::IRandomAccessStreamReference,
+    thumbnail: &IRandomAccessStreamReference,
 ) -> windows::core::Result<Option<Artwork>> {
-    let stream = thumbnail.OpenReadAsync()?.join()?;
+    let stream = open(thumbnail)?;
     let size = stream.Size()?;
-    let Ok(size) = u32::try_from(size) else {
-        return Ok(None);
-    };
-    if size == 0 || size as usize > MAX_ARTWORK_BYTES {
+    if size == 0 || size > MAX_ARTWORK_BYTES as u64 {
         return Ok(None);
     }
+    match scale_down(&stream) {
+        Ok(Some(small)) => return Ok(Artwork::from_bytes(small)),
+        Ok(None) => {}
+        // Not an image the system can decode: send it as it is, and let the
+        // UI try.
+        Err(err) => tracing::debug!(error = %err, "failed to scale album art down"),
+    }
+    // Decoding moved the stream along: read the file from a fresh one.
+    Ok(Artwork::from_bytes(read_all(&open(thumbnail)?)?))
+}
+
+fn open(thumbnail: &IRandomAccessStreamReference) -> windows::core::Result<IRandomAccessStream> {
+    thumbnail.OpenReadAsync()?.join()?.cast()
+}
+
+/// The image in `stream` as a PNG whose shorter side is
+/// [`islet_core::media::ARTWORK_SIDE`], or `None` if it is that small
+/// already.
+fn scale_down(stream: &IRandomAccessStream) -> windows::core::Result<Option<Vec<u8>>> {
+    let decoder = BitmapDecoder::CreateAsync(stream)?.join()?;
+    let Some((width, height)) = scaled_artwork_size(decoder.PixelWidth()?, decoder.PixelHeight()?)
+    else {
+        return Ok(None);
+    };
+    let transform = BitmapTransform::new()?;
+    transform.SetScaledWidth(width)?;
+    transform.SetScaledHeight(height)?;
+    transform.SetInterpolationMode(BitmapInterpolationMode::Fant)?;
+    // The sizes above are before any EXIF rotation, so the pixels must be
+    // too. Album art does not use it.
+    let pixels = decoder
+        .GetPixelDataTransformedAsync(
+            BitmapPixelFormat::Bgra8,
+            BitmapAlphaMode::Straight,
+            &transform,
+            ExifOrientationMode::IgnoreExifOrientation,
+            ColorManagementMode::ColorManageToSRgb,
+        )?
+        .join()?
+        .DetachPixelData()?;
+
+    let output = InMemoryRandomAccessStream::new()?;
+    let encoder = BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId()?, &output)?.join()?;
+    encoder.SetPixelData(
+        BitmapPixelFormat::Bgra8,
+        BitmapAlphaMode::Straight,
+        width,
+        height,
+        96.0,
+        96.0,
+        &pixels,
+    )?;
+    encoder.FlushAsync()?.join()?;
+    output.Seek(0)?;
+    read_all(&output.cast()?).map(Some)
+}
+
+/// Reads the rest of `stream` into memory.
+fn read_all(stream: &IRandomAccessStream) -> windows::core::Result<Vec<u8>> {
+    let remaining = stream.Size()?.saturating_sub(stream.Position()?);
+    // Larger than any art `read_artwork` accepts: read nothing, which no
+    // image is.
+    let size = u32::try_from(remaining).unwrap_or(0);
     let buffer = Buffer::Create(size)?;
     let filled = stream
         .ReadAsync(&buffer, size, InputStreamOptions::None)?
@@ -406,5 +473,74 @@ fn read_artwork(
     let reader = DataReader::FromBuffer(&filled)?;
     let mut bytes = vec![0; reader.UnconsumedBufferLength()? as usize];
     reader.ReadBytes(&mut bytes)?;
-    Ok(Artwork::from_bytes(bytes))
+    Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use islet_core::media::ARTWORK_SIDE;
+    use windows::Storage::Streams::DataWriter;
+
+    /// A 24-bit BMP of `width` by `height` pixels, all one colour.
+    fn bmp(width: u32, height: u32) -> Vec<u8> {
+        let row = (width * 3).next_multiple_of(4);
+        let pixels = row * height;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"BM");
+        bytes.extend_from_slice(&(54 + pixels).to_le_bytes());
+        bytes.extend_from_slice(&[0; 4]);
+        bytes.extend_from_slice(&54_u32.to_le_bytes());
+        bytes.extend_from_slice(&40_u32.to_le_bytes());
+        bytes.extend_from_slice(&width.to_le_bytes());
+        bytes.extend_from_slice(&height.to_le_bytes());
+        bytes.extend_from_slice(&1_u16.to_le_bytes());
+        bytes.extend_from_slice(&24_u16.to_le_bytes());
+        bytes.extend_from_slice(&[0; 24]);
+        for _ in 0..height {
+            for _ in 0..width {
+                bytes.extend_from_slice(&[0x40, 0x80, 0xC0]);
+            }
+            bytes.resize(bytes.len() + (row - width * 3) as usize, 0);
+        }
+        bytes
+    }
+
+    fn stream(bytes: &[u8]) -> IRandomAccessStream {
+        let stream = InMemoryRandomAccessStream::new().unwrap();
+        let writer = DataWriter::CreateDataWriter(&stream).unwrap();
+        writer.WriteBytes(bytes).unwrap();
+        writer.StoreAsync().unwrap().join().unwrap();
+        writer.DetachStream().unwrap();
+        stream.Seek(0).unwrap();
+        stream.cast().unwrap()
+    }
+
+    #[test]
+    fn scales_large_art_down_to_a_png() {
+        let png = scale_down(&stream(&bmp(300, 200))).unwrap().unwrap();
+        assert_eq!(
+            Artwork::from_bytes(png.clone()).unwrap().mime(),
+            "image/png"
+        );
+        let decoder = BitmapDecoder::CreateAsync(&stream(&png))
+            .unwrap()
+            .join()
+            .unwrap();
+        assert_eq!(decoder.PixelWidth().unwrap(), 192);
+        assert_eq!(decoder.PixelHeight().unwrap(), ARTWORK_SIDE);
+    }
+
+    #[test]
+    fn leaves_small_art_alone() {
+        assert_eq!(scale_down(&stream(&bmp(100, 100))).unwrap(), None);
+    }
+
+    #[test]
+    fn reads_the_rest_of_a_stream() {
+        let bytes = bmp(4, 4);
+        let stream = stream(&bytes);
+        assert_eq!(read_all(&stream).unwrap(), bytes);
+        assert_eq!(read_all(&stream).unwrap(), Vec::<u8>::new());
+    }
 }

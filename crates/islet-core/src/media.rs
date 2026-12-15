@@ -16,6 +16,32 @@ use serde::{Deserialize, Serialize};
 /// dozen kilobytes; anything far bigger is not worth sending to the UI.
 pub const MAX_ARTWORK_BYTES: usize = 2 * 1024 * 1024;
 
+/// The shorter side of album art as the UI gets it, in pixels. The largest
+/// place art is shown is 40 logical pixels, so this stays sharp up to a
+/// display scale of 320%. Apps often hand over art of 1000 pixels or more,
+/// which the UI would otherwise keep decoded at full size.
+pub const ARTWORK_SIDE: u32 = 128;
+
+/// The size to scale album art of `width` by `height` pixels down to, so
+/// its shorter side is [`ARTWORK_SIDE`] and its shape is kept. `None` if
+/// it is small enough already, or has no pixels.
+///
+/// The shorter side is what counts because the UI fills a square with the
+/// art and crops the rest.
+#[must_use]
+pub fn scaled_artwork_size(width: u32, height: u32) -> Option<(u32, u32)> {
+    let shorter = width.min(height);
+    if shorter <= ARTWORK_SIDE {
+        return None;
+    }
+    let scale = |side: u32| {
+        let scaled = u64::from(side) * u64::from(ARTWORK_SIDE) / u64::from(shorter);
+        // At most `side`, since `ARTWORK_SIDE < shorter`, so it fits a `u32`.
+        u32::try_from(scaled).unwrap_or(side).max(1)
+    };
+    Some((scale(width), scale(height)))
+}
+
 /// Whether the media is playing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -233,6 +259,28 @@ mod tests {
         assert_eq!(Artwork::from_bytes(b"<svg></svg>".to_vec()), None);
         assert_eq!(Artwork::from_bytes(b"BM".to_vec()), None);
         assert_eq!(Artwork::from_bytes(b"RIFF\0\0\0\0WAVE".to_vec()), None);
+    }
+
+    #[test]
+    fn keeps_small_artwork_as_it_is() {
+        assert_eq!(scaled_artwork_size(0, 0), None);
+        assert_eq!(scaled_artwork_size(64, 64), None);
+        assert_eq!(scaled_artwork_size(ARTWORK_SIDE, ARTWORK_SIDE), None);
+        // The shorter side is small enough, however long the other is.
+        assert_eq!(scaled_artwork_size(1000, ARTWORK_SIDE), None);
+    }
+
+    #[test]
+    fn scales_large_artwork_down_to_its_shorter_side() {
+        assert_eq!(scaled_artwork_size(1200, 1200), Some((128, 128)));
+        assert_eq!(scaled_artwork_size(129, 129), Some((128, 128)));
+        // A wide 16:9 cover keeps its shape.
+        assert_eq!(scaled_artwork_size(1920, 1080), Some((227, 128)));
+        assert_eq!(scaled_artwork_size(300, 600), Some((128, 256)));
+        assert_eq!(
+            scaled_artwork_size(u32::MAX, 200),
+            Some((2_748_779_068, 128))
+        );
     }
 
     #[test]
