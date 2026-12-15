@@ -22,6 +22,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Album art is scaled down to the size the island shows it at before it
+  reaches the UI, so a large cover no longer costs megabytes of memory.
 - The chevron of the hidden icons turns over to point down while they are
   open, and turns back up as they close.
 
