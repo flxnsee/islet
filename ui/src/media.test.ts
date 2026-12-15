@@ -4,6 +4,7 @@ import {
   type MediaPayload,
   type MediaSession,
   NOTHING_PLAYING,
+  positionAt,
 } from "./media";
 
 const SONG: MediaSession = {
@@ -12,6 +13,7 @@ const SONG: MediaSession = {
   album: "Album",
   status: "playing",
   controls: { play: false, pause: true, next: true, previous: true },
+  timeline: null,
 };
 
 function payload(
@@ -68,5 +70,26 @@ describe("applyMediaPayload", () => {
     let state = applyMediaPayload(NOTHING_PLAYING, payload(3, SONG, "data:new"));
     state = applyMediaPayload(state, payload(2, SONG, "data:old"));
     expect(state.artwork).toBe("data:new");
+  });
+});
+
+describe("positionAt", () => {
+  const timeline = { positionMs: 10_000, durationMs: 60_000, updatedAtMs: 1_000_000 };
+
+  it("moves on from the last report while playing", () => {
+    expect(positionAt({ ...SONG, timeline }, 1_002_500)).toBe(12_500);
+  });
+
+  it("stays put while paused", () => {
+    expect(positionAt({ ...SONG, status: "paused", timeline }, 1_002_500)).toBe(10_000);
+  });
+
+  it("never goes back or past the end", () => {
+    expect(positionAt({ ...SONG, timeline }, 999_000)).toBe(10_000);
+    expect(positionAt({ ...SONG, timeline }, 9_000_000)).toBe(60_000);
+  });
+
+  it("is null without a timeline", () => {
+    expect(positionAt(SONG, 1_000_000)).toBeNull();
   });
 });

@@ -28,6 +28,13 @@ export function startDemo(show: (state: NowPlaying) => void): (command: MediaCom
   ];
   let index = 0;
   let playing = true;
+  // Every demo song is 3:20. Where playback was when it last started or
+  // stopped, and when that was, as an app would report it.
+  const duration = 200_000;
+  let position = 0;
+  let since = Date.now();
+  const now = (): number =>
+    playing ? Math.min(position + Date.now() - since, duration) : position;
 
   const render = (): void => {
     const track = tracks[index] ?? tracks[0];
@@ -38,6 +45,7 @@ export function startDemo(show: (state: NowPlaying) => void): (command: MediaCom
         album: "",
         status: playing ? "playing" : "paused",
         controls: { play: !playing, pause: playing, next: true, previous: true },
+        timeline: { positionMs: position, durationMs: duration, updatedAtMs: since },
       },
       artwork: track?.art ?? null,
       revision: 0,
@@ -46,10 +54,13 @@ export function startDemo(show: (state: NowPlaying) => void): (command: MediaCom
   };
 
   const command = (cmd: MediaCommand): void => {
+    position = now();
+    since = Date.now();
     if (cmd === "togglePlayPause" || cmd === "play" || cmd === "pause") {
       playing = cmd === "togglePlayPause" ? !playing : cmd === "play";
     } else {
       index = (index + (cmd === "next" ? 1 : tracks.length - 1)) % tracks.length;
+      position = 0;
     }
     render();
   };

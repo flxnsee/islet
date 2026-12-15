@@ -12,6 +12,11 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde::{Deserialize, Serialize};
 
+/// How far a reported position may differ from where the last one says
+/// playback should be before it counts as a change, such as a seek. Apps
+/// report the position on their own schedule, so small drift is ignored.
+pub const TIMELINE_TOLERANCE_MS: u64 = 750;
+
 /// Largest album art accepted, in bytes. Thumbnails are normally a few
 /// dozen kilobytes; anything far bigger is not worth sending to the UI.
 pub const MAX_ARTWORK_BYTES: usize = 2 * 1024 * 1024;
@@ -111,6 +116,50 @@ fn sniff_image(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// Where playback is in the track, as the media app last reported it.
+///
+/// Apps report the position now and then, not continuously, so the UI
+/// works out the current position from `position_ms` and the time since
+/// `updated_at_ms` while playing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Timeline {
+    /// Where playback was at `updated_at_ms`, in milliseconds from the start.
+    pub position_ms: u64,
+    /// How long the track is, in milliseconds.
+    pub duration_ms: u64,
+    /// When the app reported `position_ms`, in Unix milliseconds.
+    pub updated_at_ms: i64,
+}
+
+impl Timeline {
+    /// Where playback is at `now_ms` (Unix milliseconds): moving on from
+    /// the reported position while `playing`, and never past the end.
+    #[must_use]
+    pub fn position_at(&self, now_ms: i64, playing: bool) -> u64 {
+        let elapsed = if playing {
+            u64::try_from(now_ms.saturating_sub(self.updated_at_ms)).unwrap_or(0)
+        } else {
+            0
+        };
+        self.position_ms
+            .saturating_add(elapsed)
+            .min(self.duration_ms)
+    }
+
+    /// Whether `self` only repeats what `earlier` already says: the same
+    /// track length and, at the time `self` was reported, a position within
+    /// [`TIMELINE_TOLERANCE_MS`] of where `earlier` puts playback.
+    #[must_use]
+    pub fn agrees_with(&self, earlier: &Self, playing: bool) -> bool {
+        self.duration_ms == earlier.duration_ms
+            && self
+                .position_ms
+                .abs_diff(earlier.position_at(self.updated_at_ms, playing))
+                <= TIMELINE_TOLERANCE_MS
+    }
+}
+
 /// A snapshot of the system's current media session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MediaSession {
@@ -118,6 +167,8 @@ pub struct MediaSession {
     pub status: PlaybackStatus,
     pub controls: MediaControls,
     pub artwork: Option<Artwork>,
+    /// Where playback is, or `None` if the app does not say.
+    pub timeline: Option<Timeline>,
 }
 
 impl MediaSession {
@@ -167,9 +218,21 @@ impl MediaState {
     /// the island would look the same as before.
     ///
     /// Sessions that should not be shown (see [`MediaSession::is_showable`])
-    /// count as no session.
+    /// count as no session. A timeline that only confirms the one already
+    /// shown (see [`Timeline::agrees_with`]) is not a change, so apps that
+    /// report the position every second do not wake the UI every second.
     pub fn update(&mut self, snapshot: Option<MediaSession>) -> Option<MediaChange> {
-        let next = snapshot.filter(MediaSession::is_showable);
+        let mut next = snapshot.filter(MediaSession::is_showable);
+        if let (Some(next), Some(current)) = (next.as_mut(), self.current.as_ref()) {
+            let playing = current.status == PlaybackStatus::Playing;
+            if next.status == current.status
+                && next.track == current.track
+                && let (Some(new), Some(old)) = (next.timeline, current.timeline)
+                && new.agrees_with(&old, playing)
+            {
+                next.timeline = Some(old);
+            }
+        }
         if next == self.current {
             return None;
         }
@@ -209,7 +272,17 @@ mod tests {
                 previous: true,
             },
             artwork: None,
+            timeline: None,
         }
+    }
+
+    fn at(mut session: MediaSession, position_ms: u64, updated_at_ms: i64) -> MediaSession {
+        session.timeline = Some(Timeline {
+            position_ms,
+            duration_ms: 200_000,
+            updated_at_ms,
+        });
+        session
     }
 
     fn with_art(mut session: MediaSession, bytes: &[u8]) -> MediaSession {
@@ -328,6 +401,101 @@ mod tests {
             })
         );
         assert_eq!(state.current(), None);
+    }
+
+    #[test]
+    fn works_out_the_position() {
+        let timeline = Timeline {
+            position_ms: 10_000,
+            duration_ms: 200_000,
+            updated_at_ms: 1_000_000,
+        };
+        assert_eq!(timeline.position_at(1_002_500, true), 12_500);
+        assert_eq!(timeline.position_at(1_002_500, false), 10_000);
+        // A clock behind the report never moves playback back.
+        assert_eq!(timeline.position_at(999_000, true), 10_000);
+        assert_eq!(timeline.position_at(2_000_000, true), 200_000);
+    }
+
+    #[test]
+    fn ignores_a_timeline_that_matches_playback() {
+        let mut state = MediaState::default();
+        state.update(Some(at(
+            session("Song", PlaybackStatus::Playing),
+            10_000,
+            0,
+        )));
+        // Reported a second later, a second further on, give or take.
+        let again = at(session("Song", PlaybackStatus::Playing), 11_300, 1_000);
+        assert_eq!(state.update(Some(again)), None);
+        assert_eq!(
+            state
+                .current()
+                .and_then(|s| s.timeline)
+                .map(|t| t.position_ms),
+            Some(10_000)
+        );
+    }
+
+    #[test]
+    fn reports_a_seek() {
+        let mut state = MediaState::default();
+        state.update(Some(at(
+            session("Song", PlaybackStatus::Playing),
+            10_000,
+            0,
+        )));
+        let seek = at(session("Song", PlaybackStatus::Playing), 90_000, 1_000);
+        let change = state.update(Some(seek)).expect("seeked");
+        assert_eq!(
+            change
+                .session
+                .and_then(|s| s.timeline)
+                .map(|t| t.position_ms),
+            Some(90_000)
+        );
+    }
+
+    #[test]
+    fn paused_playback_does_not_move_on() {
+        let mut state = MediaState::default();
+        state.update(Some(at(session("Song", PlaybackStatus::Paused), 10_000, 0)));
+        let same = at(session("Song", PlaybackStatus::Paused), 10_000, 60_000);
+        assert_eq!(state.update(Some(same)), None);
+        let moved = at(session("Song", PlaybackStatus::Paused), 70_000, 60_000);
+        assert!(state.update(Some(moved)).is_some());
+    }
+
+    #[test]
+    fn pausing_reports_the_timeline() {
+        let mut state = MediaState::default();
+        state.update(Some(at(
+            session("Song", PlaybackStatus::Playing),
+            10_000,
+            0,
+        )));
+        let paused = at(session("Song", PlaybackStatus::Paused), 15_000, 5_000);
+        let change = state.update(Some(paused)).expect("paused");
+        assert_eq!(
+            change
+                .session
+                .and_then(|s| s.timeline)
+                .map(|t| t.position_ms),
+            Some(15_000)
+        );
+    }
+
+    #[test]
+    fn serializes_the_timeline() {
+        let timeline = Timeline {
+            position_ms: 1,
+            duration_ms: 2,
+            updated_at_ms: 3,
+        };
+        assert_eq!(
+            serde_json::to_value(timeline).expect("serialize"),
+            serde_json::json!({"positionMs": 1, "durationMs": 2, "updatedAtMs": 3})
+        );
     }
 
     #[test]

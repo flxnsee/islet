@@ -239,6 +239,7 @@ export function startIsland(options: IslandOptions): Island {
         album: "",
         status: playing ? "playing" : "paused",
         controls: { play: !playing, pause: playing, next: true, previous: true },
+        timeline: null,
       },
       artwork: null,
       revision: 0,

@@ -9,7 +9,7 @@
 use std::sync::{Mutex, PoisonError};
 
 use islet_core::media::{
-    Artwork, MediaChange, MediaCommand, MediaControls, MediaSession, PlaybackStatus,
+    Artwork, MediaChange, MediaCommand, MediaControls, MediaSession, PlaybackStatus, Timeline,
 };
 use islet_windows::media::MediaWatcher;
 use serde::Serialize;
@@ -42,6 +42,8 @@ struct SessionView {
     album: String,
     status: PlaybackStatus,
     controls: MediaControls,
+    /// Where playback is, or `None` if the app does not say.
+    timeline: Option<Timeline>,
 }
 
 impl MediaPayload {
@@ -61,6 +63,7 @@ impl MediaPayload {
                 album: s.track.album.clone(),
                 status: s.status,
                 controls: s.controls,
+                timeline: s.timeline,
             }),
             artwork_changed,
             artwork,
