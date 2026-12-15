@@ -1,23 +1,25 @@
 import { button, element } from "./dom";
 import type { Dropdown } from "./dropdown";
+import { icon } from "./icons";
 import type { LyricsPayload } from "./lyrics";
 import type { MediaSession } from "./media";
 
 /** The dropdown key of the lyrics panel. */
 export const LYRICS_PANEL = "lyrics";
 
-/** How much one press of Earlier or Later moves the lyrics. */
-export const OFFSET_STEP_MS = 500;
-
 /** How long the panel leaves the list alone after the user scrolls it. */
-const MANUAL_SCROLL_MS = 4000;
+const MANUAL_SCROLL_MS = 3000;
+
+/** How many lines away from the one sung the lines stop fading further. */
+const FADE_LINES = 4;
 
 /** What the panel shows. */
 export interface LyricsPanelState {
   payload: LyricsPayload;
   /** The song shown in the island. */
   session: MediaSession | null;
-  offsetMs: number;
+  /** The song's album art, as a data URL, or `null`. */
+  artwork: string | null;
   pillHidden: boolean;
   /** The line sung, -1 before the first, or -2 for none. */
   sung: number;
@@ -27,33 +29,26 @@ export interface LyricsPanelOptions {
   dropdown: Dropdown;
   /** Plays the song from `positionMs`. */
   onSeek: (positionMs: number) => void;
-  /** Moves the lyrics of the song to `offsetMs`. */
-  onOffset: (offsetMs: number) => void;
   /** Hides or shows the lyrics beside the island. */
   onPill: (hidden: boolean) => void;
 }
 
-/** The offset as the panel writes it, such as "+0.5 s" or "In time". */
-export function offsetLabel(ms: number): string {
-  if (ms === 0) {
-    return "In time";
-  }
-  const seconds = (Math.abs(ms) / 1000).toFixed(1);
-  return `${ms > 0 ? "+" : "−"}${seconds} s`;
-}
-
 /**
  * All the lyrics of the song playing, in a dropdown under the song's
- * capsule or the lyrics beside the island. The line being sung stands out
- * and stays in view; a click on a line plays the song from there, if the
- * player allows it. Earlier and Later move lyrics that run out of time.
+ * capsule or the lyrics beside the island, washed with the song's colour.
+ *
+ * The line sung is clear and full size; the others fade and soften the
+ * further they are from it, and every change glides. The line sung stays in
+ * the middle unless the user scrolls, which brings all the lines into
+ * focus for a moment. A click on a line plays the song from there, if the
+ * player allows it.
  */
 export class LyricsPanel {
   private readonly options: LyricsPanelOptions;
   private state: LyricsPanelState | null = null;
   private list: HTMLElement | null = null;
   private lines: HTMLElement[] = [];
-  private scrolledAt = -Infinity;
+  private browseTimer = 0;
 
   constructor(options: LyricsPanelOptions) {
     this.options = options;
@@ -94,79 +89,96 @@ export class LyricsPanel {
     const state = this.state;
     this.list = null;
     this.lines = [];
+    window.clearTimeout(this.browseTimer);
     if (state === null) {
       return;
     }
-    const { payload, session, offsetMs, pillHidden } = state;
-    const head = element("div", "lyr-head", el);
-    element("b", "", head).textContent = session?.title ?? payload.title;
-    element("span", "", head).textContent = session?.artist ?? payload.artist;
-
+    const { payload, session, artwork, pillHidden } = state;
     const ours =
       session !== null && payload.title === session.title && payload.artist === session.artist;
     const lyrics = ours ? payload.lyrics : null;
+
+    const head = element("div", "lyr-head", el);
+    const art = element("div", "lyr-art", head);
+    if (artwork !== null) {
+      const img = element("img", "", art);
+      img.alt = "";
+      img.src = artwork;
+    }
+    const names = element("div", "lyr-names", head);
+    element("b", "", names).textContent = session?.title ?? payload.title;
+    element("span", "", names).textContent = session?.artist ?? payload.artist;
+    if (lyrics?.kind === "synced") {
+      const pill = button("lyr-pill", head);
+      pill.innerHTML = icon("lyrics");
+      pill.setAttribute("aria-pressed", String(!pillHidden));
+      pill.setAttribute("aria-label", pillHidden ? "Show beside the island" : "Hide beside the island");
+      pill.title = pillHidden ? "Show beside the island" : "Hide beside the island";
+      pill.addEventListener("click", () => this.options.onPill(!pillHidden));
+    }
+
     if (lyrics?.kind === "synced") {
       const canSeek = session?.controls.seek === true;
-      const list = element("div", "lyr-lines", el);
+      const list = element("div", "lyr-lines synced", el);
       list.classList.toggle("can-seek", canSeek);
-      const touched = (): void => {
-        this.scrolledAt = performance.now();
+      // Scrolling by hand brings every line into focus for a moment, and
+      // the list stays where it was put.
+      const browse = (): void => {
+        list.classList.add("browsing");
+        window.clearTimeout(this.browseTimer);
+        this.browseTimer = window.setTimeout(() => {
+          list.classList.remove("browsing");
+          this.follow(true);
+        }, MANUAL_SCROLL_MS);
       };
-      list.addEventListener("wheel", touched, { passive: true });
-      list.addEventListener("pointerdown", touched);
+      list.addEventListener("wheel", browse, { passive: true });
+      list.addEventListener("pointerdown", (event) => {
+        if (event.target === list) {
+          browse();
+        }
+      });
       this.lines = lyrics.lines.map(({ atMs, text }) => {
         const line = button("lyr-line", list);
         line.textContent = text === "" ? "♪" : text;
         line.classList.toggle("rest", text === "");
         line.disabled = !canSeek;
         line.addEventListener("click", () => {
-          this.scrolledAt = -Infinity;
-          this.options.onSeek(Math.max(0, atMs + offsetMs));
+          window.clearTimeout(this.browseTimer);
+          list.classList.remove("browsing");
+          this.options.onSeek(atMs);
         });
         return line;
       });
       this.list = list;
-
-      const tools = element("div", "lyr-tools", el);
-      const step = (label: string, by: number): void => {
-        const press = button("lyr-step", tools);
-        press.textContent = label;
-        press.addEventListener("click", () => this.options.onOffset(offsetMs + by));
-      };
-      step("Earlier", -OFFSET_STEP_MS);
-      const shown = element("span", "lyr-offset", tools);
-      shown.textContent = offsetLabel(offsetMs);
-      step("Later", OFFSET_STEP_MS);
-      const pill = button("lyr-pill", tools);
-      pill.textContent = "Beside the island";
-      pill.setAttribute("aria-pressed", String(!pillHidden));
-      pill.addEventListener("click", () => this.options.onPill(!pillHidden));
     } else if (lyrics?.kind === "plain") {
       const list = element("div", "lyr-lines plain", el);
       for (const text of lyrics.text.split("\n")) {
         const line = element("div", text.trim() === "" ? "lyr-gap" : "lyr-line", list);
         line.textContent = text;
       }
-      element("div", "lyr-note", el).textContent = "These lyrics are not timed.";
     } else {
-      element("div", "empty", el).textContent = emptyText(ours ? payload.status : "looking", lyrics);
+      element("div", "lyr-empty", el).textContent = emptyText(
+        ours ? payload.status : "looking",
+        lyrics,
+      );
     }
-    element("div", "lyr-src", el).textContent = "Lyrics from lrclib.net";
   }
 
-  /** Marks the line sung, and brings it to the middle of the list. */
+  /**
+   * Marks how far each line is from the one sung, which sets how faded
+   * and soft it is, and brings the line sung to the middle of the list.
+   */
   private follow(smooth: boolean): void {
     const sung = this.state?.sung ?? -2;
+    const from = Math.max(sung, 0);
     this.lines.forEach((line, i) => {
+      const away = sung < 0 ? FADE_LINES : Math.min(Math.abs(i - from), FADE_LINES);
+      line.style.setProperty("--away", String(away));
       line.classList.toggle("now", i === sung);
-      line.classList.toggle("past", i < sung);
     });
     const list = this.list;
-    const current = this.lines[sung];
-    if (list === null || current === undefined) {
-      return;
-    }
-    if (performance.now() - this.scrolledAt < MANUAL_SCROLL_MS) {
+    const current = this.lines[from];
+    if (list === null || current === undefined || list.classList.contains("browsing")) {
       return;
     }
     const top = current.offsetTop - (list.clientHeight - current.offsetHeight) / 2;
@@ -192,13 +204,13 @@ function emptyText(status: LyricsPayload["status"], lyrics: LyricsPayload["lyric
 
 /** What the panel's content depends on, apart from the line sung. */
 function signature(state: LyricsPanelState): string {
-  const { payload, session, offsetMs, pillHidden } = state;
+  const { payload, session, artwork, pillHidden } = state;
   return JSON.stringify([
     payload.revision,
     session?.title,
     session?.artist,
     session?.controls.seek,
-    offsetMs,
+    artwork?.length,
     pillHidden,
   ]);
 }

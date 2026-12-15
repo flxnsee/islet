@@ -41,8 +41,6 @@ export class LyricsView {
   private lines: LyricLine[] | null = null;
   private session: MediaSession | null = null;
   private hiddenByUser: boolean;
-  /** How much later than the lyrics say the lines come, in milliseconds. */
-  private offsetMs = 0;
   /** The line sung, -1 before the first, or -2 for no lyrics. */
   private sung = -2;
   /** The line the pill shows, or -1 for the rest mark. */
@@ -119,14 +117,6 @@ export class LyricsView {
     return this.sung;
   }
 
-  /** Lines come `ms` later than the lyrics say, or earlier if negative. */
-  setOffset(ms: number): void {
-    if (ms !== this.offsetMs) {
-      this.offsetMs = ms;
-      this.sync();
-    }
-  }
-
   /** Hides or shows them, and remembers it. */
   setHidden(hidden: boolean): void {
     this.hiddenByUser = hidden;
@@ -181,7 +171,7 @@ export class LyricsView {
       return;
     }
 
-    const at = position - this.offsetMs + LEAD_MS;
+    const at = position + LEAD_MS;
     const index = lineAt(lines, at);
     this.tell(index);
     const text = lines[index]?.text ?? "";

@@ -16,9 +16,9 @@ project uses [Semantic Versioning](https://semver.org/).
 - Song lyrics, behind a setting that is off at first. Islet looks up the
   song playing on lrclib.net and shows the line being sung in a small
   pill beside the island. A click on the pill, or the lyrics button in the
-  song's capsule, opens all the lyrics: a click on a line plays the song
-  from there, and Earlier and Later move lyrics that are out of time,
-  remembered for each song.
+  song's capsule, opens all the lyrics, washed with the song's colour: the
+  line sung stays in focus, and a click on a line plays the song from
+  there.
 
 ### Changed
 

@@ -29,10 +29,7 @@ import {
   type LyricsPayload,
   NO_LYRICS,
   applyLyricsPayload,
-  offsetKey,
-  readOffsets,
   syncedLines,
-  withOffset,
   watchLyrics,
 } from "./lyrics";
 import { LYRICS_PANEL, LyricsPanel, type LyricsPanelState } from "./lyricsPanel";
@@ -101,8 +98,6 @@ const LINE_MARGIN = { x: 4, top: 3, bottom: 6 };
 /** Room for a dropdown's shadow. */
 const DROP_MARGIN = { x: 6, top: 3, bottom: 10 };
 
-/** Where each song's lyrics offset is kept. */
-const OFFSETS_KEY = "islet.lyrics.offsets";
 const LINE_RADIUS = 22;
 const DROP_RADIUS = 16;
 const TIP_RADIUS = 8;
@@ -158,10 +153,11 @@ if (
   let loadInstalled: () => Promise<InstalledApp[]> = loadInstalledApps;
   const calls = systemCalls();
 
-  // Only what is drawn catches the mouse: the line, an open dropdown and
-  // the tooltip, each with room for its shadow.
-  const lineShape = (): HitShape => {
-    const shape = withMargin(layoutRect(line), LINE_RADIUS, LINE_MARGIN);
+  // Only what is drawn catches the mouse: the line and the lyrics beside
+  // it, an open dropdown and the tooltip, each with room for its shadow.
+  // The window draws nothing else, so whatever is left out is not seen.
+  const lineShape = (el: HTMLElement): HitShape => {
+    const shape = withMargin(layoutRect(el), LINE_RADIUS, LINE_MARGIN);
     if (!tuck.covered) {
       // Sliding back from the edge: the area reaches up to the line until
       // it is home, so none of it is cut off on the way.
@@ -192,11 +188,11 @@ if (
           () => lyricsPanel.toggle(lyricPill, lyricsPanelState()),
         );
   const shapes = (): HitShape[] => {
-    const list = [lineShape()];
+    const list = [lineShape(line)];
+    // The lyrics sit in the same row, and slide away with the line.
     const lyricBox = lyricsView?.bounds ?? null;
-    // Tucked away, the lyrics go up with the line and out of sight.
-    if (lyricBox !== null && !tuck.covered) {
-      list.push(withMargin(layoutRect(lyricBox), LINE_RADIUS, LINE_MARGIN));
+    if (lyricBox !== null) {
+      list.push(lineShape(lyricBox));
     }
     const open = dropdown.element;
     if (open !== null) {
@@ -230,6 +226,11 @@ if (
   };
   onMotionFrame(follow);
   new ResizeObserver(follow).observe(line);
+  // The lyrics spring to each line's width, and the window draws them as
+  // they grow.
+  if (lyricPill !== null) {
+    new ResizeObserver(follow).observe(lyricPill);
+  }
 
   const icons = new IconCache((app) => loadIcon(app));
   const apps = new AppsView(row, {
@@ -275,15 +276,6 @@ if (
   const lyricsPanel = new LyricsPanel({
     dropdown,
     onSeek: (positionMs) => onMediaCommand({ seek: { positionMs } }),
-    onOffset: (offsetMs) => {
-      const session = mediaState?.session;
-      if (session !== undefined && session !== null) {
-        const key = offsetKey(session.title, session.artist);
-        const next = withOffset(readOffsets(localStorage.getItem(OFFSETS_KEY)), key, offsetMs);
-        localStorage.setItem(OFFSETS_KEY, JSON.stringify(next));
-        renderLyrics();
-      }
-    },
     onPill: (hidden) => {
       lyricsView?.setHidden(hidden);
       renderLyrics();
@@ -293,6 +285,17 @@ if (
     mediaSlot,
     (command) => onMediaCommand(command),
     () => lyricsPanel.toggle(mediaSlot, lyricsPanelState()),
+    // The lyrics take the song's colour, as its capsule does.
+    (hue) => {
+      const root = document.documentElement.style;
+      if (hue === null) {
+        root.removeProperty("--song-p");
+        root.removeProperty("--song-pi");
+      } else {
+        root.setProperty("--song-p", `oklch(0.88 0.08 ${hue})`);
+        root.setProperty("--song-pi", `oklch(0.47 0.11 ${hue})`);
+      }
+    },
   );
   const timerView = new TimerActivityView(timerSlot, (command) => onTimerCommand(command));
   // The status marks, in the taskbar's order.
@@ -386,21 +389,12 @@ if (
   /** The song the lyrics are for: the one shown, while the setting is on. */
   const lyricsSession = (): MediaSession | null =>
     shows("media") && settings.lyrics.find ? (mediaState?.session ?? null) : null;
-  /** How much later than the lyrics say the song shown sings each line. */
-  const lyricsOffset = (session: MediaSession | null): number => {
-    if (session === null) {
-      return 0;
-    }
-    const key = offsetKey(session.title, session.artist);
-    const offsets = readOffsets(localStorage.getItem(OFFSETS_KEY));
-    return offsets.find(([k]) => k === key)?.[1] ?? 0;
-  };
   const lyricsPanelState = (): LyricsPanelState => {
     const session = lyricsSession();
     return {
       payload: lyricsPayload,
       session,
-      offsetMs: lyricsOffset(session),
+      artwork: session === null ? null : (mediaState?.artwork ?? null),
       pillHidden: lyricsView?.hidden ?? true,
       sung: lyricsView?.lineSung ?? -2,
     };
@@ -408,7 +402,6 @@ if (
   /** The lyrics follow the song shown, while the setting is on. */
   const renderLyrics = (): void => {
     const session = lyricsSession();
-    lyricsView?.setOffset(lyricsOffset(session));
     lyricsView?.setLines(syncedLines(lyricsPayload, session));
     lyricsView?.setSession(session);
     nowPlaying.setLyrics(session !== null);

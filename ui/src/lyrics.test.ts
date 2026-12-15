@@ -3,12 +3,8 @@ import {
   applyLyricsPayload,
   type LyricsPayload,
   lineAt,
-  MAX_OFFSET_MS,
   NO_LYRICS,
-  offsetKey,
-  readOffsets,
   syncedLines,
-  withOffset,
 } from "./lyrics";
 import type { MediaSession } from "./media";
 
@@ -71,34 +67,5 @@ describe("applyLyricsPayload", () => {
     const first = applyLyricsPayload(NO_LYRICS, found(2));
     expect(first.revision).toBe(2);
     expect(applyLyricsPayload(first, found(1, "Old song"))).toBe(first);
-  });
-});
-
-describe("offsets", () => {
-  it("keeps the latest offset of each song", () => {
-    let offsets = withOffset([], "a", 500);
-    offsets = withOffset(offsets, "b", -1_000);
-    offsets = withOffset(offsets, "a", 1_000);
-    expect(offsets).toEqual([
-      ["b", -1_000],
-      ["a", 1_000],
-    ]);
-  });
-
-  it("forgets a song set back to zero, and limits how far", () => {
-    expect(withOffset([["a", 500]], "a", 0)).toEqual([]);
-    expect(withOffset([], "a", 60_000)).toEqual([["a", MAX_OFFSET_MS]]);
-  });
-
-  it("names a song the same however it is written", () => {
-    expect(offsetKey(" Song ", "ARTIST")).toBe(offsetKey("song", "artist"));
-    expect(offsetKey("a", "bc")).not.toBe(offsetKey("ab", "c"));
-  });
-
-  it("reads back only what it wrote", () => {
-    expect(readOffsets(JSON.stringify([["a", 500]]))).toEqual([["a", 500]]);
-    expect(readOffsets("not json")).toEqual([]);
-    expect(readOffsets(null)).toEqual([]);
-    expect(readOffsets(JSON.stringify([["a", "x"], 3, ["b", 1]]))).toEqual([["b", 1]]);
   });
 });
