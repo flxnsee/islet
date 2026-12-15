@@ -8,9 +8,21 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Winter has a candy cane beside the clock, as the other seasons have a
+  leaf, a pumpkin or daisies.
 - The now-playing capsule takes the colour of the album art and fades to
   the next song's colour when the song changes. Art that is all but grey
   keeps the usual peach.
+
+### Changed
+
+- The chevron of the hidden icons turns over to point down while they are
+  open, and turns back up as they close.
+
+### Fixed
+
+- The Start icon stays at the centre of its circle under the pointer. It
+  used to rise above it.
 
 ## [0.4.2] - 2026-12-15
 

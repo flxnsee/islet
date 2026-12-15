@@ -24,6 +24,21 @@
   background-repeat: repeat-x;
 }
 
+/* A candy cane beside the clock. The settings preview draws .hand in place
+   of .clock, so it gets the cane too. */
+.clock { gap: 5px; padding-left: 8px; }
+.hand { position: relative; }
+.hand::before { position: absolute; right: 40px; top: 50%; translate: 0 -50%; }
+
+.clock::before,
+.hand::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  background: url(assets/candy-cane.svg) center / contain no-repeat;
+}
+
 /* The lights, above the icons. Every other bulb is in the second layer,
    so the two can take turns. */
 .line::before,

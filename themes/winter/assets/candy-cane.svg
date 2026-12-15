@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- One stroke drawn three times: a red rim, the white sugar, then red
+       stripes cut from the same line by a dash pattern. -->
+  <g fill="none" transform="rotate(-14 12 12)">
+    <path d="M8.5 20.5V8a3.5 3.5 0 0 1 7 0v2" stroke="#a8324a" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M8.5 20.5V8a3.5 3.5 0 0 1 7 0v2" stroke="#fdfcfb" stroke-width="3" stroke-linecap="round"/>
+    <path d="M8.5 20.5V8a3.5 3.5 0 0 1 7 0v2" stroke="#e5485f" stroke-width="3" stroke-dasharray="1.5 1.7" stroke-dashoffset="0.6"/>
+    <path d="M7.9 19V8.2a4 4 0 0 1 1.4-3" stroke="#fff" stroke-width=".7" stroke-linecap="round" opacity=".7"/>
+  </g>
+</svg>
