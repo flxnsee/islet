@@ -10,6 +10,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - Winter has a candy cane beside the clock, as the other seasons have a
   leaf, a pumpkin or daisies.
+- The now-playing capsule takes the colour of the album art and fades to
+  the next song's colour when the song changes. Art that is all but grey
+  keeps the usual peach.
 
 ### Changed
 
