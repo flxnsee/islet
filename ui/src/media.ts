@@ -3,13 +3,34 @@ import { listen } from "@tauri-apps/api/event";
 
 export type PlaybackStatus = "playing" | "paused" | "stopped";
 
-export type MediaCommand = "play" | "pause" | "togglePlayPause" | "next" | "previous";
+export type MediaCommand =
+  | "play"
+  | "pause"
+  | "togglePlayPause"
+  | "next"
+  | "previous"
+  /** Plays from `positionMs` into the track. */
+  | { seek: { positionMs: number } };
 
 export interface MediaControls {
   play: boolean;
   pause: boolean;
   next: boolean;
   previous: boolean;
+  /** Whether the app lets Islet move playback within the track. */
+  seek: boolean;
+}
+
+/**
+ * Where playback is, as the media app last reported it. Apps report now
+ * and then, so the current position is worked out with {@link positionAt}.
+ */
+export interface MediaTimeline {
+  /** Where playback was at `updatedAtMs`, in milliseconds from the start. */
+  positionMs: number;
+  durationMs: number;
+  /** When the app reported `positionMs`, in Unix milliseconds. */
+  updatedAtMs: number;
 }
 
 export interface MediaSession {
@@ -18,6 +39,22 @@ export interface MediaSession {
   album: string;
   status: PlaybackStatus;
   controls: MediaControls;
+  /** `null` if the app does not say where playback is. */
+  timeline: MediaTimeline | null;
+}
+
+/**
+ * Where playback is at `nowMs`, in milliseconds, or `null` if the app does
+ * not say. It moves on from the last report only while playing, and never
+ * past the end of the track.
+ */
+export function positionAt(session: MediaSession, nowMs: number = Date.now()): number | null {
+  const timeline = session.timeline;
+  if (timeline === null) {
+    return null;
+  }
+  const elapsed = session.status === "playing" ? Math.max(0, nowMs - timeline.updatedAtMs) : 0;
+  return Math.min(timeline.positionMs + elapsed, timeline.durationMs);
 }
 
 /** What Rust sends, as a `media-changed` event or from `media_state`. */

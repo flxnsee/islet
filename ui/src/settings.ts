@@ -32,6 +32,8 @@ export interface Settings {
   launcher: { shortcut: boolean };
   /** Whether Islet looks for a newer version by itself. */
   updates: { check: boolean };
+  /** Whether Islet looks up song lyrics on lrclib.net. */
+  lyrics: { find: boolean };
 }
 
 /** One change made in the settings window. */
@@ -43,7 +45,8 @@ export type SettingsChange =
   | { type: "hideInFullscreen"; on: boolean }
   | { type: "show"; item: ShowItem; on: boolean }
   | { type: "shortcut"; on: boolean }
-  | { type: "checkUpdates"; on: boolean };
+  | { type: "checkUpdates"; on: boolean }
+  | { type: "lyrics"; on: boolean };
 
 export interface SettingsPayload {
   revision: number;
@@ -67,6 +70,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   launcher: { shortcut: true },
   updates: { check: true },
+  lyrics: { find: false },
 };
 
 /** `settings` with `change` made, as Rust will make it. */
@@ -88,6 +92,8 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, launcher: { shortcut: change.on } };
     case "checkUpdates":
       return { ...settings, updates: { check: change.on } };
+    case "lyrics":
+      return { ...settings, lyrics: { find: change.on } };
   }
 }
 

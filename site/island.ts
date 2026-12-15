@@ -238,7 +238,8 @@ export function startIsland(options: IslandOptions): Island {
         artist,
         album: "",
         status: playing ? "playing" : "paused",
-        controls: { play: !playing, pause: playing, next: true, previous: true },
+        controls: { play: !playing, pause: playing, next: true, previous: true, seek: false },
+        timeline: null,
       },
       artwork: null,
       revision: 0,
@@ -250,6 +251,9 @@ export function startIsland(options: IslandOptions): Island {
   }
 
   function mediaCommand(command: MediaCommand): void {
+    if (typeof command === "object") {
+      return;
+    }
     if (command === "next" || command === "previous") {
       song = (song + (command === "next" ? 1 : SONGS.length - 1)) % SONGS.length;
       playing = true;

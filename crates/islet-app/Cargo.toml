@@ -24,6 +24,7 @@ islet-core.workspace = true
 islet-themes.workspace = true
 islet-windows.workspace = true
 reqwest.workspace = true
+rustls.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -167,6 +167,9 @@ fn take_effect(app: &AppHandle, before: &Settings, after: &Settings) {
     if before.island.hide_in_fullscreen != after.island.hide_in_fullscreen {
         crate::fullscreen::refresh(app);
     }
+    if before.lyrics != after.lyrics {
+        crate::lyrics::set_enabled(app, after.lyrics.find);
+    }
 }
 
 #[cfg(test)]

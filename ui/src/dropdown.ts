@@ -237,6 +237,19 @@ export class Dropdown {
     };
   }
 
+  /**
+   * Keeps an open dropdown under its item while the line moves, such as
+   * when the line shrinks back after growing, so it never hangs where the
+   * item used to be.
+   */
+  follow(): void {
+    const anchor = this.anchor;
+    // An item on its way out of the line has no place to follow.
+    if (this.current !== null && anchor?.isConnected === true && anchor.offsetWidth > 0) {
+      this.place();
+    }
+  }
+
   /** Closes after a moment, for when the pointer is outside the island. */
   private closeAfterLeaving(): void {
     if (this.current !== null && this.options.stayOnLeave !== true) {

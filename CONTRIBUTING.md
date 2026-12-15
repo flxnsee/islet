@@ -103,6 +103,7 @@ ui/               frontend (the line, capsules, settings)
 site/             the website, with the real island from ui/
 themes/           built-in themes
 docs/             contributor documentation
+scripts/          tools for contributors, such as measuring memory
 .github/          CI, issue templates and automation
 ```
 
@@ -173,7 +174,8 @@ recording in the pull request are very welcome for anything visual.
 - Platform-independent logic goes in `islet-core` so it can be unit tested
   anywhere. Windows API calls go in `islet-windows`.
 - Keep idle CPU near zero and memory small. Prefer events from Windows over
-  polling.
+  polling. For a change meant to save memory, measure before and after with
+  `scripts/memory.ps1`, as [docs/memory.md](docs/memory.md) describes.
 - Never inject into or hook other processes. Use only standard window flags
   and documented Windows APIs, so Islet stays safe next to games and
   anti-cheat software.

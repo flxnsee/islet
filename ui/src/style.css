@@ -352,6 +352,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .cbtn:disabled { opacity: 0.35; }
 .cbtn:disabled:hover { background: none; }
 .cbtn[hidden] { display: none; }
+
 .cbtn .i { width: 15px; height: 15px; transition: transform var(--pop-ms) var(--pop); }
 .cbtn:active .i { transform: scale(0.8); transition-duration: 0.1s; }
 
@@ -402,6 +403,167 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .media.playing .bars i:nth-child(2) { animation-duration: 0.8s; animation-delay: -0.4s; }
 .media.playing .bars i:nth-child(3) { animation-duration: 1.3s; animation-delay: -0.7s; }
 @keyframes bar { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+
+/* ---------- Lyrics ---------- */
+
+/* The song's colour, as its capsule has it: set from the album art, or the
+   capsules' own peach. Everything else comes from the theme. */
+:root { --song-p: #ffdcd2; --song-pi: #a3503d; --song-wash: 34%; }
+@media (prefers-color-scheme: dark) {
+  :root { --song-wash: 16%; }
+}
+
+/* A pill of its own beside the line, placed by script. It buds out of the
+   line's end, springs to the width of each line, and lets a long one
+   scroll under soft edges. A click opens all the lyrics. */
+.lyric {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  align-items: center;
+  height: 44px;
+  padding: 0 16px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: color-mix(in oklab, var(--song-p) var(--song-wash), var(--surface));
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-18px) scale(0.55);
+  transform-origin: left center;
+  transition:
+    opacity 0.22s ease,
+    transform var(--pop-ms) var(--pop),
+    width var(--soft-ms) var(--soft),
+    background-color 0.6s ease;
+}
+
+.lyric[hidden] { display: none; }
+.lyric:not(.shown) { pointer-events: none; }
+.lyric.at-left { transform: translateX(18px) scale(0.55); transform-origin: right center; }
+.lyric.shown { opacity: 1; transform: none; }
+.lyric.shown:hover { background: color-mix(in oklab, var(--song-p) calc(var(--song-wash) + 14%), var(--surface)); }
+.lyric.shown:active { transform: scale(0.97); transition-duration: 0.1s; }
+
+.lyric.overflows {
+  mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+}
+
+.lyric-text { grid-area: 1 / 1; justify-self: start; }
+
+/* All the lyrics, in a dropdown washed with the song's colour. The line
+   sung is clear and full size; the others fade and soften with how far
+   away they are, and every change glides. */
+.drop:has(> .lyr-head) {
+  width: 340px;
+  padding: 8px;
+  white-space: normal;
+  background:
+    radial-gradient(120% 70% at 0% 0%, color-mix(in oklab, var(--song-p) calc(var(--song-wash) + 20%), transparent), transparent 70%),
+    linear-gradient(color-mix(in oklab, var(--song-p) var(--song-wash), var(--surface)), var(--surface) 75%);
+}
+.drop.on:has(> .lyr-head) { display: flex; flex-direction: column; overflow: hidden; }
+.drop:has(> .lyr-head) > :not(.lyr-lines) { flex: none; }
+
+.lyr-head { display: flex; align-items: center; gap: 10px; padding: 4px 4px 6px; }
+
+.lyr-art {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(140deg, #ffd0b5, #f6a6b8 55%, #c9b6f2);
+  box-shadow: 0 2px 8px -2px color-mix(in oklab, var(--song-pi) 45%, transparent);
+}
+.lyr-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.lyr-names { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.lyr-names b, .lyr-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lyr-names b { font-size: 13px; font-weight: 650; }
+.lyr-names span { font-size: 12px; color: var(--ink-2); }
+
+.lyr-pill {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-2);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.lyr-pill:hover { background: color-mix(in oklab, currentColor 12%, transparent); }
+.lyr-pill[aria-pressed="true"] {
+  color: var(--ink);
+  background: color-mix(in oklab, var(--song-p) calc(var(--song-wash) + 30%), var(--surface));
+}
+.lyr-pill .i { width: 15px; height: 15px; transition: transform var(--pop-ms) var(--pop); }
+.lyr-pill:active .i { transform: scale(0.8); transition-duration: 0.1s; }
+
+.lyr-lines {
+  position: relative;
+  min-height: 0;
+  max-height: 300px;
+  margin: 0 -8px -8px;
+  padding: 40px 8px 60px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 44px, #000 calc(100% - 56px), transparent);
+}
+
+.lyr-line {
+  --away: 4;
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-align: left;
+  color: var(--ink);
+  transform-origin: left center;
+}
+
+.synced .lyr-line {
+  opacity: calc(1 - var(--away) * 0.17);
+  filter: blur(calc(var(--away) * 0.45px));
+  transform: scale(0.95);
+  transition:
+    opacity 0.7s var(--soft),
+    filter 0.7s var(--soft),
+    transform 0.7s var(--soft),
+    text-shadow 0.7s var(--soft),
+    background-color 0.2s ease;
+}
+
+.synced .lyr-line.now {
+  transform: none;
+  text-shadow: 0 0 18px color-mix(in oklab, var(--song-p) 70%, transparent);
+}
+
+.lyr-line.rest { letter-spacing: 0.3em; }
+
+/* Scrolling by hand brings every line into focus for a moment, so they
+   can be read and picked. */
+.synced.browsing .lyr-line { opacity: max(0.6, calc(1 - var(--away) * 0.17)); filter: none; }
+
+.can-seek .lyr-line:hover {
+  opacity: 1;
+  filter: none;
+  background: color-mix(in oklab, var(--song-p) calc(var(--song-wash) + 10%), transparent);
+}
+.can-seek .lyr-line:active { transform: scale(0.97); transition-duration: 0.1s; }
+
+.plain .lyr-line { font-size: 14px; font-weight: 600; padding: 2px 10px; }
+.lyr-gap { height: 12px; }
+
+.lyr-empty { padding: 18px 12px 22px; text-align: center; font-size: 13px; color: var(--ink-2); }
 
 /* Timer */
 

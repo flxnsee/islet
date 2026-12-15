@@ -29,13 +29,24 @@ export class NowPlayingView {
   private readonly art: HTMLImageElement;
   private readonly title: HTMLElement;
   private readonly buttons: Record<"previous" | "togglePlayPause" | "next", HTMLButtonElement>;
+  private readonly lyrics: HTMLButtonElement;
+  private readonly onTint: (hue: number | null) => void;
   private shown = false;
 
   /**
    * @param slot the line's media slot.
    * @param onCommand called when a transport button is clicked.
+   * @param onLyrics called when the lyrics button is clicked.
+   * @param onTint called with the song's hue, or `null` for none, when the
+   *   capsule takes it.
    */
-  constructor(slot: HTMLElement, onCommand: (command: MediaCommand) => void) {
+  constructor(
+    slot: HTMLElement,
+    onCommand: (command: MediaCommand) => void,
+    onLyrics: () => void = () => {},
+    onTint: (hue: number | null) => void = () => {},
+  ) {
+    this.onTint = onTint;
     this.slot = slot;
     this.cap = document.createElement("div");
     this.cap.className = "cap live media";
@@ -69,6 +80,18 @@ export class NowPlayingView {
       togglePlayPause: button("togglePlayPause", "Play", icon("play")),
       next: button("next", "Next track", icon("next")),
     };
+    // Only there while lyrics are turned on.
+    this.lyrics = element("button", "cbtn lyrics-btn", controls);
+    this.lyrics.type = "button";
+    this.lyrics.innerHTML = icon("lyrics");
+    this.lyrics.hidden = true;
+    this.lyrics.addEventListener("click", onLyrics);
+  }
+
+  /** Shows the button that opens the lyrics, or hides it. */
+  setLyrics(shown: boolean): void {
+    this.lyrics.hidden = !shown;
+    this.lyrics.setAttribute("aria-label", "Lyrics");
   }
 
   /** Whether there is media to show. */
@@ -117,6 +140,7 @@ export class NowPlayingView {
    * fades from one song to the next.
    */
   private tint(hue: number | null): void {
+    this.onTint(hue);
     const style = this.cap.style;
     this.cap.classList.toggle("tinted", hue !== null);
     if (hue === null) {

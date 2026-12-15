@@ -11,6 +11,7 @@ pub mod icon;
 pub mod launcher;
 pub mod layout;
 pub mod level;
+pub mod lyrics;
 pub mod media;
 pub mod notifications;
 pub mod pins;
