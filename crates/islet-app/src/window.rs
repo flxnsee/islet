@@ -66,7 +66,10 @@ pub fn show_island(app: &AppHandle) -> anyhow::Result<()> {
             window.show().context("failed to show the island window")?;
             SHOWN_BY_TAURI.store(true, Ordering::Relaxed);
         }
-        Visibility::Hidden => tracing::info!("a fullscreen app is in front, starting hidden"),
+        Visibility::Hidden => {
+            tracing::info!("a fullscreen app is in front, starting hidden");
+            crate::webview::set_seen(app, false, |_| {});
+        }
     }
     Ok(())
 }

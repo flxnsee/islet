@@ -16,6 +16,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The island lets go of memory while it is hidden behind a fullscreen app
+  or game, and takes it back when it shows again.
 - The chevron of the hidden icons turns over to point down while they are
   open, and turns back up as they close.
 

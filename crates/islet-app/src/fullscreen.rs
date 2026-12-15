@@ -212,14 +212,25 @@ fn apply(app: &AppHandle, visibility: Visibility) {
         Visibility::Hidden => {
             tracing::info!("fullscreen app in front, hiding the island");
             own.hide();
+            crate::webview::set_seen(app, false, |_| {});
         }
         Visibility::Shown => {
             tracing::info!("showing the island");
-            own.show_without_focus();
+            // The window shows once the web view knows it is seen again.
+            if !crate::webview::set_seen(app, true, show_without_focus) {
+                own.show_without_focus();
+            }
         }
     }
     // A fullscreen app gets every key, the launcher's shortcut too.
     crate::shortcut::refresh(app);
+}
+
+fn show_without_focus(app: &AppHandle) {
+    match own_window(app) {
+        Ok(own) => own.show_without_focus(),
+        Err(err) => tracing::warn!(error = format!("{err:#}"), "failed to show the island"),
+    }
 }
 
 /// The native handle cannot cross threads, so look the window up again.

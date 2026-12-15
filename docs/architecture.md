@@ -222,6 +222,11 @@ buttons download it right away, and runs again after each release.
    it applies its own idea of visibility whenever its window flags
    change, so an island that started hidden is shown through Tauri once
    before the launcher changes any of them (see the launcher below).
+   WebView2 does not hear about them either, so `webview.rs` tells it:
+   while the island is hidden, its web view is set not visible, which
+   stops drawing, and its memory target is set to low. Before the island
+   shows, both go back, and only then does the window show, so it never
+   shows an empty frame.
 5. At startup the shell has not reported anything yet, so `fullscreen_now`
    asks `SHQueryUserNotificationState` and checks whether the window in
    front covers its monitor. The shell never reports an app closing to an
