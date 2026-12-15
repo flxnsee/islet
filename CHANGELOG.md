@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Winter has a candy cane beside the clock, as the other seasons have a
+  leaf, a pumpkin or daisies.
+
 ### Fixed
 
 - The Start icon stays at the centre of its circle under the pointer. It
