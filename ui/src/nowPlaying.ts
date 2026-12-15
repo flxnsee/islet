@@ -1,3 +1,4 @@
+import { imageHue } from "./artTint";
 import { icon } from "./icons";
 import type { MediaCommand, NowPlaying } from "./media";
 import { morph, swapIcon } from "./motion";
@@ -14,9 +15,9 @@ function element<K extends keyof HTMLElementTagNameMap>(
 }
 
 /**
- * The media capsule: a peach capsule in the line with the album art, the
- * title and a small level meter. Hovering it swaps in previous, play or
- * pause, and next.
+ * The media capsule: a capsule in the line with the album art, the title
+ * and a small level meter. Hovering it swaps in previous, play or pause,
+ * and next. It wears the colour of the album art, and peach without one.
  *
  * It springs in when a media session appears and away when it ends. Only
  * DOM nodes whose content changed are touched, and nothing animates
@@ -46,6 +47,7 @@ export class NowPlayingView {
     this.art.alt = "";
     this.art.decoding = "async";
     this.art.draggable = false;
+    this.art.addEventListener("load", () => this.tint(imageHue(this.art)));
     this.title = element("span", "title", face);
     const bars = element("span", "bars", face);
     bars.setAttribute("aria-hidden", "true");
@@ -88,6 +90,7 @@ export class NowPlayingView {
     if (state.artwork === null) {
       this.art.removeAttribute("src");
       this.cap.classList.remove("has-art");
+      this.tint(null);
     } else if (this.art.getAttribute("src") !== state.artwork) {
       this.art.src = state.artwork;
       this.cap.classList.add("has-art");
@@ -105,6 +108,24 @@ export class NowPlayingView {
     this.buttons.next.disabled = !controls.next;
 
     morph(this.slot, "media", this.cap);
+  }
+
+  /**
+   * Gives the capsule the hue of the song, or its own peach for `null`.
+   * Only the hue is the song's; how light the capsule is stays the
+   * island's, so its text reads the same. The capsule's own transition
+   * fades from one song to the next.
+   */
+  private tint(hue: number | null): void {
+    const style = this.cap.style;
+    this.cap.classList.toggle("tinted", hue !== null);
+    if (hue === null) {
+      style.removeProperty("--p");
+      style.removeProperty("--pi");
+    } else {
+      style.setProperty("--p", `oklch(0.88 0.08 ${hue})`);
+      style.setProperty("--pi", `oklch(0.47 0.11 ${hue})`);
+    }
   }
 }
 

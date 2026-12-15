@@ -370,6 +370,12 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .media.playing .cover { animation: spin 8s linear infinite; }
 @keyframes spin { to { rotate: 360deg; } }
 
+/* In the dark the capsules are a faint wash of their pastel. A song's colour
+   is mixed in a little more, so the change from one song to the next shows. */
+@media (prefers-color-scheme: dark) {
+  .media.tinted { --tb: color-mix(in oklab, var(--p) 30%, var(--surface)); }
+}
+
 .title {
   min-width: 0;
   max-width: 120px;

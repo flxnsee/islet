@@ -6,6 +6,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The now-playing capsule takes the colour of the album art and fades to
+  the next song's colour when the song changes. Art that is all but grey
+  keeps the usual peach.
+
 ## [0.4.2] - 2026-12-15
 
 ### Fixed
