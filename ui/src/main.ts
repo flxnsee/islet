@@ -376,9 +376,9 @@ if (
   const shows = (item: ShowItem): boolean => settings.show[item];
 
   let covered = false;
-  // A docked island has a strip of its own that windows stop below.
+  // Windows reports coverage only while no strip is reserved.
   const followCover = (): void =>
-    tuck.setCovered(covered && settings.island.slideAway && !settings.island.dock);
+    tuck.setCovered(covered && settings.island.slideAway);
 
   let appsStatus = NO_APPS;
   let activeApp: string | null = null;

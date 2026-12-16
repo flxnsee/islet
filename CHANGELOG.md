@@ -12,6 +12,8 @@ project uses [Semantic Versioning](https://semver.org/).
   Settings lists the metadata sent. Returning to a song during a lookup
   or changing the displayed title no longer leaves the lyrics loading.
 - The launcher keeps the selected app when usage history arrives late.
+- If Explorer is unavailable at startup, the island keeps auto-hiding
+  until the shell registers it and accepts its dock.
 
 ## [0.5.1] - 2026-12-16
 

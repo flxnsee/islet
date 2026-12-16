@@ -39,8 +39,9 @@ impl OwnWindow {
     ///
     /// Does nothing if the window is not a registered appbar, as when
     /// fullscreen apps are not followed.
-    pub fn reserve(self, strip: Rect) {
-        set_place(self.0, strip);
+    #[must_use]
+    pub fn reserve(self, strip: Rect) -> bool {
+        set_place(self.0, strip)
     }
 
     /// The window's handle as a number, to record which window holds the
@@ -63,11 +64,11 @@ pub fn give_back(window: i64, none: Rect) {
     }
 }
 
-fn set_place(hwnd: HWND, strip: Rect) {
+fn set_place(hwnd: HWND, strip: Rect) -> bool {
     let mut data = appbar_data(hwnd);
     data.uEdge = ABE_TOP;
     data.rc = to_win_rect(strip);
-    appbar_message(ABM_SETPOS, &mut data);
+    appbar_message(ABM_SETPOS, &mut data) != 0
 }
 
 /// Gives back the strip of `window`, a handle an earlier run recorded,

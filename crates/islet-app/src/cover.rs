@@ -26,6 +26,8 @@ pub struct CoverPayload {
     revision: u64,
     /// Whether the window in front reaches under the island.
     covered: bool,
+    #[serde(skip)]
+    docked: bool,
 }
 
 /// Whether the island is covered, shared between the watcher thread and
@@ -37,13 +39,38 @@ pub struct Cover {
     current: Mutex<CoverPayload>,
 }
 
-impl Cover {
-    fn record(&self, covered: bool) -> CoverPayload {
-        let mut current = self.current.lock().unwrap_or_else(PoisonError::into_inner);
-        current.revision += 1;
-        current.covered = covered;
-        *current
+impl CoverPayload {
+    fn visible(mut self) -> Self {
+        self.covered &= !self.docked;
+        self
     }
+}
+
+impl Cover {
+    fn update(&self, change: impl FnOnce(&mut CoverPayload)) -> Option<CoverPayload> {
+        let mut current = self.current.lock().unwrap_or_else(PoisonError::into_inner);
+        let before = current.visible().covered;
+        change(&mut current);
+        if current.visible().covered == before {
+            return None;
+        }
+        current.revision += 1;
+        Some(current.visible())
+    }
+}
+
+fn report(app: &AppHandle, change: impl FnOnce(&mut CoverPayload)) {
+    if let Some(payload) = app.state::<Cover>().update(change)
+        && let Err(err) = app.emit(ISLAND_COVERED, payload)
+    {
+        tracing::warn!(error = %err, "failed to send the cover state to the UI");
+    }
+}
+
+/// Only an actual reservation suppresses auto-hide. Keep tracking the
+/// underlying window so releasing a strip takes effect immediately.
+pub fn set_docked(app: &AppHandle, docked: bool) {
+    report(app, |state| state.docked = docked);
 }
 
 /// Starts following the window in front, checked against `zone`, the
@@ -52,10 +79,7 @@ impl Cover {
 pub fn start(app: &AppHandle, zone: Rect) {
     let handle = app.clone();
     let watcher = CoverWatcher::start(move |covered| {
-        let payload = handle.state::<Cover>().record(covered);
-        if let Err(err) = handle.emit(ISLAND_COVERED, payload) {
-            tracing::warn!(error = %err, "failed to send the cover state to the UI");
-        }
+        report(&handle, |state| state.covered = covered);
     });
     match watcher {
         Ok(watcher) => {
@@ -89,5 +113,29 @@ pub fn set_zone(app: &AppHandle, zone: Rect) {
 /// The current state, for the UI when it loads.
 #[tauri::command]
 pub fn cover_state(state: State<'_, Cover>) -> CoverPayload {
-    *state.current.lock().unwrap_or_else(PoisonError::into_inner)
+    state
+        .current
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .visible()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_reserved_strip_suppresses_cover_and_release_restores_it() {
+        let cover = Cover::default();
+        let first = cover.update(|s| s.covered = true).expect("covered");
+        assert!(first.covered);
+        assert!(cover.update(|s| s.docked = false).is_none());
+        let docked = cover.update(|s| s.docked = true).expect("docked");
+        assert!(!docked.covered);
+        assert!(cover.update(|s| s.covered = false).is_none());
+        assert!(cover.update(|s| s.covered = true).is_none());
+        let released = cover.update(|s| s.docked = false).expect("released");
+        assert!(released.covered);
+        assert!(released.revision > docked.revision);
+    }
 }

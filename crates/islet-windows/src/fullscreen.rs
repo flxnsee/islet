@@ -99,14 +99,16 @@ impl OwnWindow {
     /// runs inside the window procedure, so it should only schedule work
     /// rather than show or hide the window itself.
     ///
+    /// Returns false when Explorer is unavailable. Keep listening for
+    /// TaskbarCreated so the next successful registration can recover.
+    ///
     /// # Errors
     ///
-    /// Returns an error if the window is already watched, or cannot be
-    /// subclassed or registered with the shell.
+    /// Returns an error if the window is already watched or cannot be subclassed.
     pub fn watch_fullscreen(
         self,
         on_event: impl Fn(FullscreenEvent) + 'static,
-    ) -> Result<(), FullscreenWatchError> {
+    ) -> Result<bool, FullscreenWatchError> {
         // SAFETY: `self.0` is a valid window of this process (see
         // `OwnWindow::from_raw`).
         let watched =
@@ -114,7 +116,7 @@ impl OwnWindow {
         if watched {
             return Err(FullscreenWatchError::AlreadyWatching);
         }
-        self.follow_fullscreen(on_event)
+        self.follow_fullscreen(on_event, register)
     }
 
     /// The part of [`Self::watch_fullscreen`] that the unit test can run:
@@ -123,7 +125,8 @@ impl OwnWindow {
     fn follow_fullscreen(
         self,
         on_event: impl Fn(FullscreenEvent) + 'static,
-    ) -> Result<(), FullscreenWatchError> {
+        register_window: impl FnOnce(HWND, u32) -> bool,
+    ) -> Result<bool, FullscreenWatchError> {
         // A registered message cannot collide with the messages Tauri and
         // the webview use for themselves.
         // SAFETY: the name is a valid, null-terminated wide string.
@@ -151,7 +154,8 @@ impl OwnWindow {
             return Err(FullscreenWatchError::Subclass);
         }
 
-        if !register(self.0, message) {
+        let registered = register_window(self.0, message);
+        if !registered && taskbar_created == 0 {
             // SAFETY: the subclass was installed above on this thread, and
             // nothing else holds `data` once it is removed.
             unsafe {
@@ -160,7 +164,7 @@ impl OwnWindow {
             }
             return Err(FullscreenWatchError::Register);
         }
-        Ok(())
+        Ok(registered)
     }
 
     /// Whether a fullscreen app is in front right now, for the state at
@@ -372,9 +376,9 @@ mod tests {
             .expect("window");
             let events = Rc::new(RefCell::new(Vec::new()));
             let seen = Rc::clone(&events);
-            let watched =
-                OwnWindow(hwnd).follow_fullscreen(move |event| seen.borrow_mut().push(event));
-            if matches!(watched, Err(FullscreenWatchError::Register)) {
+            let watched = OwnWindow(hwnd)
+                .follow_fullscreen(move |event| seen.borrow_mut().push(event), register);
+            if matches!(watched, Ok(false) | Err(FullscreenWatchError::Register)) {
                 let _ = DestroyWindow(hwnd);
                 return;
             }
@@ -407,6 +411,48 @@ mod tests {
                 assert!(matches!(
                     events.borrow().as_slice(),
                     [FullscreenEvent::Reported { opened, .. }] if *opened == opens
+                ));
+            }
+            DestroyWindow(hwnd).expect("destroy");
+        }
+    }
+
+    #[test]
+    fn delayed_explorer_can_register_after_an_initial_refusal() {
+        // SAFETY: only this thread uses this private hidden test window.
+        unsafe {
+            let hwnd = CreateWindowExW(
+                Default::default(),
+                w!("STATIC"),
+                None,
+                WS_POPUP,
+                0,
+                0,
+                1,
+                1,
+                None,
+                None,
+                None,
+                None,
+            )
+            .expect("window");
+            let events = Rc::new(RefCell::new(Vec::new()));
+            let seen = Rc::clone(&events);
+            let registered = OwnWindow(hwnd)
+                .follow_fullscreen(move |event| seen.borrow_mut().push(event), |_, _| false)
+                .expect("keep the restart listener");
+            assert!(!registered);
+            assert!(events.borrow().is_empty());
+            if crate::tray_host::taskbar().is_some() {
+                SendMessageW(
+                    hwnd,
+                    RegisterWindowMessageW(w!("TaskbarCreated")),
+                    None,
+                    None,
+                );
+                assert!(matches!(
+                    events.borrow().as_slice(),
+                    [FullscreenEvent::Restarted(_)]
                 ));
             }
             DestroyWindow(hwnd).expect("destroy");
