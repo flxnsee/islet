@@ -6,6 +6,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- With tray icons enabled, turning on Dock at the top now makes maximized
+  windows stop below the island. Turning it off gives the space back
+  immediately.
+
 ## [0.5.0] - 2026-12-16
 
 ![Islet minor update](docs/releases/minor.webp)

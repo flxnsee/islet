@@ -11,11 +11,12 @@
 
 use islet_core::layout::Rect;
 use windows::Win32::Foundation::{HWND, RECT};
-use windows::Win32::UI::Shell::{ABE_TOP, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, SHAppBarMessage};
+use windows::Win32::UI::Shell::{ABE_TOP, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS};
 use windows::Win32::UI::WindowsAndMessaging::IsWindow;
 
 use crate::fullscreen::{appbar_data, to_rect};
 use crate::region::OwnWindow;
+use crate::tray_host::appbar_message;
 
 impl OwnWindow {
     /// Where the shell would put `strip` along the top of its monitor: in
@@ -27,10 +28,7 @@ impl OwnWindow {
         let mut data = appbar_data(self.0);
         data.uEdge = ABE_TOP;
         data.rc = to_win_rect(strip);
-        // SAFETY: `data` is a fully initialized `APPBARDATA` for a window
-        // of this process that outlives the call. The shell writes the
-        // place it allows back into `data.rc`.
-        let _ = unsafe { SHAppBarMessage(ABM_QUERYPOS, &raw mut data) };
+        appbar_message(ABM_QUERYPOS, &mut data);
         let mut place = to_rect(data.rc);
         place.size.height = strip.size.height;
         place
@@ -69,10 +67,7 @@ fn set_place(hwnd: HWND, strip: Rect) {
     let mut data = appbar_data(hwnd);
     data.uEdge = ABE_TOP;
     data.rc = to_win_rect(strip);
-    // SAFETY: `data` is a fully initialized `APPBARDATA` that outlives the
-    // call. The shell only looks the handle up in its list of appbars.
-    // `ABM_SETPOS` always returns `TRUE`.
-    let _ = unsafe { SHAppBarMessage(ABM_SETPOS, &raw mut data) };
+    appbar_message(ABM_SETPOS, &mut data);
 }
 
 /// Gives back the strip of `window`, a handle an earlier run recorded,
@@ -89,9 +84,7 @@ pub fn release_left_behind(window: i64) -> bool {
         return false;
     }
     let mut data = appbar_data(hwnd);
-    // SAFETY: as in `OwnWindow::dock_place`. The shell only looks the
-    // handle up in its list of appbars, and ignores one it does not know.
-    let _ = unsafe { SHAppBarMessage(ABM_REMOVE, &raw mut data) };
+    appbar_message(ABM_REMOVE, &mut data);
     true
 }
 
