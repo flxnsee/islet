@@ -24,6 +24,8 @@ pub mod cover;
 #[cfg(windows)]
 pub mod display;
 #[cfg(windows)]
+pub mod dock;
+#[cfg(windows)]
 pub mod folder;
 #[cfg(windows)]
 pub mod frame;

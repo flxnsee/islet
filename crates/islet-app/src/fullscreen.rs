@@ -80,9 +80,12 @@ impl Fullscreen {
 pub fn watch(app: &AppHandle, own: OwnWindow) -> anyhow::Result<Visibility> {
     let handle = app.clone();
     own.watch_fullscreen(move |event| {
+        let (FullscreenEvent::Reported { report, .. } | FullscreenEvent::Restarted(report)) = event
+        else {
+            return;
+        };
         let state = handle.state::<Fullscreen>();
         state.next_recheck();
-        let (FullscreenEvent::Reported { report, .. } | FullscreenEvent::Restarted(report)) = event;
         if let Some(visibility) = state.record(report) {
             schedule(&handle, visibility);
         }
@@ -98,6 +101,7 @@ pub fn watch(app: &AppHandle, own: OwnWindow) -> anyhow::Result<Visibility> {
                     recheck_until_settled(&handle);
                 }
             }
+            FullscreenEvent::AppBarsMoved => {}
         }
     })
     .context("failed to watch fullscreen apps")?;

@@ -4,11 +4,11 @@
 //! The shell sends `ABN_FULLSCREENAPP` to every registered appbar when a
 //! fullscreen app (a game, a video, a browser after F11) comes to the front
 //! or leaves it. This is the same signal the taskbar uses to get out of the
-//! way. Islet registers its own window with `ABM_NEW` to receive it, but
-//! never calls `ABM_SETPOS`, so no screen space is reserved. The message
-//! arrives at the window procedure, so the window is subclassed like in
-//! `display.rs`. There is no polling and no hook, so this costs nothing
-//! while idle.
+//! way. Islet registers its own window with `ABM_NEW` to receive it.
+//! That reserves no screen space unless the island docks (see `dock.rs`).
+//! The message arrives at the window procedure, so the window is
+//! subclassed like in `display.rs`. There is no polling and no hook, so
+//! this costs nothing while idle.
 //!
 //! The registration lives in Explorer and goes away with it. When Explorer
 //! restarts it broadcasts `TaskbarCreated`, and the window registers again.
@@ -21,9 +21,9 @@ use windows::Win32::Graphics::Gdi::{
     MonitorFromWindow,
 };
 use windows::Win32::UI::Shell::{
-    ABM_NEW, ABM_REMOVE, ABN_FULLSCREENAPP, APPBARDATA, DefSubclassProc, GetWindowSubclass,
-    QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, RemoveWindowSubclass, SHAppBarMessage,
-    SHQueryUserNotificationState, SetWindowSubclass,
+    ABM_NEW, ABM_REMOVE, ABN_FULLSCREENAPP, ABN_POSCHANGED, APPBARDATA, DefSubclassProc,
+    GetWindowSubclass, QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, RemoveWindowSubclass,
+    SHAppBarMessage, SHQueryUserNotificationState, SetWindowSubclass,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetClassNameW, GetForegroundWindow, GetWindowRect, RegisterWindowMessageW, SW_HIDE,
@@ -58,6 +58,10 @@ pub enum FullscreenEvent {
     /// fullscreen app closing to appbars that saw it open, so one that is
     /// open now closes without a report.
     Restarted(FullscreenReport),
+    /// Another appbar, such as the taskbar, moved, changed size or
+    /// started or stopped hiding itself. A docked island checks where its
+    /// strip can go.
+    AppBarsMoved,
 }
 
 /// Errors from watching fullscreen apps.
@@ -204,7 +208,7 @@ fn register(hwnd: HWND, message: u32) -> bool {
     unsafe { SHAppBarMessage(ABM_NEW, &raw mut appbar) != 0 }
 }
 
-fn appbar_data(hwnd: HWND) -> APPBARDATA {
+pub(crate) fn appbar_data(hwnd: HWND) -> APPBARDATA {
     APPBARDATA {
         cbSize: u32::try_from(size_of::<APPBARDATA>()).unwrap_or(u32::MAX),
         hWnd: hwnd,
@@ -304,7 +308,10 @@ unsafe extern "system" fn subclass_proc(
     if msg == watch.message {
         // The notification code is in `wparam`. For `ABN_FULLSCREENAPP`,
         // `lparam` is nonzero when a fullscreen app opens.
-        if u32::try_from(wparam.0).ok() == Some(ABN_FULLSCREENAPP) {
+        let code = u32::try_from(wparam.0).ok();
+        if code == Some(ABN_POSCHANGED) {
+            (watch.on_event)(FullscreenEvent::AppBarsMoved);
+        } else if code == Some(ABN_FULLSCREENAPP) {
             // SAFETY: plain query without arguments.
             let front = unsafe { GetForegroundWindow() };
             // The report can come while another window is briefly in
