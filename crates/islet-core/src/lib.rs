@@ -4,6 +4,7 @@ pub mod apps;
 pub mod autostart;
 pub mod battery;
 pub mod cover;
+pub mod dock;
 mod file;
 pub mod fullscreen;
 pub mod hit_area;

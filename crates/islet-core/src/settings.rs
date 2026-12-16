@@ -86,6 +86,9 @@ impl Default for ThemeSettings {
 pub struct IslandSettings {
     /// Where along the top edge of the screen it sits.
     pub place: Place,
+    /// Whether it sits in a strip along the top that Windows keeps free,
+    /// so maximized windows stop below it. It never slides away then.
+    pub dock: bool,
     /// Whether it slides up when the window in front reaches under it.
     pub slide_away: bool,
     /// Whether it hides while a fullscreen app is in front.
@@ -96,6 +99,7 @@ impl Default for IslandSettings {
     fn default() -> Self {
         Self {
             place: Place::default(),
+            dock: false,
             slide_away: true,
             hide_in_fullscreen: true,
         }
@@ -205,6 +209,8 @@ pub enum SettingsChange {
     Theme { id: Option<String>, auto: bool },
     /// Where the island sits.
     Place { place: Place },
+    /// Whether it docks at the top of the screen.
+    Dock { on: bool },
     /// Whether it slides away from windows.
     SlideAway { on: bool },
     /// Whether it hides in fullscreen apps.
@@ -226,6 +232,7 @@ impl Settings {
             SettingsChange::TakeOver { on } => self.taskbar.take_over = on,
             SettingsChange::Theme { id, auto } => self.theme = ThemeSettings { id, auto },
             SettingsChange::Place { place } => self.island.place = place,
+            SettingsChange::Dock { on } => self.island.dock = on,
             SettingsChange::SlideAway { on } => self.island.slide_away = on,
             SettingsChange::HideInFullscreen { on } => self.island.hide_in_fullscreen = on,
             SettingsChange::Shortcut { on } => self.launcher.shortcut = on,
@@ -401,6 +408,17 @@ mod tests {
     }
 
     #[test]
+    fn floats_unless_docked() {
+        assert!(!Settings::default().island.dock);
+        // Files from before the setting existed keep the island floating.
+        let old = Settings::from_json(r#"{ "island": { "place": "left" } }"#).expect("old");
+        assert!(!old.island.dock);
+        let on = Settings::from_json(r#"{ "island": { "dock": true } }"#).expect("on");
+        assert!(on.island.dock);
+        assert!(on.island.slide_away, "kept for when it floats again");
+    }
+
+    #[test]
     fn finds_no_lyrics_unless_turned_on() {
         assert!(!Settings::default().lyrics.find);
         // Files from before the setting existed send nothing either.
@@ -445,7 +463,12 @@ mod tests {
                 "version": 1,
                 "taskbar": { "takeOver": true },
                 "theme": { "id": null, "auto": true },
-                "island": { "place": "center", "slideAway": true, "hideInFullscreen": true },
+                "island": {
+                    "place": "center",
+                    "dock": false,
+                    "slideAway": true,
+                    "hideInFullscreen": true
+                },
                 "show": {
                     "media": true,
                     "battery": true,
@@ -475,6 +498,7 @@ mod tests {
             r#"{ "type": "takeOver", "on": false }"#,
             r#"{ "type": "theme", "id": "winter", "auto": false }"#,
             r#"{ "type": "place", "place": "right" }"#,
+            r#"{ "type": "dock", "on": true }"#,
             r#"{ "type": "slideAway", "on": false }"#,
             r#"{ "type": "hideInFullscreen", "on": false }"#,
             r#"{ "type": "show", "item": "hiddenIcons", "on": false }"#,
@@ -491,6 +515,7 @@ mod tests {
             settings.island,
             IslandSettings {
                 place: Place::Right,
+                dock: true,
                 slide_away: false,
                 hide_in_fullscreen: false,
             }
