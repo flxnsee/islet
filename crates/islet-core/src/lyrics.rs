@@ -68,7 +68,12 @@ pub fn parse_lrc(text: &str) -> Vec<Line> {
             if let Some(ms) = parse_time(inside) {
                 times.push(ms);
             } else if let Some(value) = inside.strip_prefix("offset:") {
-                offset_ms = value.trim().parse().unwrap_or(0);
+                if let Ok(value) = value.trim().parse() {
+                    offset_ms = value;
+                }
+            } else if !times.is_empty() {
+                // Once timed, a label such as [Intro] is part of the text.
+                break;
             }
             rest = tag[end + 1..].trim_start();
         }
@@ -77,13 +82,19 @@ pub fn parse_lrc(text: &str) -> Vec<Line> {
         }
         let words = strip_word_times(rest);
         for at in times {
-            // A positive offset shows the lyrics sooner.
-            let at = u64::try_from(i64::try_from(at).unwrap_or(i64::MAX) - offset_ms).unwrap_or(0);
             lines.push(Line {
                 at_ms: at,
                 text: words.clone(),
             });
         }
+    }
+    // The last valid offset applies to the entire file, even in a footer.
+    for line in &mut lines {
+        line.at_ms = if offset_ms >= 0 {
+            line.at_ms.saturating_sub(offset_ms.unsigned_abs())
+        } else {
+            line.at_ms.saturating_add(offset_ms.unsigned_abs())
+        };
     }
     // Stable, so lines at the same time keep their order.
     lines.sort_by_key(|line| line.at_ms);
@@ -106,7 +117,11 @@ fn parse_time(tag: &str) -> Option<u64> {
         3 => digits(fraction)?,
         _ => return None,
     };
-    Some((minutes * 60 + whole) * 1_000 + fraction_ms)
+    minutes
+        .checked_mul(60)?
+        .checked_add(whole)?
+        .checked_mul(1_000)?
+        .checked_add(fraction_ms)
 }
 
 fn digits(text: &str) -> Option<u64> {
@@ -561,6 +576,30 @@ mod tests {
     fn drops_word_times_and_applies_the_offset() {
         let lines = parse_lrc("[offset:+500]\n[00:10.00]<00:10.00> Hello <00:10.50> world");
         assert_eq!(lines, vec![line(9_500, "Hello world")]);
+    }
+
+    #[test]
+    fn keeps_bracketed_text_after_multiple_timestamps() {
+        assert_eq!(
+            parse_lrc("[00:01][00:02][Intro] [Part 1]"),
+            vec![
+                line(1000, "[Intro] [Part 1]"),
+                line(2000, "[Intro] [Part 1]")
+            ]
+        );
+    }
+
+    #[test]
+    fn offsets_in_a_footer_shift_the_whole_file() {
+        let body = "[00:00.25]A\n[00:02]B";
+        assert_eq!(
+            parse_lrc(&format!("{body}\n[offset:500]")),
+            vec![line(0, "A"), line(1500, "B")]
+        );
+        assert_eq!(
+            parse_lrc(&format!("{body}\n[offset:-500]")),
+            parse_lrc(&format!("[offset:-500]\n{body}"))
+        );
     }
 
     #[test]

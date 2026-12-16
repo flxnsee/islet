@@ -45,7 +45,7 @@ export function startDemo(show: (state: NowPlaying) => void): (command: MediaCom
         album: "",
         status: playing ? "playing" : "paused",
         controls: { play: !playing, pause: playing, next: true, previous: true, seek: true },
-        timeline: { positionMs: position, durationMs: duration, updatedAtMs: since },
+        timeline: { positionMs: position, durationMs: duration, updatedAtMs: since, rateMilli: 1000 },
       },
       artwork: track?.art ?? null,
       revision: 0,

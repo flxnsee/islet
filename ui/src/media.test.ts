@@ -74,7 +74,13 @@ describe("applyMediaPayload", () => {
 });
 
 describe("positionAt", () => {
-  const timeline = { positionMs: 10_000, durationMs: 60_000, updatedAtMs: 1_000_000 };
+  const timeline = { positionMs: 10_000, durationMs: 60_000, updatedAtMs: 1_000_000, rateMilli: 1000 };
+
+  it("predicts the player position at the reported speed", () => {
+    const at = (rateMilli: number) => positionAt({ ...SONG, timeline: { ...timeline, rateMilli } }, 1_010_000);
+    expect(at(1500)).toBe(25_000);
+    expect(at(500)).toBe(15_000);
+  });
 
   it("moves on from the last report while playing", () => {
     expect(positionAt({ ...SONG, timeline }, 1_002_500)).toBe(12_500);

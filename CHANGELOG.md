@@ -19,6 +19,9 @@ project uses [Semantic Versioning](https://semver.org/).
   reply no longer undoes a newer pin.
 - Only successful launches count towards Most used. A new launch keeps
   the reduced weight of old launches.
+- Timed lyrics follow playback speed and scroll long final lines.
+  Lines beyond the end no longer keep waking the island. Bracketed
+  text is preserved, and a time offset also works at the end of a file.
 
 ## [0.5.1] - 2026-12-16
 
