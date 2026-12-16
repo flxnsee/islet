@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   NO_UPDATE,
+  UpdateNotices,
   type UpdatePayload,
   type UpdateState,
   applyUpdatePayload,
@@ -83,5 +84,41 @@ describe("settingsLine", () => {
       text: "Islet 0.3.0 is out",
       button: { label: "Download", busy: false, command: "install" },
     });
+  });
+});
+
+describe("UpdateNotices", () => {
+  const available = payload({ kind: "available", version: "0.3.0" });
+
+  it("announces each release once even if the latest release changes back", () => {
+    const notices = new UpdateNotices();
+    expect(notices.next(available, true)).toEqual({ version: "0.3.0", action: "Update now" });
+    expect(notices.next(available, true)).toBeNull();
+    const newer = payload({ kind: "available", version: "0.3.1" });
+    expect(notices.next(newer, true)?.version).toBe("0.3.1");
+    expect(notices.next(available, true)).toBeNull();
+  });
+
+  it("waits for the island to be visible and free, then offers a portable download", () => {
+    const notices = new UpdateNotices();
+    const portable = { ...available, portable: true };
+    expect(notices.next(portable, false)).toBeNull();
+    expect(notices.next(portable, true)).toEqual({ version: "0.3.0", action: "Download" });
+    expect(notices.next(portable, true)).toBeNull();
+  });
+
+  it("drops a deferred notice if an update is no longer available", () => {
+    const notices = new UpdateNotices();
+    expect(notices.next(available, false)).toBeNull();
+    for (const state of [
+      { kind: "unknown" },
+      { kind: "checking" },
+      { kind: "upToDate" },
+      { kind: "downloading", version: "0.3.0", percent: 40 },
+      { kind: "installing", version: "0.3.0" },
+      { kind: "failed", version: "0.3.0", error: "offline" },
+    ] satisfies UpdateState[]) {
+      expect(notices.next(payload(state), true)).toBeNull();
+    }
   });
 });

@@ -96,7 +96,17 @@ import { TimerActivityView, alertTint } from "./timerView";
 import { Tooltip } from "./tooltip";
 import { TrayView } from "./trayView";
 import { Tuck, coveredHitHeight, watchCover } from "./tuck";
-import { NO_UPDATE, applyUpdatePayload, islandButton, runUpdate, watchUpdate } from "./update";
+import {
+  NO_UPDATE,
+  UPDATE_NOTICE_DURATION,
+  UpdateNotices,
+  type UpdatePayload,
+  applyUpdatePayload,
+  islandButton,
+  runUpdate,
+  updateFace,
+  watchUpdate,
+} from "./update";
 import { WHATS_NEW_DURATION, loadWhatsNew, openReleaseNotes, whatsNewFace } from "./whatsNew";
 
 /** Room for the line's shadow in the click-through region. */
@@ -315,16 +325,21 @@ if (
   const levels = new LevelView();
   /** The version "Updated to" in the line is about. */
   let updatedTo: string | null = null;
+  const notices = new UpdateNotices();
   /** The notification the peek in the line is about. */
   let peekId: number | null = null;
   // A click on a popup closes it; on an app asking for attention it also
-  // switches to that app, on a peek it opens the notification's app, and
-  // on "Updated to" it opens the release notes.
+  // switches to that app, on a peek it opens the notification's app, on
+  // "Updated to" it opens the release notes, and on "Islet X is out" it
+  // gets the update.
   const popup = new PopupSlot(
     popupSlot,
     (kind) => {
       if (kind === "whatsNew" && updatedTo !== null) {
         openReleaseNotes(updatedTo);
+      }
+      if (kind === "updateOut") {
+        runUpdate("install");
       }
       if (kind === "peek" && peekId !== null) {
         calls.openNotification(peekId).catch(logFailure("open_notification"));
@@ -338,6 +353,8 @@ if (
       rest.wake();
       if (popup.kind !== null) {
         particles?.wake();
+      } else {
+        announceUpdate();
       }
     },
   );
@@ -640,10 +657,29 @@ if (
   watchLevels(showLevel).catch((err: unknown) => {
     console.error("failed to watch volume and brightness", err);
   });
-  watchUpdate((payload) => {
-    update = applyUpdatePayload(update, payload);
+  // Wait for fullscreen to end and for any other popup to finish. Read
+  // the latest state then, in case the user already started the update.
+  function announceUpdate(): void {
+    const notice = notices.next(update, !document.hidden && popup.kind === null);
+    if (notice !== null) {
+      popup.show("updateOut", updateFace(notice), "butter", UPDATE_NOTICE_DURATION);
+    }
+  }
+  document.addEventListener("visibilitychange", announceUpdate);
+  const showUpdate = (payload: UpdatePayload): void => {
+    const next = applyUpdatePayload(update, payload);
+    if (next === update) {
+      return;
+    }
+    update = next;
     clock.refresh();
-  }).catch((err: unknown) => {
+    if (popup.kind === "updateOut") {
+      popup.dismiss();
+    } else {
+      announceUpdate();
+    }
+  };
+  watchUpdate(showUpdate).catch((err: unknown) => {
     console.error("failed to watch for updates", err);
   });
   watchPeeks((notification) => {
@@ -676,14 +712,10 @@ if (
   // island in a normal browser. Removed from production builds.
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
     document.body.classList.add("is-demo");
-    update = {
-      revision: 0,
-      current: "0.2.0",
-      portable: false,
-      state: { kind: "available", version: "0.3.0" },
-    };
+    let release = 0;
     // T pretends a window went under the island, or left it, P that a
-    // notification came, and U that Islet was just updated.
+    // notification came, U that Islet was just updated, and O that a new
+    // version is out (Shift+O for a portable copy).
     window.addEventListener("keydown", (event) => {
       if (event.target instanceof HTMLInputElement) {
         return;
@@ -693,6 +725,15 @@ if (
       }
       if (event.key === "u") {
         popup.show("whatsNew", whatsNewFace("0.3.0"), "mint", WHATS_NEW_DURATION);
+      }
+      if (event.key.toLowerCase() === "o" && !event.repeat) {
+        showUpdate({
+          revision: release,
+          current: "0.2.0",
+          portable: event.shiftKey,
+          state: { kind: "available", version: `0.3.${release}` },
+        });
+        release += 1;
       }
       if (event.key === "p") {
         const notification = {

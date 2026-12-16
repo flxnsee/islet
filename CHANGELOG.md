@@ -6,6 +6,17 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The island announces each new release once per session. Click **Update
+  now** to install it, or **Download** in a portable copy to open the
+  release page.
+
+### Changed
+
+- Islet checks GitHub ten seconds after launch and every five minutes
+  after that. Previously it waited a minute and checked every six hours.
+
 ### Fixed
 
 - With tray icons enabled, turning on Dock at the top now makes maximized
