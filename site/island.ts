@@ -15,6 +15,7 @@ import { AppsView } from "../ui/src/appsView";
 import { BatteryView } from "../ui/src/batteryView";
 import { ClockView } from "../ui/src/clock";
 import { Dropdown } from "../ui/src/dropdown";
+import { loadLauncherMemory, rememberInLauncher } from "../ui/src/launcher";
 import { LauncherView } from "../ui/src/launcherView";
 import type { MediaCommand } from "../ui/src/media";
 import { installEasings, kick, onMotionFrame } from "../ui/src/motion";
@@ -113,6 +114,8 @@ export function startIsland(options: IslandOptions): Island {
     dropdown,
     icons,
     loadApps: () => Promise.resolve(options.scenes.map(({ id, name }) => ({ id, name }))),
+    loadMemory: loadLauncherMemory,
+    remember: rememberInLauncher,
     onLaunch: (app) => onAppsCommand({ type: "launch", app }),
     onFocus: () => Promise.resolve(),
     onMenu: () => startMenu.open(),

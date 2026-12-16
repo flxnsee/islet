@@ -56,7 +56,8 @@ start using your camera or microphone pop up the same way.
   brightness.
 - **Tray and languages:** the icons apps keep in the tray, and your input
   languages.
-- **Start:** right-click it for Windows' tools and the power buttons.
+- **Start:** your pinned apps and the ones you start most, above all the
+  others. Right-click it for Windows' tools and the power buttons.
 
 | Calendar and timers | Quick settings |
 |:---:|:---:|

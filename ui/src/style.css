@@ -1239,6 +1239,75 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .results .li.is-selected { background: var(--surface-2); }
 .results .li.is-selected .t { font-weight: 600; }
 .results .empty { padding: 10px; color: var(--ink-2); white-space: normal; }
+.results .li .x { margin-left: auto; }
+.results .li.is-selected .x { opacity: 1; }
+/* The heads over the most used apps and over all the others. */
+.results-head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--row-height);
+  display: flex;
+  align-items: flex-end;
+  padding: 0 10px 7px;
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+
+/* The apps pinned to the launcher, in a grid as in Start. Two rows show,
+   and the rest scroll. */
+.pinned { flex: none; margin-bottom: 2px; padding-bottom: 4px; border-bottom: 1px solid var(--surface-2); }
+.pinned[hidden] { display: none; }
+.pin-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  max-height: 140px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 68px;
+  padding: 10px 4px 0;
+  border-radius: 12px;
+  font-size: 11.5px;
+  cursor: default;
+  touch-action: none;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.tile:hover { background: var(--surface-2); }
+.tile .app-art { width: 26px; height: 26px; flex: none; transition: transform var(--pop-ms) var(--pop); }
+.tile:hover .app-art { transform: translateY(-1.5px) scale(1.06); }
+.tile .t { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .x {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-3);
+  opacity: 0;
+  transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.tile:hover .x { opacity: 1; }
+.tile .x:hover { color: var(--ink); background: var(--surface); }
+.tile .x .i { width: 11px; height: 11px; }
+.tile.dragging { z-index: 1; background: var(--surface-2); opacity: 0.9; transition: none; }
+.tile.dragging .x { opacity: 0; }
+.tile.drop-target { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent); }
 
 /* `?demo` in a normal browser: a soft wallpaper stands in for the desktop. */
 body.is-demo {

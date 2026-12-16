@@ -19,6 +19,13 @@ project uses [Semantic Versioning](https://semver.org/).
   song's capsule, opens all the lyrics, washed with the song's colour: the
   line sung stays in focus, and a click on a line plays the song from
   there.
+- The launcher has pinned apps, as Start does. A pin beside each app
+  pins it to a grid at the top, and pinned apps can be dragged into a
+  new order. They are apart from the apps pinned to the line.
+- Before you type, the launcher lists the apps you start from it most
+  first, under "Most used". A search also puts them first among equally
+  good matches. An app you stop using gives way to newer habits within
+  a few weeks.
 
 ### Changed
 
@@ -115,6 +122,14 @@ project uses [Semantic Versioning](https://semver.org/).
 - A theme can choose the colours of its particles with `colors` in
   `theme.json`, for light and for dark mode.
 
+- The launcher has pinned apps, as Start does. A pin beside each app
+  pins it to a grid at the top, and pinned apps can be dragged into a
+  new order. They are apart from the apps pinned to the line.
+- Before you type, the launcher lists the apps you start from it most
+  first, under "Most used". A search also puts them first among equally
+  good matches. An app you stop using gives way to newer habits within
+  a few weeks.
+
 ### Changed
 
 - Hidden icons are smaller, 16 px like in the native taskbar, and sit
@@ -206,6 +221,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [0.2.0] - 2026-12-11
 
+- The launcher has pinned apps, as Start does. A pin beside each app
+  pins it to a grid at the top, and pinned apps can be dragged into a
+  new order. They are apart from the apps pinned to the line.
+- Before you type, the launcher lists the apps you start from it most
+  first, under "Most used". A search also puts them first among equally
+  good matches. An app you stop using gives way to newer habits within
+  a few weeks.
+
 ### Changed
 
 - Everything the taskbar offers now opens inside the island instead of in
@@ -247,6 +270,14 @@ project uses [Semantic Versioning](https://semver.org/).
   opened it brings another window to the front.
 
 ## [0.1.0] - 2026-12-10
+
+- The launcher has pinned apps, as Start does. A pin beside each app
+  pins it to a grid at the top, and pinned apps can be dragged into a
+  new order. They are apart from the apps pinned to the line.
+- Before you type, the launcher lists the apps you start from it most
+  first, under "Most used". A search also puts them first among equally
+  good matches. An app you stop using gives way to newer habits within
+  a few weeks.
 
 ### Changed
 

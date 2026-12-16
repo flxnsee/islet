@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   type InstalledApp,
+  MAX_LAUNCHER_PINS,
   Match,
+  applyPins,
+  appsByIds,
   fold,
   launcherKey,
   matchName,
@@ -100,6 +103,45 @@ describe("searchApps", () => {
 
   it("finds nothing when nothing matches", () => {
     expect(searchApps(installed, "qqq")).toEqual([]);
+  });
+
+  it("puts the more used first among equal matches", () => {
+    const used = ["aumid:notepad++", "aumid:calculator"];
+    expect(names(searchApps(installed, "note", undefined, used))).toEqual(["Notepad++", "Notepad"]);
+    expect(names(searchApps(installed, "ca", undefined, used))).toEqual([
+      "Calculator",
+      "Camera",
+      "Character Map",
+    ]);
+    // A better match still wins over use.
+    expect(names(searchApps(installed, "code", undefined, ["aumid:visual studio code"]))).toEqual([
+      "Code",
+      "Visual Studio Code",
+    ]);
+  });
+});
+
+describe("appsByIds", () => {
+  it("keeps the order of the ids and leaves out apps no longer installed", () => {
+    const list = apps("Mail", "Maps", "Music");
+    expect(names(appsByIds(list, ["aumid:music", "aumid:gone", "aumid:mail"]))).toEqual(["Music", "Mail"]);
+  });
+});
+
+describe("applyPins", () => {
+  it("pins, unpins and moves as Rust does", () => {
+    let pins = applyPins([], { type: "pin", app: "a" });
+    pins = applyPins(pins, { type: "pin", app: "b" });
+    pins = applyPins(pins, { type: "pin", app: "c", index: 0 });
+    expect(applyPins(pins, { type: "pin", app: "a" })).toEqual(["c", "a", "b"]);
+    expect(applyPins(pins, { type: "movePin", app: "c", index: 9 })).toEqual(["a", "b", "c"]);
+    expect(applyPins(pins, { type: "unpin", app: "a" })).toEqual(["c", "b"]);
+    expect(applyPins(pins, { type: "launched", app: "z" })).toEqual(pins);
+  });
+
+  it("stops at the limit", () => {
+    const full = Array.from({ length: MAX_LAUNCHER_PINS }, (_, i) => String(i));
+    expect(applyPins(full, { type: "pin", app: "more" })).toEqual(full);
   });
 });
 

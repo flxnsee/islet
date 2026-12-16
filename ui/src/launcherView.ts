@@ -1,9 +1,19 @@
 import type { IconCache } from "./apps";
 import { fillAppArt } from "./appsView";
 import type { Dropdown } from "./dropdown";
-import { element } from "./dom";
+import { button, element } from "./dom";
 import { icon } from "./icons";
-import { type InstalledApp, launcherKey, moveSelection, searchApps } from "./launcher";
+import {
+  type InstalledApp,
+  type LauncherMemory,
+  type LauncherMemoryCommand,
+  MOST_USED,
+  applyPins,
+  appsByIds,
+  launcherKey,
+  moveSelection,
+  searchApps,
+} from "./launcher";
 import { SHORTCUT, type ShortcutState, startTip } from "./shortcut";
 
 /** Key the launcher opens the dropdown with. */
@@ -15,6 +25,10 @@ export interface LauncherOptions {
   icons: IconCache;
   /** Reads the installed apps, sorted by name. */
   loadApps: () => Promise<InstalledApp[]>;
+  /** Reads the pinned apps and the apps used most. */
+  loadMemory: () => Promise<LauncherMemory>;
+  /** Counts a start or changes the pins, and answers with what is remembered now. */
+  remember: (command: LauncherMemoryCommand) => Promise<LauncherMemory>;
   /** Starts an app. */
   onLaunch: (app: string) => void;
   /**
@@ -29,12 +43,34 @@ export interface LauncherOptions {
 /** Height of a result in CSS pixels, including its padding. */
 const ROW_HEIGHT = 34;
 
+/** How far the pointer moves before a press on a pinned app becomes a drag. */
+const DRAG_THRESHOLD = 5;
+
+/** A pinned app being dragged to a new place. */
+interface Drag {
+  app: string;
+  tile: HTMLElement;
+  pointer: number;
+  x: number;
+  y: number;
+  /** Whether the pointer moved far enough to count as a drag. */
+  moved: boolean;
+  /** The other tiles when the drag started, by their place among the pins. */
+  rects: DOMRect[];
+  /** Where the app would go if dropped now. */
+  target: number | null;
+}
+
 /**
  * The Start button at the head of the line, and the launcher it opens: a
  * search over the installed apps, with a way to Windows' tools and the
  * power buttons.
  *
  * Alt+Space opens it from any window, and closes it again.
+ *
+ * Before you type, it shows the apps pinned to it, as Start does, and
+ * lists the apps started from it most before all the others. A pin on
+ * each app pins it, and pinned apps can be dragged into a new order.
  *
  * The launcher is the one part of the island that takes the keyboard, so
  * you can type right away. Arrow keys move through the results, Enter
@@ -49,12 +85,18 @@ export class LauncherView {
   private readonly options: LauncherOptions;
   private apps: InstalledApp[] = [];
   private loaded = false;
+  private memory: LauncherMemory = { pins: [], used: [] };
   private results: InstalledApp[] = [];
+  /** How many of the results are the most used, listed under their own head. */
+  private mostUsed = 0;
   private selected = 0;
   private input: HTMLInputElement | null = null;
+  private pinned: HTMLElement | null = null;
   private list: HTMLElement | null = null;
-  private readonly rows = new Map<number, HTMLButtonElement>();
+  private readonly rows = new Map<number, HTMLElement>();
+  private readonly tiles = new Map<string, HTMLElement>();
   private observer: ResizeObserver | null = null;
+  private drag: Drag | null = null;
   /** Set when an app takes the keyboard, so it is not given back. */
   private handedOff = false;
 
@@ -113,27 +155,40 @@ export class LauncherView {
       .loadApps()
       .then((apps) => {
         this.apps = apps;
-        this.loaded = true;
-        if (this.isOpen) {
-          this.search(false);
-        }
       })
-      .catch((err: unknown) => {
-        console.error("launcher_apps failed", err);
+      .catch((err: unknown) => console.error("launcher_apps failed", err))
+      .finally(() => {
         this.loaded = true;
-        if (this.isOpen) {
-          this.search(false);
-        }
+        this.redraw();
       });
+    this.options
+      .loadMemory()
+      .then((memory) => this.setMemory(memory))
+      .catch((err: unknown) => console.error("launcher_memory failed", err));
+  }
+
+  private setMemory(memory: LauncherMemory): void {
+    this.memory = memory;
+    this.redraw();
+  }
+
+  /** Shows the apps again, keeping the selection and the list's scroll. */
+  private redraw(): void {
+    if (this.isOpen) {
+      this.search(false);
+    }
   }
 
   private closed(): void {
+    this.endDrag(false);
     this.observer?.disconnect();
     this.observer = null;
     this.input = null;
+    this.pinned = null;
     this.list = null;
     this.results = [];
     this.rows.clear();
+    this.tiles.clear();
     this.options.icons.setVisible("launcher", []);
     // Give the keyboard back unless an app took it, or another window
     // already has it.
@@ -157,6 +212,12 @@ export class LauncherView {
     input.addEventListener("keydown", (event) => this.key(event));
     this.input = input;
 
+    const pinned = element("div", "pinned", el);
+    pinned.setAttribute("role", "group");
+    pinned.setAttribute("aria-label", "Pinned apps");
+    pinned.hidden = true;
+    this.pinned = pinned;
+
     const list = element("div", "results", el);
     list.id = "launcher-results";
     list.setAttribute("role", "listbox");
@@ -179,25 +240,194 @@ export class LauncherView {
   /** Runs the search in the box and redraws the results. */
   private search(fromTyping: boolean): void {
     const query = this.input?.value ?? "";
-    this.results = searchApps(this.apps, query);
+    const typed = query.trim() !== "";
+    if (typed) {
+      this.results = searchApps(this.apps, query, undefined, this.memory.used);
+      this.mostUsed = 0;
+    } else {
+      // The most used first, then every app, as Start lists them.
+      const most = appsByIds(this.apps, this.memory.used).slice(0, MOST_USED);
+      this.results = [...most, ...this.apps];
+      this.mostUsed = most.length;
+    }
     if (fromTyping || this.selected >= this.results.length) {
       this.selected = 0;
     }
-    this.renderResults(query);
-    if (fromTyping && this.list !== null) {
-      this.list.scrollTop = 0;
+    // The rows first: until they are redrawn they stand for the old results.
+    this.renderResults(query, fromTyping);
+    this.renderPinned(typed);
+  }
+
+  /* ---------- Pinned apps ---------- */
+
+  private renderPinned(typed: boolean): void {
+    const pinned = this.pinned;
+    if (pinned === null || this.drag !== null) {
+      return;
+    }
+    this.tiles.clear();
+    pinned.replaceChildren();
+    const apps = typed ? [] : appsByIds(this.apps, this.memory.pins);
+    pinned.hidden = apps.length === 0;
+    if (apps.length > 0) {
+      element("div", "cap-row", pinned).append(this.caption("Pinned"));
+      const grid = element("div", "pin-grid", pinned);
+      for (const app of apps) {
+        this.addTile(grid, app);
+      }
+    }
+    this.showIcons();
+  }
+
+  private caption(text: string): HTMLElement {
+    const span = element("span", "");
+    span.textContent = text;
+    return span;
+  }
+
+  private addTile(grid: HTMLElement, app: InstalledApp): void {
+    const tile = element("div", "tile", grid);
+    this.tiles.set(app.id, tile);
+    tile.setAttribute("role", "button");
+    tile.dataset.app = app.id;
+    tile.title = app.name;
+    const art = element("div", "app-art", tile);
+    fillAppArt(art, app, this.options.icons, this.iconLoaded);
+    element("span", "t", tile).textContent = app.name;
+    const unpin = button("x", tile);
+    unpin.tabIndex = -1;
+    unpin.innerHTML = icon("unpin");
+    unpin.setAttribute("aria-label", `Unpin ${app.name}`);
+    unpin.addEventListener("pointerdown", (event) => event.stopPropagation());
+    unpin.addEventListener("click", (event) => {
+      event.stopPropagation();
+      this.change({ type: "unpin", app: app.id });
+    });
+    tile.addEventListener("pointerdown", (event) => this.startDrag(event, app.id, tile));
+    tile.addEventListener("pointermove", (event) => this.moveDrag(event));
+    tile.addEventListener("pointerup", () => this.endDrag(true));
+    tile.addEventListener("pointercancel", () => this.endDrag(false));
+    tile.addEventListener("click", () => {
+      // The click that ends a drag starts nothing.
+      if (!tile.classList.contains("was-dragged")) {
+        this.launch(app);
+      }
+      tile.classList.remove("was-dragged");
+    });
+  }
+
+  private startDrag(event: PointerEvent, app: string, tile: HTMLElement): void {
+    if (event.button !== 0 || this.drag !== null) {
+      return;
+    }
+    const rects = [...this.tiles.values()].map((other) => other.getBoundingClientRect());
+    this.drag = {
+      app,
+      tile,
+      pointer: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      moved: false,
+      rects,
+      target: null,
+    };
+  }
+
+  private moveDrag(event: PointerEvent): void {
+    const drag = this.drag;
+    if (drag === null || event.pointerId !== drag.pointer) {
+      return;
+    }
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD) {
+        return;
+      }
+      drag.moved = true;
+      drag.tile.setPointerCapture(drag.pointer);
+      drag.tile.classList.add("dragging");
+    }
+    drag.tile.style.translate = `${dx}px ${dy}px`;
+    const target = drag.rects.findIndex(
+      (rect) =>
+        event.clientX >= rect.left &&
+        event.clientX < rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY < rect.bottom,
+    );
+    drag.target = target === -1 ? drag.target : target;
+    const tiles = [...this.tiles.values()];
+    tiles.forEach((tile, i) => {
+      tile.classList.toggle("drop-target", tile !== drag.tile && i === drag.target);
+    });
+  }
+
+  /** Ends a drag, moving the app to where it was dropped if `drop`. */
+  private endDrag(drop: boolean): void {
+    const drag = this.drag;
+    if (drag === null) {
+      return;
+    }
+    this.drag = null;
+    if (!drag.moved) {
+      return;
+    }
+    drag.tile.classList.remove("dragging");
+    drag.tile.classList.add("was-dragged");
+    drag.tile.style.translate = "";
+    for (const tile of this.tiles.values()) {
+      tile.classList.remove("drop-target");
+    }
+    const from = this.memory.pins.indexOf(drag.app);
+    // The tiles show only installed pins, so find the target among all pins.
+    const over = drag.target === null ? undefined : [...this.tiles.keys()][drag.target];
+    const to = over === undefined ? -1 : this.memory.pins.indexOf(over);
+    if (drop && to !== -1 && to !== from) {
+      this.change({ type: "movePin", app: drag.app, index: to });
+    } else {
+      this.redraw();
     }
   }
 
-  private renderResults(query: string): void {
+  /** Changes the pins, shown at once, then as Rust keeps them. */
+  private change(command: LauncherMemoryCommand): void {
+    this.setMemory({ ...this.memory, pins: applyPins(this.memory.pins, command) });
+    this.options
+      .remember(command)
+      .then((memory) => this.setMemory(memory))
+      .catch((err: unknown) => console.error("launcher_remember failed", err));
+  }
+
+  /* ---------- Results ---------- */
+
+  /** The row a result sits in, after the heads of the most used and all apps. */
+  private rowOf(index: number): number {
+    if (this.mostUsed === 0) {
+      return index;
+    }
+    return index < this.mostUsed ? index + 1 : index + 2;
+  }
+
+  /** The result in `row`, or the nearest one after a head. */
+  private indexAt(row: number): number {
+    if (this.mostUsed === 0) {
+      return row;
+    }
+    return row <= this.mostUsed ? Math.max(0, row - 1) : row - 2;
+  }
+
+  private renderResults(query: string, fromTyping: boolean): void {
     const list = this.list;
     if (list === null) {
       return;
     }
+    // Emptying the list would scroll it back to the top.
+    const scrolled = fromTyping ? 0 : list.scrollTop;
     this.rows.clear();
     list.replaceChildren();
     if (this.results.length === 0) {
-      this.options.icons.setVisible("launcher", []);
+      this.showIcons();
       const empty = element("div", "empty", list);
       empty.textContent = !this.loaded
         ? "Finding your apps…"
@@ -209,9 +439,22 @@ export class LauncherView {
     }
     // One spacer keeps the scrollbar the size of the whole catalogue.
     const spacer = element("div", "results-space", list);
-    spacer.style.height = `${this.results.length * ROW_HEIGHT}px`;
+    const heads = this.mostUsed === 0 ? 0 : 2;
+    spacer.style.height = `${(this.results.length + heads) * ROW_HEIGHT}px`;
+    if (this.mostUsed > 0) {
+      this.addHead(list, "Most used", 0);
+      this.addHead(list, "All apps", this.mostUsed + 1);
+    }
+    list.scrollTop = scrolled;
     this.drawRows();
-    this.select(this.selected, true);
+    this.select(this.selected, fromTyping);
+  }
+
+  private addHead(list: HTMLElement, text: string, row: number): void {
+    const head = element("div", "results-head", list);
+    head.setAttribute("role", "presentation");
+    head.style.top = `${row * ROW_HEIGHT}px`;
+    head.textContent = text;
   }
 
   /** Keep a few extra rows above and below the viewport for scrolling.
@@ -219,8 +462,10 @@ export class LauncherView {
   private drawRows(): void {
     const list = this.list;
     if (list === null || this.results.length === 0) return;
-    const first = Math.max(0, Math.floor(list.scrollTop / ROW_HEIGHT) - 3);
-    const end = Math.min(this.results.length, Math.ceil((list.scrollTop + list.clientHeight) / ROW_HEIGHT) + 3);
+    const firstRow = Math.max(0, Math.floor(list.scrollTop / ROW_HEIGHT) - 3);
+    const endRow = Math.ceil((list.scrollTop + list.clientHeight) / ROW_HEIGHT) + 3;
+    const first = this.indexAt(firstRow);
+    const end = Math.min(this.results.length, this.indexAt(endRow));
     for (const [i, row] of this.rows) {
       if (i !== this.selected && (i < first || i >= end)) {
         row.remove();
@@ -231,19 +476,24 @@ export class LauncherView {
       this.addRow(list, i);
     }
     this.addRow(list, this.selected);
-    this.options.icons.setVisible("launcher", [...this.rows.keys()].map((i) => this.results[i].id));
+    this.showIcons();
+  }
+
+  /** Keeps the icons of the apps on screen, and lets the others go. */
+  private showIcons(): void {
+    const ids = [...this.rows.keys()].flatMap((i) => this.results[i]?.id ?? []);
+    this.options.icons.setVisible("launcher", [...ids, ...this.tiles.keys()]);
   }
 
   private addRow(list: HTMLElement, i: number): void {
     if (this.rows.has(i)) return;
     const app = this.results[i];
-    const row = element("button", "li", list);
+    if (app === undefined) return;
+    const row = element("div", "li", list);
     this.rows.set(i, row);
-    row.type = "button";
     row.id = `launcher-${i}`;
-    row.tabIndex = -1;
     row.dataset.app = app.id;
-    row.style.top = `${i * ROW_HEIGHT}px`;
+    row.style.top = `${this.rowOf(i) * ROW_HEIGHT}px`;
     row.setAttribute("role", "option");
     row.setAttribute("aria-posinset", String(i + 1));
     row.setAttribute("aria-setsize", String(this.results.length));
@@ -251,6 +501,16 @@ export class LauncherView {
     const art = element("div", "app-art", row);
     fillAppArt(art, app, this.options.icons, this.iconLoaded);
     element("span", "t", row).textContent = app.name;
+    const isPinned = this.memory.pins.includes(app.id);
+    const pin = button("x", row);
+    pin.tabIndex = -1;
+    pin.innerHTML = icon(isPinned ? "unpin" : "pin");
+    pin.setAttribute("aria-label", isPinned ? `Unpin ${app.name}` : `Pin ${app.name}`);
+    pin.dataset.tip = isPinned ? "Unpin" : "Pin";
+    pin.addEventListener("click", (event) => {
+      event.stopPropagation();
+      this.change({ type: isPinned ? "unpin" : "pin", app: app.id });
+    });
     row.addEventListener("pointermove", () => {
       if (this.selected !== i) this.select(i, false);
     });
@@ -260,10 +520,15 @@ export class LauncherView {
   private readonly iconLoaded = (id: string): void => {
     for (const [i, row] of this.rows) {
       const app = this.results[i];
-      if (app.id !== id) continue;
+      if (app?.id !== id) continue;
       const art = row.querySelector<HTMLElement>(".app-art");
       if (art !== null) fillAppArt(art, app, this.options.icons, this.iconLoaded);
-      return;
+    }
+    const tile = this.tiles.get(id);
+    const app = this.apps.find((entry) => entry.id === id);
+    const art = tile?.querySelector<HTMLElement>(".app-art");
+    if (app !== undefined && art !== null && art !== undefined) {
+      fillAppArt(art, app, this.options.icons, this.iconLoaded);
     }
   };
 
@@ -311,6 +576,12 @@ export class LauncherView {
   private launch(app: InstalledApp): void {
     this.handedOff = true;
     this.options.onLaunch(app.id);
+    this.options
+      .remember({ type: "launched", app: app.id })
+      .then((memory) => {
+        this.memory = memory;
+      })
+      .catch((err: unknown) => console.error("launcher_remember failed", err));
     this.options.dropdown.close();
   }
 }

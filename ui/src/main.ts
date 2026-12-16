@@ -21,7 +21,13 @@ import { ClockView } from "./clock";
 import { Dropdown } from "./dropdown";
 import { type HitShape, layoutRect, trackHitArea, withMargin } from "./hitArea";
 import { quitIsland } from "./island";
-import { type InstalledApp, loadInstalledApps, setLauncherFocus } from "./launcher";
+import {
+  type InstalledApp,
+  loadInstalledApps,
+  loadLauncherMemory,
+  rememberInLauncher,
+  setLauncherFocus,
+} from "./launcher";
 import { LAUNCHER, LauncherView } from "./launcherView";
 import { LEVEL_DURATION, type Level, watchLevels } from "./level";
 import { LevelView } from "./levelView";
@@ -253,6 +259,8 @@ if (
     dropdown,
     icons,
     loadApps: () => loadInstalled(),
+    loadMemory: loadLauncherMemory,
+    remember: rememberInLauncher,
     onLaunch: (app) => onAppsCommand({ type: "launch", app }),
     onFocus: setLauncherFocus,
     onMenu: () => startMenu.open(),
