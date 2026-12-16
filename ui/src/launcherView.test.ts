@@ -11,6 +11,7 @@ class FakeElement {
   innerHTML = "";
   value = "";
   scrollTop = 0;
+  hidden = false;
   clientHeight = 340;
   readonly style = { setProperty: () => {} };
   parent: FakeElement | null = null;
@@ -94,6 +95,15 @@ class FakeDropdown {
   }
 }
 
+/** The list of results in the open launcher. */
+function results(dropdown: FakeDropdown): FakeElement {
+  const list = dropdown.el.children.find((child) => child.className === "results");
+  if (list === undefined) {
+    throw new Error("the launcher has no results");
+  }
+  return list;
+}
+
 beforeEach(() => {
   vi.stubGlobal("document", { createElement: () => new FakeElement(), hasFocus: () => true });
   vi.stubGlobal("window", { addEventListener: () => {} });
@@ -121,13 +131,15 @@ describe("LauncherView", () => {
       dropdown: dropdown as unknown as Dropdown,
       icons: new IconCache(async (id) => `data:${id}`),
       loadApps: async () => Array.from({ length: 1000 }, (_, i) => ({ id: String(i), name: String(i) })),
+      loadMemory: async () => ({ pins: [], used: [] }),
+      remember: async () => ({ pins: [], used: [] }),
       onLaunch: (app) => launched.push(app),
       onFocus: async () => {},
       onMenu: () => {},
     });
     view.toggle();
     await new Promise((resolve) => setTimeout(resolve));
-    const list = dropdown.el.children[1];
+    const list = results(dropdown);
     const input = dropdown.el.children[0].children[0];
     const rows = (): string[] => list.querySelectorAll().map((row) => row.dataset.app);
     expect(rows()).toHaveLength(13);
@@ -150,6 +162,8 @@ describe("LauncherView", () => {
       dropdown: dropdown as unknown as Dropdown,
       icons: new IconCache(async () => null),
       loadApps: async () => ["Browser", "Calendar", "Mail"].map((name) => ({ id: name, name })),
+      loadMemory: async () => ({ pins: [], used: [] }),
+      remember: async () => ({ pins: [], used: [] }),
       onLaunch: (app) => launched.push(app),
       onFocus: async () => {},
       onMenu: () => {},
@@ -157,7 +171,7 @@ describe("LauncherView", () => {
     const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
     const press = (key: string): void => dropdown.el.children[0]?.children[0]?.fire("keydown", { key });
     const selected = (): string[] =>
-      (dropdown.el.children[1]?.children ?? [])
+      results(dropdown).children
         .filter((row) => row.classList.contains("is-selected"))
         .map((row) => row.dataset.app ?? "");
 
@@ -174,5 +188,50 @@ describe("LauncherView", () => {
     expect(selected()).toEqual(["Browser"]);
     press("Enter");
     expect(launched).toEqual(["Browser"]);
+  });
+
+  it("shows the pins and lists the most used first until you type", async () => {
+    const { LauncherView } = await import("./launcherView");
+    const dropdown = new FakeDropdown();
+    const launched: string[] = [];
+    const remembered: string[] = [];
+    const view = new LauncherView(new FakeElement() as unknown as HTMLElement, {
+      dropdown: dropdown as unknown as Dropdown,
+      icons: new IconCache(async () => null),
+      loadApps: async () => ["Browser", "Calendar", "Mail"].map((name) => ({ id: name, name })),
+      loadMemory: async () => ({ pins: ["Calendar", "Gone"], used: ["Mail", "Gone", "Browser"] }),
+      remember: async (command) => {
+        remembered.push(`${command.type} ${command.app}`);
+        return { pins: ["Calendar"], used: ["Mail", "Browser"] };
+      },
+      onLaunch: (app) => launched.push(app),
+      onFocus: async () => {},
+      onMenu: () => {},
+    });
+    const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
+    const lines = (): string[] =>
+      results(dropdown).children.flatMap((child) =>
+        child.className === "results-head" ? [`# ${child.textContent}`] : (child.dataset.app ?? []),
+      );
+    const pinned = (): FakeElement | undefined =>
+      dropdown.el.children.find((child) => child.className === "pinned");
+
+    view.toggle();
+    await settle();
+    expect(lines()).toEqual(["# Most used", "# All apps", "Mail", "Browser", "Browser", "Calendar", "Mail"]);
+    const tiles = pinned()?.children[1]?.children ?? [];
+    expect(tiles.map((tile) => tile.dataset.app)).toEqual(["Calendar"]);
+    expect(pinned()?.hidden).toBe(false);
+
+    const input = dropdown.el.children[0].children[0];
+    input.value = "b";
+    input.fire("input");
+    expect(lines()).toEqual(["Browser"]);
+    expect(pinned()?.hidden).toBe(true);
+
+    input.fire("keydown", { key: "Enter" });
+    await settle();
+    expect(launched).toEqual(["Browser"]);
+    expect(remembered).toEqual(["launched Browser"]);
   });
 });
