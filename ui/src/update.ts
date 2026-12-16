@@ -1,5 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { element } from "./dom";
+import { icon } from "./icons";
 
 /** Where Islet stands with updates, as `UpdateState` in `islet-core`. */
 export type UpdateState =
@@ -80,6 +82,36 @@ export function islandButton({ state, portable }: UpdatePayload): UpdateButton |
     default:
       return null;
   }
+}
+
+/** How long "Islet X is out" stays in the line, in milliseconds. */
+export const UPDATE_NOTICE_DURATION = 12_000;
+
+interface UpdateNotice {
+  version: string;
+  action: string;
+}
+
+/** Remember only releases the user had a chance to see this session. */
+export class UpdateNotices {
+  private readonly announced = new Set<string>();
+
+  next({ state, portable }: UpdatePayload, canShow: boolean): UpdateNotice | null {
+    if (!canShow || state.kind !== "available" || this.announced.has(state.version)) {
+      return null;
+    }
+    this.announced.add(state.version);
+    return { version: state.version, action: portable ? "Download" : "Update now" };
+  }
+}
+
+/** The face of the "Islet X is out" popup; a click on it gets the update. */
+export function updateFace({ version, action }: UpdateNotice): HTMLElement {
+  const face = element("div", "pop-face opens");
+  face.innerHTML = icon("download");
+  element("b", "", face).textContent = `Islet ${version} is out`;
+  element("span", "", face).textContent = action;
+  return face;
 }
 
 /** What the settings window says about updates. */

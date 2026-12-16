@@ -6,11 +6,12 @@
 //! release key. The public half of that key is in `tauri.conf.json`, so
 //! only an installer the release workflow signed is ever run.
 //!
-//! Islet looks for a newer version a minute after it starts and then every
-//! few hours, unless the settings say not to, and the user can also ask in
-//! the settings. It only says what it found: installing waits until the
-//! user asks, since it needs an administrator and Islet quits for it. The
-//! installer starts Islet again once it is done.
+//! Islet looks for a newer version soon after it starts and then every few
+//! minutes, so a release is found shortly after it is published, unless
+//! the settings say not to. The user can also ask in the settings. Each
+//! look reads one small file. It only says what it found: installing waits
+//! until the user asks, since it needs an administrator and Islet quits
+//! for it. The installer starts Islet again once it is done.
 //!
 //! A portable copy is not installed, and the installer would put a second
 //! copy in Program Files. It looks for updates all the same, but getting
@@ -21,7 +22,7 @@
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use islet_core::update::{self, UpdateState};
 use semver::Version;
@@ -34,18 +35,15 @@ use crate::settings::Config;
 /// Name of the event that carries an [`UpdatePayload`] to the UI.
 pub const UPDATE_CHANGED: &str = "update-changed";
 
-/// How long after starting Islet first looks, so it does not slow down
-/// signing in.
-const FIRST_CHECK: Duration = Duration::from_secs(60);
+/// How long after starting Islet first looks, so the look does not compete
+/// with the island showing for the first time.
+const FIRST_CHECK: Duration = Duration::from_secs(10);
 
-/// How long Islet waits after a look that worked before the next one.
-const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+/// Retry on the same schedule if the network was unavailable.
+const EVERY: Duration = Duration::from_secs(5 * 60);
 
-/// How often the waiting thread wakes to see if a look is due. It goes by
-/// the wall clock, which keeps counting while the PC sleeps. A look that
-/// failed is made again this soon, since Islet often starts before the
-/// network does.
-const NAP: Duration = Duration::from_secs(10 * 60);
+/// A stalled manifest request must not block later checks.
+const CHECK_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// What the UI receives about updates.
 #[derive(Debug, Clone, Serialize)]
@@ -84,6 +82,40 @@ impl Updates {
 }
 
 impl Inner {
+    /// Record the result only if no newer check or download took over.
+    fn finish_check(
+        &mut self,
+        revision: u64,
+        result: Result<Option<Update>, String>,
+        asked: bool,
+    ) -> Option<UpdatePayload> {
+        if self.revision != revision {
+            return None;
+        }
+        let next = match result {
+            Ok(found) => {
+                let newest = found.as_ref().map(|update| update.version.clone());
+                tracing::debug!(newest = newest.as_deref(), "looked for updates");
+                self.found = found;
+                self.state.checked(newest)
+            }
+            Err(err) => {
+                tracing::warn!(error = %err, "failed to look for updates");
+                self.state.check_failed(err, asked)
+            }
+        };
+        self.set(next)
+    }
+
+    fn set(&mut self, state: UpdateState) -> Option<UpdatePayload> {
+        if self.state == state {
+            return None;
+        }
+        self.state = state;
+        self.revision += 1;
+        Some(self.payload())
+    }
+
     fn payload(&self) -> UpdatePayload {
         UpdatePayload {
             revision: self.revision,
@@ -96,16 +128,12 @@ impl Inner {
 
 /// Moves to `state` and tells the UI, if it is new.
 fn set(app: &AppHandle, state: UpdateState) {
-    let updates = app.state::<Updates>();
-    let payload = {
-        let mut inner = updates.lock();
-        if inner.state == state {
-            return;
-        }
-        inner.state = state;
-        inner.revision += 1;
-        inner.payload()
-    };
+    let payload = app.state::<Updates>().lock().set(state);
+    emit(app, payload);
+}
+
+fn emit(app: &AppHandle, payload: Option<UpdatePayload>) {
+    let Some(payload) = payload else { return };
     tracing::debug!(state = ?payload.state, "update state changed");
     if let Err(err) = app.emit(UPDATE_CHANGED, payload) {
         tracing::warn!(error = %err, "failed to send the update state to the ui");
@@ -123,15 +151,11 @@ pub fn start(app: &AppHandle) {
         .name("update-check".to_owned())
         .spawn(move || {
             thread::sleep(FIRST_CHECK);
-            let mut due = SystemTime::now();
             loop {
-                if SystemTime::now() >= due
-                    && app.state::<Config>().settings().updates.check
-                    && tauri::async_runtime::block_on(check(&app, false))
-                {
-                    due = SystemTime::now() + EVERY;
+                if app.state::<Config>().settings().updates.check {
+                    tauri::async_runtime::block_on(check(&app, false));
                 }
-                thread::sleep(NAP);
+                thread::sleep(EVERY);
             }
         });
     if let Err(err) = spawned {
@@ -140,39 +164,26 @@ pub fn start(app: &AppHandle) {
 }
 
 /// Looks for a newer version. `asked` says the user asked to, which shows
-/// the check under way and a check that failed. Returns whether it got an
-/// answer, or need not ask because an update is being looked at already.
-async fn check(app: &AppHandle, asked: bool) -> bool {
-    if app.state::<Updates>().lock().state.busy() {
-        return true;
-    }
-    if asked {
-        set(app, UpdateState::Checking);
-    }
-    let found = find_update(app).await;
-    let answered = found.is_ok();
+/// the check under way and a check that failed. Does nothing while an
+/// update is being downloaded or installed.
+async fn check(app: &AppHandle, asked: bool) {
     let updates = app.state::<Updates>();
-    let next = {
+    let (revision, payload) = {
         let mut inner = updates.lock();
-        match found {
-            Ok(found) => {
-                let newest = found.as_ref().map(|update| update.version.clone());
-                tracing::info!(newest = newest.as_deref(), "looked for updates");
-                let next = inner.state.checked(newest);
-                // A download under way keeps the version it started with.
-                if next.version() == found.as_ref().map(|update| update.version.as_str()) {
-                    inner.found = found;
-                }
-                next
-            }
-            Err(err) => {
-                tracing::warn!(error = %err, "failed to look for updates");
-                inner.state.check_failed(err, asked)
-            }
+        if inner.state.busy() {
+            return;
         }
+        let payload = if asked {
+            inner.set(UpdateState::Checking)
+        } else {
+            None
+        };
+        (inner.revision, payload)
     };
-    set(app, next);
-    answered
+    emit(app, payload);
+    let found = find_update(app).await;
+    let payload = updates.lock().finish_check(revision, found, asked);
+    emit(app, payload);
 }
 
 /// Older releases such as v0.2.0 have no update manifest. The plugin also
@@ -224,6 +235,7 @@ fn check_tag(current: &Version, tag: &str) -> anyhow::Result<()> {
 fn updater(app: &AppHandle) -> Result<Updater, String> {
     let handle = app.clone();
     app.updater_builder()
+        .timeout(CHECK_TIMEOUT)
         .on_before_exit(move || {
             // Islet quits for the installer without a `RunEvent::Exit`, so
             // undo what it changed in Windows here, as on any way out.
@@ -330,6 +342,42 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn background_results_cannot_replace_a_manual_check_or_download() {
+        let mut inner = Inner::default();
+        let revision = inner.revision;
+        for state in [
+            UpdateState::Checking,
+            UpdateState::Downloading {
+                version: "0.6.0".to_owned(),
+                percent: None,
+            },
+        ] {
+            inner.set(state.clone());
+            assert!(inner.finish_check(revision, Ok(None), false).is_none());
+            assert!(
+                inner
+                    .finish_check(revision, Err("offline".to_owned()), false)
+                    .is_none()
+            );
+            assert_eq!(inner.state, state);
+        }
+    }
+
+    #[test]
+    fn repeated_checks_and_offline_retries_do_not_send_another_event() {
+        let mut inner = Inner::default();
+        assert!(inner.finish_check(0, Ok(None), false).is_some());
+        assert!(inner.finish_check(1, Ok(None), false).is_none());
+        assert!(
+            inner
+                .finish_check(1, Err("offline".to_owned()), false)
+                .is_none()
+        );
+        assert_eq!(inner.revision, 1);
+        assert_eq!(inner.state, UpdateState::UpToDate);
+    }
 
     #[test]
     fn missing_manifest_only_succeeds_for_a_known_current_or_older_release() {

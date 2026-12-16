@@ -154,10 +154,14 @@ edge. It follows when you change monitors, resolution or scale.
 <summary><b>How does it update?</b></summary>
 <br>
 
-Islet looks for new versions on GitHub and offers them under the clock. It
-installs one only when you click. Turn off **Look for updates** in the settings
-to stop it looking. The portable copy opens the release page instead, where you
-download the new `.zip` and unzip it over the old one; your `data` folder stays.
+Islet checks GitHub ten seconds after launch and every five minutes after
+that. When a new version is available, click **Update now** in the island
+to install it. If you miss the notice, the update stays under the clock
+and in Settings. Turn off **Look for updates** in Settings to stop automatic
+checks.
+
+In a portable copy, **Download** opens the release page. Download the new
+`.zip` and unzip it over the old one to keep your `data` folder.
 </details>
 
 <details>

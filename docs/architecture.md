@@ -742,17 +742,21 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
    so the key must never be lost or replaced: installed copies would stop
    accepting updates. A plain `npm run tauri build` signs nothing and needs
    no key.
-3. `update.rs` reads `latest.json` from the newest published release a
-   minute after launch and every six hours, while `updates.check` in
-   `settings.json` is on (the default). It goes by the wall clock, so the
-   hours count while the PC sleeps. A development build never looks by
-   itself. A check that fails by itself, say while offline, changes
-   nothing and is made again ten minutes later; one the user asked for in
-   the settings says it failed.
-4. When a newer version is found, the clock's dropdown offers it, and the
-   settings show it. Nothing is installed until the user asks. The
-   download is checked against the signature, then Islet puts the taskbar
-   back and its tray icons away, and quits for `msiexec /passive`. Windows
+3. `update.rs` reads `latest.json` from the newest published release ten
+   seconds after launch and every five minutes, while `updates.check` in
+   `settings.json` is on (the default). Development builds skip automatic
+   checks. The manifest request times out after 15 seconds. A failed
+   background check leaves the state alone and retries on the next cycle.
+   A manual check reports errors. The updater discards background results
+   if a manual check or download changed the revision in the meantime.
+4. The island shows a new release for 12 seconds, once per version per
+   session. If the island is hidden or another popup is active, the notice
+   waits and checks the latest state before appearing. The clock and
+   settings keep offering the update after the notice closes. Clicking
+   **Download** in a portable copy opens the release page. In an installed
+   copy, clicking **Update now** starts the download. Islet verifies the
+   signature, restores the taskbar, removes its tray icons and quits
+   for `msiexec /passive`. Windows
    asks for an administrator, the installer shows its progress, and its
    `AUTOLAUNCHAPP` step starts the new Islet.
 5. If the user turns down the administrator prompt, nothing is installed
