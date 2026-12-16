@@ -173,10 +173,14 @@ fn settle(app: &AppHandle) {
 fn place(window: &WebviewWindow) -> anyhow::Result<()> {
     let monitor = target_monitor(window)?;
     let scale = monitor.scale_factor();
+    let mut logical = island_size(window)?;
+    logical.height = window
+        .state::<crate::hit_area::LastHitArea>()
+        .height(logical.height);
     let frame = layout::island_frame(
         monitor_rect(&monitor),
         scale,
-        logical_size(window)?,
+        logical,
         window.state::<Config>().settings().island.place,
         TOP_MARGIN,
     );
@@ -248,7 +252,7 @@ fn zone(window: &WebviewWindow) -> anyhow::Result<Rect> {
 }
 
 /// The island's size in logical pixels, as declared in `tauri.conf.json`.
-fn logical_size(window: &WebviewWindow) -> anyhow::Result<LogicalSize> {
+pub(crate) fn island_size(window: &WebviewWindow) -> anyhow::Result<LogicalSize> {
     let config = window
         .config()
         .app

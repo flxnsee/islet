@@ -59,6 +59,10 @@ export function trackHitArea(measure: () => HitShape[]): () => void {
     return () => {};
   }
 
+  // Measure a panel against the full height in tauri.conf.json even
+  // before its first hit area expands the compact native window.
+  document.documentElement.style.setProperty("--island-height", "640px");
+
   let last = "";
   let frame = 0;
 

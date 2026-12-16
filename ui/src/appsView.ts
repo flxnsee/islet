@@ -141,6 +141,7 @@ export class AppsView {
   render(apps: RunningApp[], pins: PinnedApp[]): void {
     this.apps = apps;
     this.items = taskbarItems(pins, apps);
+    this.options.icons.setVisible("taskbar", this.items.map((item) => item.id));
     // Rebuilding the row mid-drag would drop the icon under the pointer.
     if (this.drag === null) {
       this.renderRow();
@@ -272,10 +273,10 @@ export class AppsView {
 
   /** Puts the app's icon, or a letter until it loads, into `art`. */
   private fillArt(art: HTMLElement, app: { id: string; name: string }): void {
-    fillAppArt(art, app, this.options.icons, (id) => this.iconLoaded(id));
+    fillAppArt(art, app, this.options.icons, this.iconLoaded);
   }
 
-  private iconLoaded(id: string): void {
+  private readonly iconLoaded = (id: string): void => {
     const item = findItem(this.items, id);
     const art = this.row.querySelector<HTMLElement>(
       `:scope > .app[data-app="${CSS.escape(id)}"] .app-art`,
@@ -284,7 +285,7 @@ export class AppsView {
       this.fillArt(art, item);
     }
     this.refreshMenu(true);
-  }
+  };
 
   /** Moves the highlight to the app in front, gliding from the last one. */
   private placeGlide(): void {
@@ -717,7 +718,7 @@ export function fillAppArt(
   if (typeof icon !== "string") {
     icons.request(app.id, onLoad);
   }
-  const key = icon ?? `letter:${app.name}`;
+  const key = icon === null || icon === undefined ? `letter:${app.name}` : app.id;
   if (art.dataset.icon === key) {
     return;
   }

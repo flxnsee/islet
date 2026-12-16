@@ -1753,6 +1753,7 @@ name = "islet-core"
 version = "0.4.2"
 dependencies = [
  "base64 0.23.1",
+ "miniz_oxide 0.9.1",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

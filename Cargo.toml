@@ -15,6 +15,7 @@ base64 = "0.23"
 islet-core = { path = "crates/islet-core" }
 islet-themes = { path = "crates/islet-themes" }
 islet-windows = { path = "crates/islet-windows" }
+miniz_oxide = "0.9"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
 # Only for the crypto provider reqwest's TLS needs: ring, which the updater
 # already brings.

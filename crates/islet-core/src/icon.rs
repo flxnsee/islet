@@ -1,13 +1,12 @@
 //! App icons: turns the pixels Windows draws an icon into a PNG the UI can
 //! show as an `<img>`.
 //!
-//! Icons are small (a few kilobytes of pixels), so the PNG is written with
-//! uncompressed deflate blocks. That keeps the encoder a few lines long and
-//! free of dependencies, and the result is still well under the size of
-//! one album cover.
+//! Even small icons add up across a whole launcher or tray. Use fast
+//! lossless deflate before the PNG is copied into IPC and image URLs.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use miniz_oxide::deflate::compress_to_vec_zlib;
 
 /// Largest icon edge accepted, in pixels.
 pub const MAX_ICON_SIZE: u32 = 256;
@@ -105,7 +104,7 @@ impl IconPixels {
 
         let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
         chunk(&mut png, b"IHDR", &ihdr);
-        chunk(&mut png, b"IDAT", &zlib_stored(&raw));
+        chunk(&mut png, b"IDAT", &compress_to_vec_zlib(&raw, 1));
         chunk(&mut png, b"IEND", &[]);
         png
     }
@@ -135,30 +134,6 @@ fn chunk(png: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
     png.extend_from_slice(&crc.to_be_bytes());
 }
 
-/// A zlib stream holding `data` in uncompressed deflate blocks.
-fn zlib_stored(data: &[u8]) -> Vec<u8> {
-    const BLOCK: usize = 0xFFFF;
-    let blocks = data.len().div_ceil(BLOCK).max(1);
-    let mut out = Vec::with_capacity(data.len() + blocks * 5 + 6);
-    // Deflate with a 32 KiB window, no preset dictionary; the header is a
-    // multiple of 31 as zlib requires.
-    out.extend_from_slice(&[0x78, 0x01]);
-    let mut pieces = data.chunks(BLOCK).peekable();
-    if pieces.peek().is_none() {
-        out.extend_from_slice(&[1, 0, 0, 0xFF, 0xFF]);
-    }
-    while let Some(piece) = pieces.next() {
-        let last = u8::from(pieces.peek().is_none());
-        let len = u16::try_from(piece.len()).unwrap_or(u16::MAX);
-        out.push(last);
-        out.extend_from_slice(&len.to_le_bytes());
-        out.extend_from_slice(&(!len).to_le_bytes());
-        out.extend_from_slice(piece);
-    }
-    out.extend_from_slice(&adler32(data).to_be_bytes());
-    out
-}
-
 fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFF_u32;
     for &byte in data {
@@ -171,16 +146,6 @@ fn crc32(data: &[u8]) -> u32 {
     !crc
 }
 
-fn adler32(data: &[u8]) -> u32 {
-    const MOD: u32 = 65_521;
-    let (mut a, mut b) = (1_u32, 0_u32);
-    for &byte in data {
-        a = (a + u32::from(byte)) % MOD;
-        b = (b + a) % MOD;
-    }
-    (b << 16) | a
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -189,7 +154,6 @@ mod tests {
     fn checksums_match_known_values() {
         assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
         assert_eq!(crc32(b"IEND"), 0xAE42_6082);
-        assert_eq!(adler32(b"Wikipedia"), 0x11E6_0398);
     }
 
     #[test]
@@ -235,13 +199,11 @@ mod tests {
         assert_eq!(&png[16..24], &[0, 0, 0, 2, 0, 0, 0, 1]);
         assert!(png.ends_with(&[0, 0, 0, 0, b'I', b'E', b'N', b'D', 0xAE, 0x42, 0x60, 0x82]));
 
-        // The image data is one stored block: filter byte and two pixels.
         let idat = &png[33..];
         assert_eq!(&idat[4..8], b"IDAT");
-        let zlib = &idat[8..8 + 2 + 5 + 9 + 4];
-        assert_eq!(&zlib[..2], &[0x78, 0x01]);
-        assert_eq!(&zlib[2..7], &[1, 9, 0, 0xF6, 0xFF]);
-        assert_eq!(&zlib[7..16], &[0, 255, 0, 0, 255, 0, 0, 255, 255]);
+        let size = u32::from_be_bytes(idat[..4].try_into().expect("chunk size")) as usize;
+        let raw = miniz_oxide::inflate::decompress_to_vec_zlib(&idat[8..8 + size]).expect("zlib");
+        assert_eq!(raw, [0, 255, 0, 0, 255, 0, 0, 255, 255]);
         assert!(
             icon.data_url()
                 .starts_with("data:image/png;base64,iVBORw0KGgo")
@@ -249,14 +211,9 @@ mod tests {
     }
 
     #[test]
-    fn splits_large_images_into_blocks() {
-        let data = vec![7; 0xFFFF + 10];
-        let zlib = zlib_stored(&data);
-        assert_eq!(zlib[2], 0, "first block is not the last");
-        assert_eq!(&zlib[3..5], &[0xFF, 0xFF]);
-        let second = 2 + 5 + 0xFFFF;
-        assert_eq!(&zlib[second..second + 5], &[1, 10, 0, 0xF5, 0xFF]);
-        assert_eq!(zlib.len(), 2 + 5 + 0xFFFF + 5 + 10 + 4);
+    fn compresses_solid_icons() {
+        let icon = IconPixels::from_bgra(64, 64, &vec![255; 64 * 64 * 4]).expect("icon");
+        assert!(icon.to_png().len() < 1024);
     }
 
     #[test]

@@ -219,39 +219,70 @@ export function placeholderLetter(name: string): string {
 /** How long after finding no icon for an app to look again, in milliseconds. */
 export const ICON_RETRY = 30_000;
 
-/**
- * Loads each app's icon once and keeps it. Icons stay until the UI
- * reloads; the island rarely sees more than a few dozen apps. A missing
- * one is looked for again after {@link ICON_RETRY}, since Windows can fail
- * to draw it while it is still starting.
- */
+/** The shell draws one icon at a time. Keep one more in flight to hide
+ * the round trip without making a blocking Rust task for every row. */
+const ICON_CONCURRENCY = 2;
+type IconListener = (app: string) => void;
+
+/** Share icons between the taskbar and visible search results. */
 export class IconCache {
   private readonly load: (app: string) => Promise<string | null>;
   private readonly icons = new Map<string, string | null>();
-  private readonly loading = new Set<string>();
-  /** When each missing icon was last looked for. */
   private readonly missed = new Map<string, number>();
+  private readonly queued = new Map<string, Set<IconListener>>();
+  private readonly loading = new Map<string, Set<IconListener>>();
+  private readonly visible = { taskbar: new Set<string>(), launcher: new Set<string>() };
 
   constructor(load: (app: string) => Promise<string | null>) {
     this.load = load;
   }
 
-  /** The icon if loaded: a URL, `null` if the app has none, `undefined` if not yet known. */
+  /** Forget closed apps and skip requests scrolled out of view. A load
+   * already in progress can still be reused if its row comes back. */
+  setVisible(view: "taskbar" | "launcher", ids: string[]): void {
+    this.visible[view] = new Set(ids);
+    const needed = (id: string): boolean =>
+      this.visible.taskbar.has(id) || this.visible.launcher.has(id);
+    for (const id of this.icons.keys()) {
+      if (!needed(id)) {
+        this.icons.delete(id);
+        this.missed.delete(id);
+      }
+    }
+    for (const id of this.queued.keys()) {
+      if (!needed(id)) this.queued.delete(id);
+    }
+    for (const [id, listeners] of this.loading) {
+      if (!needed(id)) listeners.clear();
+    }
+  }
+
+  /** The icon if loaded: a URL, null if missing, undefined if unknown. */
   get(app: string): string | null | undefined {
     return this.icons.get(app);
   }
 
-  /**
-   * Starts loading the icon unless it is known or on its way, or was
-   * missing a moment ago; calls `onLoad` when that tells something new.
-   */
-  request(app: string, onLoad: (app: string) => void): void {
-    const known = this.icons.get(app);
+  request(app: string, onLoad: IconListener): void {
     const missed = this.missed.get(app) ?? Number.NEGATIVE_INFINITY;
-    if (typeof known === "string" || this.loading.has(app) || performance.now() - missed < ICON_RETRY) {
+    if (typeof this.icons.get(app) === "string" || performance.now() - missed < ICON_RETRY) {
       return;
     }
-    this.loading.add(app);
+    const listeners = this.loading.get(app) ?? this.queued.get(app);
+    if (listeners !== undefined) {
+      listeners.add(onLoad);
+      return;
+    }
+    this.queued.set(app, new Set([onLoad]));
+    this.pump();
+  }
+
+  private pump(): void {
+    if (this.loading.size >= ICON_CONCURRENCY) return;
+    const next = this.queued.entries().next();
+    if (next.done) return;
+    const [app, listeners] = next.value;
+    this.queued.delete(app);
+    this.loading.set(app, listeners);
     this.load(app)
       .catch((err: unknown) => {
         console.error("app_icon failed", err);
@@ -259,12 +290,17 @@ export class IconCache {
       })
       .then((icon) => {
         this.loading.delete(app);
+        this.pump();
+        if (listeners.size === 0) return;
+        const known = this.icons.get(app);
         this.icons.set(app, icon);
         if (icon === null) {
           this.missed.set(app, performance.now());
+        } else {
+          this.missed.delete(app);
         }
         if (icon !== known) {
-          onLoad(app);
+          for (const notify of listeners) notify(app);
         }
       });
   }

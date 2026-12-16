@@ -93,3 +93,30 @@ and renderer +12.
 - Windows trims the working set of a process that sits unused: what Task
   Manager shows fell from about 175 to 95 MB within half an hour, and rose
   to 136 MB again when the island was used. The private bytes stayed.
+
+## Compact window and launcher
+
+Compared release builds of `64e57ad` and the same revision with the
+compact window, panel cleanup and icon changes. Both ran on Windows 11
+at 100% scale with winter active and a video playing. A separate test
+profile kept the island visible with taskbar takeover, automatic hiding,
+the launcher shortcut and tray collection off. The memory script matched
+the renamed test executable and its six WebView2 processes.
+
+| State | Private MB before | After | Private WS MB before | After |
+|---|---:|---:|---:|---:|
+| Collapsed, after startup settled | 239.2 | 242.8 | 147.4 | 145.9 |
+| Launcher open, scrolled to the last app | 336.8 | 257.7 | 236.7 | 160.2 |
+| Collapsed again after Escape | 283.8 | 248.3 | 187.5 | 157.3 |
+
+The idle row uses five samples one second apart on a warm start. The
+launcher rows use three samples one second apart, scrolling a page at
+a time through the same list. The largest difference was in the renderer.
+After closing, its private working set went from 67.8 to 47.0 MB.
+The native process still held 39.9 MB after closing, up from 8.8 MB
+before opening the launcher.
+
+Idle memory varied between launches, especially GPU private bytes.
+The smaller surface did not show a clear reduction in idle private
+bytes. These short runs do not establish an upper bound or long-term
+memory stability.

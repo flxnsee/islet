@@ -85,8 +85,12 @@ export class TrayView {
   private toggleTray(): void {
     this.dropdown.toggle(TRAY, this.tray, TRAY, (el) => {
       this.grid = element("div", "tray-icons", el);
-      this.buttons.clear();
       this.drawIcons();
+    }, {
+      onClose: () => {
+        this.grid = null;
+        this.buttons.clear();
+      },
     });
   }
 

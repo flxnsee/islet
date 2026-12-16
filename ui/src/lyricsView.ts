@@ -129,7 +129,11 @@ export class LyricsView {
    * room beside it comes and goes. Called whenever the line moves.
    */
   place(): void {
-    const fits = this.room() >= MIN_WIDTH;
+    if (!this.wanted && !this.present) {
+      return;
+    }
+    const room = this.room();
+    const fits = room >= MIN_WIDTH;
     if (this.wanted && fits !== this.showing) {
       this.sync();
       return;
@@ -140,7 +144,6 @@ export class LyricsView {
     const lineLeft = this.line.offsetLeft;
     const lineRight = lineLeft + this.line.offsetWidth;
     const atRight = document.documentElement.dataset.place === "right";
-    const room = this.room();
     const width = Math.min(this.pill.offsetWidth, room);
     const left = atRight ? lineLeft - GAP - width : lineRight + GAP;
     this.pill.style.left = `${left}px`;

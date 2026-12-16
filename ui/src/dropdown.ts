@@ -209,6 +209,7 @@ export class Dropdown {
       return;
     }
     this.current = null;
+    this.signature = "";
     this.anchor?.classList.remove("open");
     this.anchor = null;
     this.endOptions();

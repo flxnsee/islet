@@ -10,10 +10,25 @@ use std::sync::{Mutex, PoisonError};
 
 use anyhow::{Context as _, anyhow};
 use islet_core::hit_area::{HitArea, LogicalRect};
-use islet_core::layout::Size;
+use islet_core::layout::{Size, to_physical};
 use islet_windows::region::OwnWindow;
 use serde::Deserialize;
-use tauri::{Manager as _, State, WebviewWindow};
+use tauri::{Manager as _, PhysicalSize, State, WebviewWindow};
+
+/// Enough for the line, the lyrics beside it and a one-line tooltip.
+/// Keep the full width so opening a panel never moves its anchor.
+const COMPACT_HEIGHT: f64 = 112.0;
+
+fn surface_height(requests: &[HitAreaRequest], full: f64) -> f64 {
+    if requests
+        .iter()
+        .any(|area| area.y + area.height > COMPACT_HEIGHT)
+    {
+        full
+    } else {
+        COMPACT_HEIGHT.min(full)
+    }
+}
 
 /// One shape's bounds as reported by the UI, in CSS pixels relative to the
 /// viewport.
@@ -31,6 +46,12 @@ pub struct HitAreaRequest {
 pub struct LastHitArea(Mutex<Option<Vec<HitAreaRequest>>>);
 
 impl LastHitArea {
+    /// Keep the same surface when the monitor or DPI changes.
+    pub fn height(&self, full: f64) -> f64 {
+        let last = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        surface_height(last.as_deref().unwrap_or_default(), full)
+    }
+
     fn get(&self) -> Option<Vec<HitAreaRequest>> {
         // The value is replaced whole, so a panic elsewhere cannot leave it
         // half written.
@@ -91,9 +112,20 @@ fn apply(window: &WebviewWindow, requests: &[HitAreaRequest]) -> anyhow::Result<
         let size = window
             .inner_size()
             .context("failed to read the window size")?;
+        // Measure panels at their full height even while compact. Grow
+        // before clipping the region, and shrink once the panel is gone.
+        let height = to_physical(
+            surface_height(requests, crate::window::island_size(window)?.height),
+            scale,
+        );
+        if size.height != height {
+            window
+                .set_size(PhysicalSize::new(size.width, height))
+                .context("failed to fit the island to its content")?;
+        }
         let size = Size {
             width: size.width,
-            height: size.height,
+            height,
         };
         for req in requests {
             let bounds = LogicalRect {
@@ -122,4 +154,31 @@ fn apply(window: &WebviewWindow, requests: &[HitAreaRequest]) -> anyhow::Result<
 
     tracing::debug!(?areas, "hit area updated");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_panel_needs_the_tall_surface() {
+        let area = |y, height| HitAreaRequest {
+            x: 0.0,
+            y,
+            width: 300.0,
+            height,
+            radius: 8.0,
+        };
+        let line = area(7.0, 53.0);
+        let tip = area(62.0, 26.0);
+        let panel = area(59.0, 581.0);
+        let last = LastHitArea::default();
+        assert_eq!(last.height(640.0), COMPACT_HEIGHT);
+        last.set(vec![line, line, tip]);
+        assert_eq!(last.height(640.0), COMPACT_HEIGHT);
+        last.set(vec![line, panel, tip]);
+        assert_eq!(last.height(640.0), 640.0);
+        last.set(vec![line]);
+        assert_eq!(last.height(640.0), COMPACT_HEIGHT);
+    }
 }

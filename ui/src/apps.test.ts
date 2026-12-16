@@ -106,13 +106,33 @@ describe("IconCache", () => {
         resolve();
       });
     });
-    cache.request("a", () => loaded.push("again"));
+      cache.request("a", () => loaded.push("launcher"));
     expect(cache.get("a")).toBeUndefined();
     await done;
     expect(cache.get("a")).toBe("data:a");
     cache.request("a", () => loaded.push("again"));
     expect(load).toHaveBeenCalledTimes(1);
-    expect(loaded).toEqual(["a"]);
+    expect(loaded).toEqual(["a", "launcher"]);
+  });
+
+  it("skips stale queued and late icons while keeping shared ones until both views let go", async () => {
+    const load = vi.fn(async (id: string) => `data:${id}`);
+    const cache = new IconCache(load);
+    const loaded = vi.fn();
+    cache.setVisible("taskbar", ["a"]);
+    cache.setVisible("launcher", ["a", "b", "c", "d"]);
+    for (const id of ["a", "b", "c", "d"]) cache.request(id, loaded);
+    expect(load).toHaveBeenCalledTimes(2);
+    cache.setVisible("launcher", ["d"]);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(load.mock.calls.flat()).toEqual(["a", "b", "d"]);
+    expect(loaded.mock.calls.flat()).toEqual(["a", "d"]);
+    expect(cache.get("b")).toBeUndefined();
+    cache.setVisible("launcher", []);
+    expect(cache.get("d")).toBeUndefined();
+    expect(cache.get("a")).toBe("data:a");
+    cache.setVisible("taskbar", []);
+    expect(cache.get("a")).toBeUndefined();
   });
 
   it("remembers apps without an icon, also after errors", async () => {

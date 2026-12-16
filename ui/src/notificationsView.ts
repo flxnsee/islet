@@ -55,11 +55,14 @@ export class NotificationsView {
 
   stop(): void {
     this.showing = false;
+    this.reading++;
+    this.payload = null;
     this.list = null;
     clearTimeout(this.timer);
   }
 
   private read(ask: boolean): void {
+    if (!this.showing) return;
     clearTimeout(this.timer);
     const reading = ++this.reading;
     this.calls
