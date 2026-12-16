@@ -6,6 +6,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
+![Islet minor update](docs/releases/minor.webp)
+
 ### Added
 
 - Winter has a candy cane beside the clock, as the other seasons have a
@@ -131,14 +135,6 @@ project uses [Semantic Versioning](https://semver.org/).
   has the shortcut.
 - A theme can choose the colours of its particles with `colors` in
   `theme.json`, for light and for dark mode.
-
-- The launcher has pinned apps, as Start does. A pin beside each app
-  pins it to a grid at the top, and pinned apps can be dragged into a
-  new order. They are apart from the apps pinned to the line.
-- Before you type, the launcher lists the apps you start from it most
-  first, under "Most used". A search also puts them first among equally
-  good matches. An app you stop using gives way to newer habits within
-  a few weeks.
 
 ### Changed
 
@@ -500,7 +496,8 @@ project uses [Semantic Versioning](https://semver.org/).
   cannot be read is kept as `pins.json.bak` (`islet-core` pins,
   `islet-windows` apps). The `?demo` page starts with two pins.
 
-[Unreleased]: https://github.com/flxnsee/islet/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/flxnsee/islet/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/flxnsee/islet/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/flxnsee/islet/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/flxnsee/islet/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/flxnsee/islet/compare/v0.3.1...v0.4.0
