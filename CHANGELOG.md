@@ -11,6 +11,7 @@ project uses [Semantic Versioning](https://semver.org/).
 - Turning off lyrics cancels the lookup, including its fallback search.
   Settings lists the metadata sent. Returning to a song during a lookup
   or changing the displayed title no longer leaves the lyrics loading.
+- The launcher keeps the selected app when usage history arrives late.
 
 ## [0.5.1] - 2026-12-16
 

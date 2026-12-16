@@ -90,6 +90,7 @@ export class LauncherView {
   /** How many of the results are the most used, listed under their own head. */
   private mostUsed = 0;
   private selected = 0;
+  private choseResult = false;
   private input: HTMLInputElement | null = null;
   private pinned: HTMLElement | null = null;
   private list: HTMLElement | null = null;
@@ -142,6 +143,7 @@ export class LauncherView {
     this.handedOff = false;
     // Enter starts the first app, not whichever was selected last time.
     this.selected = 0;
+    this.choseResult = false;
     dropdown.open(LAUNCHER, this.button, LAUNCHER, (el) => this.fill(el), {
       stayOnLeave: true,
       onClose: () => this.closed(),
@@ -239,6 +241,9 @@ export class LauncherView {
 
   /** Runs the search in the box and redraws the results. */
   private search(fromTyping: boolean): void {
+    if (fromTyping) this.choseResult = false;
+    const chosen = this.choseResult ? this.results[this.selected]?.id : undefined;
+    const wasMostUsed = this.selected < this.mostUsed;
     const query = this.input?.value ?? "";
     const typed = query.trim() !== "";
     if (typed) {
@@ -250,7 +255,14 @@ export class LauncherView {
       this.results = [...most, ...this.apps];
       this.mostUsed = most.length;
     }
-    if (fromTyping || this.selected >= this.results.length) {
+    if (chosen !== undefined) {
+      // One app can appear twice. Prefer the same section after a refresh.
+      let index = this.results.findIndex((app, i) =>
+        app.id === chosen && (i < this.mostUsed) === wasMostUsed,
+      );
+      if (index < 0) index = this.results.findIndex((app) => app.id === chosen);
+      this.selected = index;
+    } else {
       this.selected = 0;
     }
     // The rows first: until they are redrawn they stand for the old results.
@@ -512,6 +524,7 @@ export class LauncherView {
       this.change({ type: isPinned ? "unpin" : "pin", app: app.id });
     });
     row.addEventListener("pointermove", () => {
+      this.choseResult = true;
       if (this.selected !== i) this.select(i, false);
     });
     row.addEventListener("click", () => this.launch(app));
@@ -556,6 +569,7 @@ export class LauncherView {
     switch (action) {
       case "next":
       case "previous": {
+        this.choseResult = true;
         const delta = action === "next" ? 1 : -1;
         this.select(moveSelection(this.selected, delta, this.results.length), true);
         break;

@@ -123,6 +123,31 @@ afterEach(() => {
 });
 
 describe("LauncherView", () => {
+  it("keeps the chosen app when late history inserts a section above it", async () => {
+    const { LauncherView } = await import("./launcherView");
+    const dropdown = new FakeDropdown();
+    const launched: string[] = [];
+    let finish!: (value: { pins: string[]; used: string[] }) => void;
+    const view = new LauncherView(new FakeElement() as unknown as HTMLElement, {
+      dropdown: dropdown as unknown as Dropdown,
+      icons: new IconCache(async () => null),
+      loadApps: async () => ["one", "two", "three"].map((id) => ({ id, name: id })),
+      loadMemory: () => new Promise((resolve) => { finish = resolve; }),
+      remember: async () => ({ pins: [], used: [] }),
+      onLaunch: (id) => launched.push(id),
+      onFocus: async () => {},
+      onMenu: () => {},
+    });
+    view.toggle();
+    await new Promise((resolve) => setTimeout(resolve));
+    const input = dropdown.el.children[0].children[0];
+    input.fire("keydown", { key: "ArrowDown" });
+    finish({ pins: [], used: ["three"] });
+    await new Promise((resolve) => setTimeout(resolve));
+    input.fire("keydown", { key: "Enter" });
+    expect(launched).toEqual(["two"]);
+  });
+
   it("keeps a small window of rows and supports wrapping across the whole catalogue", async () => {
     const { LauncherView } = await import("./launcherView");
     const dropdown = new FakeDropdown();
