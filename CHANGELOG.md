@@ -26,6 +26,10 @@ project uses [Semantic Versioning](https://semver.org/).
   first, under "Most used". A search also puts them first among equally
   good matches. An app you stop using gives way to newer habits within
   a few weeks.
+- A portable Islet, as a `.zip` with each release (#121). Unzip it and run
+  `islet.exe`: it keeps its settings, pins, themes and web view files in
+  the `data` folder beside it, and nothing in the user profile. Instead
+  of installing an update, it opens the release page.
 
 ### Changed
 

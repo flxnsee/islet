@@ -732,6 +732,34 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
    yet, and a downgrade announce nothing. Versions before 0.3.0 kept no
    such file, so settings without it count as an upgrade.
 
+## How the portable copy works
+
+1. The release also carries `Islet_<version>_x64_portable.zip`, packed by
+   `scripts/package-portable.ps1` from the same build as the installer:
+   `Islet\islet.exe`, the built-in `themes` beside it, where the
+   installer puts them too, and an empty `data` folder with a note.
+2. A `data` folder next to `islet.exe` is what makes a copy portable
+   (`islet_core::portable`). `folders.rs` looks once at startup, and
+   everything Islet saves asks it where to go: settings, pins, themes, the
+   saved taskbar state and the last version go in `data\config`, the
+   lyrics cache in `data\cache`. Without the folder they go where Tauri
+   puts them, `%APPDATA%\app.islet.desktop` and
+   `%LOCALAPPDATA%\app.islet.desktop`.
+3. The web view keeps its profile in `data\webview`. Tauri would put it
+   in `%LOCALAPPDATA%`, and can only be told otherwise by the code that
+   makes a window, so the island window has `"create": false` in
+   `tauri.conf.json` and `window.rs` makes it from that config. The
+   settings window uses the same folder, so both share one browser.
+4. The startup entry names the copy that turned it on. If the folder
+   moves, the next start repairs the entry, as for an installed copy.
+5. There is no uninstaller: `islet.exe --clean-up` puts back a taskbar
+   that a crash left hidden and removes the startup entry, using the
+   portable folders like the rest of Islet.
+6. The updater installs the `.msi`, which would put a second copy in
+   `Program Files`. A portable copy still looks for updates, but
+   `install_update` opens the release page, and `update_state` says it is
+   portable so the UI offers a download instead of an update.
+
 ## How themes work
 
 1. A theme pack is a folder named after the theme's id. The built-in ones

@@ -102,6 +102,16 @@ You can also keep both: turn off **Hide the Windows taskbar** in the settings.
   <img src="docs/screenshots/setup.webp" width="480" alt="Islet Setup, with a preview of the desktop and two choices: hide the Windows taskbar and start Islet when you sign in.">
 </p>
 
+### Or run it portable
+
+Download **`Islet_<version>_x64_portable.zip`**, unzip it anywhere, even
+on a USB stick, and run `islet.exe`. Nothing is installed, and no
+administrator is needed. Islet keeps its settings, pins and themes in the
+`data` folder next to `islet.exe` instead of your user profile, so moving
+the folder moves all of it. It needs
+[WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), which
+Windows 11 already has.
+
 ## Questions
 
 <details>
@@ -143,7 +153,8 @@ edge. It follows when you change monitors, resolution or scale.
 
 Islet looks for new versions on GitHub and offers them under the clock. It
 installs one only when you click. Turn off **Look for updates** in the settings
-to stop it looking.
+to stop it looking. The portable copy opens the release page instead, where you
+download the new `.zip` and unzip it over the old one; your `data` folder stays.
 </details>
 
 <details>
@@ -152,6 +163,10 @@ to stop it looking.
 
 Use **Settings > Apps** in Windows. Your taskbar comes back as it was. Your
 settings and themes stay in `%APPDATA%\app.islet.desktop`.
+
+For the portable copy, quit Islet and run `islet.exe --clean-up`, which
+removes it from the apps that start with Windows and puts the taskbar back.
+Then delete its folder.
 </details>
 
 <details>
