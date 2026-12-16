@@ -359,7 +359,9 @@ if (
   const shows = (item: ShowItem): boolean => settings.show[item];
 
   let covered = false;
-  const followCover = (): void => tuck.setCovered(covered && settings.island.slideAway);
+  // A docked island has a strip of its own that windows stop below.
+  const followCover = (): void =>
+    tuck.setCovered(covered && settings.island.slideAway && !settings.island.dock);
 
   let appsStatus = NO_APPS;
   let activeApp: string | null = null;

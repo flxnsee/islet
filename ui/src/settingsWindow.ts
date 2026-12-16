@@ -272,7 +272,11 @@ const followShortcut = async (): Promise<void> => {
     byId("shortcut-hint").textContent = shortcutHint(shortcut.state);
   });
 };
-const slideAway = byId("slide-away");
+const dockSwitch = byId("dock");
+dockSwitch.addEventListener("click", () => {
+  change({ type: "dock", on: !model.current.island.dock });
+});
+const slideAway = byId("slide-away") as HTMLButtonElement;
 slideAway.addEventListener("click", () => {
   change({ type: "slideAway", on: !model.current.island.slideAway });
 });
@@ -320,13 +324,17 @@ function render(settings: Settings): void {
   screenBox.dataset.place = island.place;
   placeRadios.select(island.place);
   screenBox.classList.toggle("is-taken-over", taskbar.takeOver);
+  screenBox.classList.toggle("is-docked", island.dock);
   setChecked(byId("seasons"), followsSeasons(theme));
   for (const { chip, item } of chips) {
     chip.setAttribute("aria-pressed", String(show[item]));
   }
   setChecked(takeOver, taskbar.takeOver);
   setChecked(shortcutSwitch, settings.launcher.shortcut);
+  setChecked(dockSwitch, island.dock);
   setChecked(slideAway, island.slideAway);
+  // Nothing reaches under a docked island, so it has nothing to slide away from.
+  slideAway.disabled = island.dock;
   setChecked(fullscreen, island.hideInFullscreen);
   setChecked(lyricsSwitch, settings.lyrics.find);
   setChecked(checkUpdates, settings.updates.check);
