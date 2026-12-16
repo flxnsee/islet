@@ -10,12 +10,18 @@ class FakeElement {
   textContent = "";
   innerHTML = "";
   value = "";
+  scrollTop = 0;
+  clientHeight = 340;
+  readonly style = { setProperty: () => {} };
+  parent: FakeElement | null = null;
   children: FakeElement[] = [];
   readonly dataset: Record<string, string> = {};
   private readonly classes = new Set<string>();
   private readonly listeners = new Map<string, Listener>();
   readonly classList = {
     contains: (name: string): boolean => this.classes.has(name),
+    add: (name: string): void => this.classList.toggle(name, true),
+    remove: (name: string): void => this.classList.toggle(name, false),
     toggle: (name: string, on: boolean): void => {
       if (on) {
         this.classes.add(name);
@@ -26,7 +32,18 @@ class FakeElement {
   };
 
   append(child: FakeElement): void {
+    child.parent = this;
     this.children.push(child);
+  }
+
+  remove(): void {
+    if (this.parent !== null) {
+      this.parent.children = this.parent.children.filter((child) => child !== this);
+    }
+  }
+
+  querySelector(selector: string): FakeElement | null {
+    return this.children.find((child) => `.${child.className}` === selector) ?? null;
   }
 
   replaceChildren(): void {
@@ -81,7 +98,7 @@ beforeEach(() => {
   vi.stubGlobal("document", { createElement: () => new FakeElement(), hasFocus: () => true });
   vi.stubGlobal("window", { addEventListener: () => {} });
   vi.stubGlobal(
-    "IntersectionObserver",
+    "ResizeObserver",
     class {
       observe(): void {}
       disconnect(): void {}
@@ -96,6 +113,35 @@ afterEach(() => {
 });
 
 describe("LauncherView", () => {
+  it("keeps a small window of rows and supports wrapping across the whole catalogue", async () => {
+    const { LauncherView } = await import("./launcherView");
+    const dropdown = new FakeDropdown();
+    const launched: string[] = [];
+    const view = new LauncherView(new FakeElement() as unknown as HTMLElement, {
+      dropdown: dropdown as unknown as Dropdown,
+      icons: new IconCache(async (id) => `data:${id}`),
+      loadApps: async () => Array.from({ length: 1000 }, (_, i) => ({ id: String(i), name: String(i) })),
+      onLaunch: (app) => launched.push(app),
+      onFocus: async () => {},
+      onMenu: () => {},
+    });
+    view.toggle();
+    await new Promise((resolve) => setTimeout(resolve));
+    const list = dropdown.el.children[1];
+    const input = dropdown.el.children[0].children[0];
+    const rows = (): string[] => list.querySelectorAll().map((row) => row.dataset.app);
+    expect(rows()).toHaveLength(13);
+    list.scrollTop = 34 * 500;
+    list.fire("scroll");
+    expect(rows()).toContain("500");
+    expect(rows()).not.toContain("10");
+    expect(rows()).toHaveLength(17);
+    input.fire("keydown", { key: "ArrowUp" });
+    expect(rows()).toContain("999");
+    input.fire("keydown", { key: "Enter" });
+    expect(launched).toEqual(["999"]);
+  });
+
   it("starts from the first app every time it opens", async () => {
     const { LauncherView } = await import("./launcherView");
     const dropdown = new FakeDropdown();

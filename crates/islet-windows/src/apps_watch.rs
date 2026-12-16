@@ -143,7 +143,7 @@ impl AppsWatcher {
 
     /// The app's icon as a PNG `data:` URL, or `None` if the app is not
     /// listed or has no icon. Blocks until the worker thread has drawn it,
-    /// which takes a few milliseconds the first time and nothing after.
+    /// which takes a few milliseconds.
     ///
     /// # Errors
     ///
@@ -240,7 +240,6 @@ fn run(
                 pins: pins.unwrap_or_default(),
                 store,
                 installed: HashMap::new(),
-                icons: HashMap::new(),
                 on_change,
             }
             .run(rx);
@@ -355,9 +354,6 @@ struct Worker<F> {
     store: Option<PinStore>,
     /// How to start each app the launcher listed last.
     installed: HashMap<AppKey, AppSource>,
-    /// The icons drawn so far. A missing one is not kept, since the shell
-    /// can fail to draw it while Windows is still starting.
-    icons: HashMap<AppKey, String>,
     on_change: F,
 }
 
@@ -389,19 +385,11 @@ impl<F: Fn(AppsChange)> Worker<F> {
         match request {
             Request::Command(command) => self.command(command),
             Request::Icon(app, reply) => {
-                let icon = match self.icons.get(&app) {
-                    Some(icon) => Some(icon.clone()),
-                    None => {
-                        let icon = self
-                            .source(&app)
-                            .and_then(|source| app_icon(&source, ICON_SIZE))
-                            .map(|icon| icon.data_url());
-                        if let Some(icon) = &icon {
-                            self.icons.insert(app, icon.clone());
-                        }
-                        icon
-                    }
-                };
+                // The UI shares one copy across the row and the launcher.
+                let icon = self
+                    .source(&app)
+                    .and_then(|source| app_icon(&source, ICON_SIZE))
+                    .map(|icon| icon.data_url());
                 let _ = reply.send(icon);
             }
             Request::Installed(reply) => {
@@ -710,7 +698,6 @@ mod tests {
             pins_unread: false,
             store,
             installed: HashMap::new(),
-            icons: HashMap::new(),
             on_change: |_| {},
         }
     }
@@ -735,9 +722,9 @@ mod tests {
         let drawn = icon(&mut worker);
         assert!(drawn.is_some());
 
-        // Kept from now on.
+        // A stale request after the app disappears must not return its old icon.
         worker.installed.clear();
-        assert_eq!(icon(&mut worker), drawn);
+        assert_eq!(icon(&mut worker), None);
     }
 
     #[test]

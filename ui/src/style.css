@@ -1186,6 +1186,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .drop > .actions { flex: none; }
 
 .results {
+  position: relative;
+  overflow-anchor: none;
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden auto;
@@ -1193,7 +1195,12 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   scrollbar-color: var(--ink-3) transparent;
 }
 
-.results .li { scroll-margin: 2px; }
+.results .li {
+  position: absolute;
+  left: 0;
+  height: var(--row-height);
+  scroll-margin: 2px;
+}
 .results .li.is-selected { background: var(--surface-2); }
 .results .li.is-selected .t { font-weight: 600; }
 .results .empty { padding: 10px; color: var(--ink-2); white-space: normal; }

@@ -31,6 +31,9 @@ project uses [Semantic Versioning](https://semver.org/).
 - The island uses a shorter window when its panels are closed. Closing a
   panel releases its rows and images, and following a song updates only
   the lines near the old and new position.
+- The launcher keeps only the results near the visible part of the list
+  and the selected app on screen. App icons are compressed without losing
+  detail and released when they leave both the launcher and the taskbar.
 
 ### Fixed
 

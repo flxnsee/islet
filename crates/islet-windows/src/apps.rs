@@ -11,7 +11,7 @@
 //! process, so their identity is read from the hosted `CoreWindow`'s
 //! process, or from the AppUserModelID the frame carries.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 
 use islet_core::apps::{self, AppKey, WindowAction, WindowId, WindowSnapshot, WindowTraits};
@@ -134,18 +134,21 @@ impl WindowLister {
             }
         }
 
-        let seen: Vec<isize> = snapshot.iter().map(|w| w.id.0 as isize).collect();
+        let seen: HashSet<isize> = snapshot.iter().map(|w| w.id.0 as isize).collect();
         self.identities.retain(|hwnd, _| seen.contains(hwnd));
+        let running: HashSet<_> = snapshot.iter().map(|w| &w.app).collect();
+        self.names.retain(|key, _| running.contains(key));
+        self.sources.retain(|key, _| running.contains(key));
         snapshot
     }
 
-    /// The app's display name, for an app listed before.
+    /// The app's display name, for an app still listed.
     #[must_use]
     pub fn name(&self, app: &AppKey) -> Option<&str> {
         self.names.get(app).map(String::as_str)
     }
 
-    /// Where the app's name and icon come from, for an app listed before.
+    /// Where the app's name and icon come from, for an app still listed.
     #[must_use]
     pub fn source(&self, app: &AppKey) -> Option<&AppSource> {
         self.sources.get(app)

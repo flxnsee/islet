@@ -315,11 +315,12 @@ buttons download it right away, and runs again after each release.
    only real changes. `islet-app` gives each change a revision and emits
    `apps-changed`, with the app that just asked for attention.
 5. Icons are not in the event, which is sent on every title change. The
-   UI asks for each app's icon once with `app_icon`; the worker draws it
-   at 64 px through `IShellItemImageFactory` and `islet-core` encodes it
-   as a PNG. Only a missing icon is looked for again, at most every 30
-   seconds and only when the island draws the app anyway, since Windows
-   can fail to draw one while it is still starting.
+   UI asks for icons with `app_icon`. The worker draws them at 64 px
+   through `IShellItemImageFactory` and `islet-core` compresses the PNGs
+   before sending them. The UI shares one cache between the taskbar and
+   launcher, keeping an icon while either view needs it. Missing icons
+   can be retried after 30 seconds. At most two requests are in flight
+   because the shell draws one at a time on a single worker.
 6. A click calls `apps_command`, a quick synchronous command, because
    Windows only lets Islet bring a window to the front right after the
    user's input. `RunningApps::resolve` turns a click into an action on a
@@ -401,8 +402,10 @@ buttons download it right away, and runs again after each release.
 3. Searching happens in the UI on every keystroke, with no round trip:
    whole name first, then the start of the name, the start of any word,
    initials, anywhere in the name, and letters in order from the start of
-   a word; ties go to shorter names. Icons are only drawn for results
-   that scroll into view, since the shell draws them one at a time.
+   a word; ties go to shorter names. The launcher draws the visible rows,
+   three on either side and the keyboard selection. A spacer keeps the
+   scrollbar proportional to the whole list. Scrolling or changing the
+   query drops unneeded rows and cancels queued icon requests for them.
 4. The island window is not focusable, so it never takes the keyboard
    from the app you work in. While the launcher is open, `launcher_focus`
    makes the window focusable and brings it to the front, remembering

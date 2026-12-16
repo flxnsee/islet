@@ -1,6 +1,7 @@
 import type { IconCache } from "./apps";
 import { fillAppArt } from "./appsView";
 import type { Dropdown } from "./dropdown";
+import { element } from "./dom";
 import { icon } from "./icons";
 import { type InstalledApp, launcherKey, moveSelection, searchApps } from "./launcher";
 import { SHORTCUT, type ShortcutState, startTip } from "./shortcut";
@@ -25,16 +26,8 @@ export interface LauncherOptions {
   onMenu: () => void;
 }
 
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  parent?: HTMLElement,
-): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  el.className = className;
-  parent?.append(el);
-  return el;
-}
+/** Height of a result in CSS pixels, including its padding. */
+const ROW_HEIGHT = 34;
 
 /**
  * The Start button at the head of the line, and the launcher it opens: a
@@ -60,7 +53,8 @@ export class LauncherView {
   private selected = 0;
   private input: HTMLInputElement | null = null;
   private list: HTMLElement | null = null;
-  private observer: IntersectionObserver | null = null;
+  private readonly rows = new Map<number, HTMLButtonElement>();
+  private observer: ResizeObserver | null = null;
   /** Set when an app takes the keyboard, so it is not given back. */
   private handedOff = false;
 
@@ -138,6 +132,9 @@ export class LauncherView {
     this.observer = null;
     this.input = null;
     this.list = null;
+    this.results = [];
+    this.rows.clear();
+    this.options.icons.setVisible("launcher", []);
     // Give the keyboard back unless an app took it, or another window
     // already has it.
     const restore = !this.handedOff && document.hasFocus();
@@ -165,9 +162,10 @@ export class LauncherView {
     list.setAttribute("role", "listbox");
     list.setAttribute("aria-label", "Apps");
     this.list = list;
-    // Icons are drawn by the shell one at a time, so only ask for the
-    // ones scrolled into view.
-    this.observer = new IntersectionObserver((entries) => this.reveal(entries), { root: list });
+    list.style.setProperty("--row-height", `${ROW_HEIGHT}px`);
+    list.addEventListener("scroll", () => this.drawRows());
+    this.observer = new ResizeObserver(() => this.drawRows());
+    this.observer.observe(list);
 
     const actions = element("div", "actions", el);
     const start = element("button", "", actions);
@@ -196,9 +194,10 @@ export class LauncherView {
     if (list === null) {
       return;
     }
-    this.observer?.disconnect();
+    this.rows.clear();
     list.replaceChildren();
     if (this.results.length === 0) {
+      this.options.icons.setVisible("launcher", []);
       const empty = element("div", "empty", list);
       empty.textContent = !this.loaded
         ? "Finding your apps…"
@@ -208,66 +207,79 @@ export class LauncherView {
       this.input?.removeAttribute("aria-activedescendant");
       return;
     }
-    this.results.forEach((app, i) => {
-      const row = element("button", "li", list);
-      row.type = "button";
-      row.id = `launcher-${i}`;
-      row.tabIndex = -1;
-      row.dataset.app = app.id;
-      row.setAttribute("role", "option");
-      const art = element("div", "app-art is-letter", row);
-      art.textContent = app.name.trim().charAt(0).toUpperCase();
-      element("span", "t", row).textContent = app.name;
-      row.addEventListener("pointermove", () => {
-        if (this.selected !== i) {
-          this.select(i, false);
-        }
-      });
-      row.addEventListener("click", () => this.launch(app));
-      this.observer?.observe(row);
-    });
+    // One spacer keeps the scrollbar the size of the whole catalogue.
+    const spacer = element("div", "results-space", list);
+    spacer.style.height = `${this.results.length * ROW_HEIGHT}px`;
+    this.drawRows();
     this.select(this.selected, true);
   }
 
-  /** Draws the icons of rows that scrolled into view. */
-  private reveal(entries: IntersectionObserverEntry[]): void {
-    for (const entry of entries) {
-      if (!entry.isIntersecting || !(entry.target instanceof HTMLElement)) {
-        continue;
-      }
-      const row = entry.target;
-      this.observer?.unobserve(row);
-      const art = row.querySelector<HTMLElement>(".app-art");
-      const app = this.results.find((a) => a.id === row.dataset.app);
-      if (art !== null && app !== undefined) {
-        fillAppArt(art, app, this.options.icons, (id) => this.iconLoaded(id));
+  /** Keep a few extra rows above and below the viewport for scrolling.
+   * The selected option stays in the DOM for aria-activedescendant. */
+  private drawRows(): void {
+    const list = this.list;
+    if (list === null || this.results.length === 0) return;
+    const first = Math.max(0, Math.floor(list.scrollTop / ROW_HEIGHT) - 3);
+    const end = Math.min(this.results.length, Math.ceil((list.scrollTop + list.clientHeight) / ROW_HEIGHT) + 3);
+    for (const [i, row] of this.rows) {
+      if (i !== this.selected && (i < first || i >= end)) {
+        row.remove();
+        this.rows.delete(i);
       }
     }
+    for (let i = first; i < end; i++) {
+      this.addRow(list, i);
+    }
+    this.addRow(list, this.selected);
+    this.options.icons.setVisible("launcher", [...this.rows.keys()].map((i) => this.results[i].id));
   }
 
-  private iconLoaded(id: string): void {
-    const row = this.list?.querySelector<HTMLElement>(`.li[data-app="${CSS.escape(id)}"]`);
-    const art = row?.querySelector<HTMLElement>(".app-art");
-    const app = this.results.find((a) => a.id === id);
-    if (art != null && app !== undefined) {
-      fillAppArt(art, app, this.options.icons, () => {});
-    }
+  private addRow(list: HTMLElement, i: number): void {
+    if (this.rows.has(i)) return;
+    const app = this.results[i];
+    const row = element("button", "li", list);
+    this.rows.set(i, row);
+    row.type = "button";
+    row.id = `launcher-${i}`;
+    row.tabIndex = -1;
+    row.dataset.app = app.id;
+    row.style.top = `${i * ROW_HEIGHT}px`;
+    row.setAttribute("role", "option");
+    row.setAttribute("aria-posinset", String(i + 1));
+    row.setAttribute("aria-setsize", String(this.results.length));
+    row.setAttribute("aria-selected", "false");
+    const art = element("div", "app-art", row);
+    fillAppArt(art, app, this.options.icons, this.iconLoaded);
+    element("span", "t", row).textContent = app.name;
+    row.addEventListener("pointermove", () => {
+      if (this.selected !== i) this.select(i, false);
+    });
+    row.addEventListener("click", () => this.launch(app));
   }
+
+  private readonly iconLoaded = (id: string): void => {
+    for (const [i, row] of this.rows) {
+      const app = this.results[i];
+      if (app.id !== id) continue;
+      const art = row.querySelector<HTMLElement>(".app-art");
+      if (art !== null) fillAppArt(art, app, this.options.icons, this.iconLoaded);
+      return;
+    }
+  };
 
   private select(index: number, scroll: boolean): void {
-    const rows = this.list?.querySelectorAll<HTMLElement>(":scope > .li") ?? [];
+    if (this.list === null || index < 0) return;
+    const previous = this.rows.get(this.selected);
+    previous?.classList.remove("is-selected");
+    previous?.setAttribute("aria-selected", "false");
     this.selected = index;
-    rows.forEach((row, i) => {
-      const on = i === index;
-      row.classList.toggle("is-selected", on);
-      row.setAttribute("aria-selected", String(on));
-      if (on) {
-        this.input?.setAttribute("aria-activedescendant", row.id);
-        if (scroll) {
-          row.scrollIntoView({ block: "nearest" });
-        }
-      }
-    });
+    if (!this.rows.has(index)) this.drawRows();
+    const row = this.rows.get(index);
+    if (row === undefined) return;
+    row.classList.add("is-selected");
+    row.setAttribute("aria-selected", "true");
+    this.input?.setAttribute("aria-activedescendant", row.id);
+    if (scroll) row.scrollIntoView({ block: "nearest" });
   }
 
   private key(event: KeyboardEvent): void {
