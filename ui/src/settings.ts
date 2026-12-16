@@ -26,7 +26,13 @@ export interface ThemeSettings {
 export interface Settings {
   taskbar: { takeOver: boolean };
   theme: ThemeSettings;
-  island: { place: Place; slideAway: boolean; hideInFullscreen: boolean };
+  island: {
+    place: Place;
+    /** Whether it sits in a strip along the top that windows stop below. */
+    dock: boolean;
+    slideAway: boolean;
+    hideInFullscreen: boolean;
+  };
   show: Record<ShowItem, boolean>;
   /** Whether Alt+Space opens the launcher. */
   launcher: { shortcut: boolean };
@@ -41,6 +47,7 @@ export type SettingsChange =
   | { type: "takeOver"; on: boolean }
   | { type: "theme"; id: string | null; auto: boolean }
   | { type: "place"; place: Place }
+  | { type: "dock"; on: boolean }
   | { type: "slideAway"; on: boolean }
   | { type: "hideInFullscreen"; on: boolean }
   | { type: "show"; item: ShowItem; on: boolean }
@@ -57,7 +64,7 @@ export interface SettingsPayload {
 export const DEFAULT_SETTINGS: Settings = {
   taskbar: { takeOver: true },
   theme: { id: null, auto: true },
-  island: { place: "center", slideAway: true, hideInFullscreen: true },
+  island: { place: "center", dock: false, slideAway: true, hideInFullscreen: true },
   show: {
     media: true,
     battery: true,
@@ -82,6 +89,8 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, theme: { id: change.id, auto: change.auto } };
     case "place":
       return { ...settings, island: { ...settings.island, place: change.place } };
+    case "dock":
+      return { ...settings, island: { ...settings.island, dock: change.on } };
     case "slideAway":
       return { ...settings, island: { ...settings.island, slideAway: change.on } };
     case "hideInFullscreen":

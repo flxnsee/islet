@@ -5,6 +5,7 @@ mod autostart;
 mod battery;
 mod clean_up;
 mod cover;
+mod dock;
 mod folders;
 mod fullscreen;
 mod hit_area;
@@ -165,6 +166,7 @@ pub fn run() -> anyhow::Result<()> {
                 // The taskbar first, while the tray window still passes
                 // the taskbar's messages on (see `tray_icons::end`).
                 taskbar::end();
+                dock::end();
                 tray_icons::end(app);
             }
         });

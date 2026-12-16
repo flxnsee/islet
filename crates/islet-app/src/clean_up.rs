@@ -21,11 +21,15 @@ pub fn requested(args: impl IntoIterator<Item = OsString>) -> bool {
     args.into_iter().any(|arg| arg == FLAG)
 }
 
-/// Puts the taskbar back and removes the startup entry. Errors are only
-/// logged, since they should not keep Islet from being uninstalled.
+/// Puts the taskbar back, gives back a strip a crash left docked, and
+/// removes the startup entry. Errors are only logged, since they should
+/// not keep Islet from being uninstalled.
 pub fn run(identifier: &str) {
     match crate::folders::config_without_app(identifier) {
-        Some(dir) => crate::taskbar::put_back(&dir),
+        Some(dir) => {
+            crate::taskbar::put_back(&dir);
+            crate::dock::put_back(&dir);
+        }
         None => tracing::warn!("no config folder: the taskbar is left as it is"),
     }
     let removed = std::env::current_exe()

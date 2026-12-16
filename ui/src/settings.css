@@ -112,6 +112,20 @@ h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; }
 .screen[data-place="left"] .screen-island { left: 16.67%; }
 .screen[data-place="right"] .screen-island { left: 83.33%; }
 
+/* A docked island has a strip of its own along the top. */
+.mini-dock {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 36px;
+  background: color-mix(in oklab, var(--surface) 45%, transparent);
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--ink-2) 18%, transparent);
+  pointer-events: none;
+  transform: translateY(-37px);
+  transition: transform var(--soft-ms) var(--soft);
+}
+
+.screen.is-docked .mini-dock { transform: none; }
+
 /* The Windows taskbar slides out of the picture while Islet hides it. */
 .mini-taskbar {
   position: absolute;
@@ -165,6 +179,7 @@ h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; }
 [aria-checked="true"] > .sw::after { left: 19px; background: light-dark(#fff, var(--surface)); }
 .opt:active > .sw::after { width: 20px; }
 .opt[aria-checked="true"]:active > .sw::after { left: 15px; }
+.opt:disabled { cursor: default; opacity: 0.45; pointer-events: none; }
 
 /* ---------- Updates ---------- */
 

@@ -4,6 +4,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context as _, anyhow};
+use islet_core::dock;
 use islet_core::fullscreen::Visibility;
 use islet_core::layout::{self, LogicalSize, Point, Rect, Size};
 use islet_windows::display::DisplayChange;
@@ -67,6 +68,9 @@ pub fn show_island(app: &AppHandle) -> anyhow::Result<()> {
         );
         Visibility::Shown
     });
+    // The window is an appbar now, so it can dock.
+    crate::dock::start(app, own);
+    place(&window)?;
     match visibility {
         Visibility::Shown => {
             window.show().context("failed to show the island window")?;
@@ -165,6 +169,19 @@ pub fn schedule_place(app: &AppHandle) {
     }
 }
 
+/// Like [`schedule_place`], but always once the message being handled is
+/// done, also from inside the window procedure. On the main thread, Tauri
+/// runs the work right away, which would re-enter the window procedure.
+pub fn queue_place(app: &AppHandle) {
+    let handle = app.clone();
+    let spawned = std::thread::Builder::new()
+        .name("islet-place".to_owned())
+        .spawn(move || schedule_place(&handle));
+    if let Err(err) = spawned {
+        tracing::warn!(error = %err, "failed to schedule island placement");
+    }
+}
+
 /// Puts the island where it belongs, and everything that depends on where
 /// it is.
 fn settle(app: &AppHandle) {
@@ -181,8 +198,9 @@ fn settle(app: &AppHandle) {
 }
 
 /// Sizes the island for the primary monitor's scale and puts it at its
-/// place along the top. Does nothing if it is already there, so repeated display events cost
-/// nothing.
+/// place along the top, in its strip if it docks, which this docks or
+/// gives back first. Does nothing if it is already there, so repeated
+/// display events cost nothing.
 ///
 /// Moving onto a monitor with another scale makes Windows send
 /// `WM_DPICHANGED`, which resizes the window and triggers another call to
@@ -190,16 +208,21 @@ fn settle(app: &AppHandle) {
 fn place(window: &WebviewWindow) -> anyhow::Result<()> {
     let monitor = target_monitor(window)?;
     let scale = monitor.scale_factor();
+    let area = monitor_rect(&monitor);
+    let below = crate::dock::follow(window.app_handle(), own_window(window)?, area, scale);
     let mut logical = island_size(window)?;
     logical.height = window
         .state::<crate::hit_area::LastHitArea>()
         .height(logical.height);
-    let frame = layout::island_frame(
-        monitor_rect(&monitor),
-        scale,
-        logical,
-        window.state::<Config>().settings().island.place,
-        TOP_MARGIN,
+    let frame = dock::lowered(
+        layout::island_frame(
+            area,
+            scale,
+            logical,
+            window.state::<Config>().settings().island.place,
+            TOP_MARGIN,
+        ),
+        below,
     );
 
     let size = window

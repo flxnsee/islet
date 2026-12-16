@@ -18,6 +18,7 @@
           </div>
 
           <div id="screen" class="screen" role="radiogroup" aria-label="Where the island sits">
+            <div class="mini-dock" aria-hidden="true"></div>
             <button class="spot" type="button" role="radio" data-value="left" aria-label="Left"></button>
             <button class="spot" type="button" role="radio" data-value="center" aria-label="Center"></button>
             <button class="spot" type="button" role="radio" data-value="right" aria-label="Right"></button>
@@ -53,6 +54,10 @@
           </button>
           <button id="shortcut" class="opt" type="button" role="switch">
             <span class="t">Search apps with Alt+Space<small id="shortcut-hint" aria-live="polite"></small></span>
+            <span class="sw"></span>
+          </button>
+          <button id="dock" class="opt" type="button" role="switch">
+            <span class="t">Dock at the top<small>Windows stop below the island, as they do at the taskbar</small></span>
             <span class="sw"></span>
           </button>
           <button id="slide-away" class="opt" type="button" role="switch">
