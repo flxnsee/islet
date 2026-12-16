@@ -387,7 +387,12 @@ async function start(): Promise<void> {
     findThemes = async () => demoThemes();
     findTheme = async ({ theme }) => demoTheme(theme.id ?? (theme.auto ? "winter" : null));
     document.body.classList.add("is-demo");
-    showUpdate({ revision: 0, current: "0.2.0", state: { kind: "available", version: "0.3.0" } });
+    showUpdate({
+      revision: 0,
+      current: "0.2.0",
+      portable: false,
+      state: { kind: "available", version: "0.3.0" },
+    });
   }
   render(model.current);
   let latest = model.current;

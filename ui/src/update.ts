@@ -16,10 +16,20 @@ export interface UpdatePayload {
   revision: number;
   /** The version running now. */
   current: string;
+  /**
+   * Whether this copy is portable. Its updates are downloaded by hand:
+   * "install" opens the release page with the new `.zip`.
+   */
+  portable: boolean;
   state: UpdateState;
 }
 
-export const NO_UPDATE: UpdatePayload = { revision: -1, current: "", state: { kind: "unknown" } };
+export const NO_UPDATE: UpdatePayload = {
+  revision: -1,
+  current: "",
+  portable: false,
+  state: { kind: "unknown" },
+};
 
 /** The newer payload of the two; the first reply can race the first events. */
 export function applyUpdatePayload(state: UpdatePayload, payload: UpdatePayload): UpdatePayload {
@@ -53,10 +63,12 @@ function downloading(percent: number | null): string {
  * The button the island's clock offers, or `null` while there is nothing
  * to install. The island stays quiet about checks.
  */
-export function islandButton(state: UpdateState): UpdateButton | null {
+export function islandButton({ state, portable }: UpdatePayload): UpdateButton | null {
   switch (state.kind) {
-    case "available":
-      return { label: `Update to ${state.version}`, busy: false, command: "install" };
+    case "available": {
+      const label = portable ? `Download ${state.version}` : `Update to ${state.version}`;
+      return { label, busy: false, command: "install" };
+    }
     case "downloading":
       return { label: downloading(state.percent), busy: true, command: "install" };
     case "installing":
@@ -76,7 +88,7 @@ export interface UpdateLine {
   button: UpdateButton;
 }
 
-export function settingsLine({ current, state }: UpdatePayload): UpdateLine {
+export function settingsLine({ current, portable, state }: UpdatePayload): UpdateLine {
   const check = (label: string): UpdateButton => ({ label, busy: false, command: "check" });
   const install = (label: string): UpdateButton => ({ label, busy: false, command: "install" });
   const busy = (label: string): UpdateButton => ({ label, busy: true, command: "check" });
@@ -88,7 +100,10 @@ export function settingsLine({ current, state }: UpdatePayload): UpdateLine {
     case "upToDate":
       return { text: `Islet ${current} is the newest`, button: check("Check again") };
     case "available":
-      return { text: `Islet ${state.version} is out`, button: install("Update") };
+      return {
+        text: `Islet ${state.version} is out`,
+        button: install(portable ? "Download" : "Update"),
+      };
     case "downloading":
       return { text: `Getting Islet ${state.version}`, button: busy(downloading(state.percent)) };
     case "installing":
@@ -114,7 +129,7 @@ export async function watchUpdate(onPayload: (payload: UpdatePayload) => void): 
 
 /**
  * Looks for a newer version, or installs it. Installing quits Islet, and
- * the installer starts it again.
+ * the installer starts it again; a portable copy opens the release page.
  */
 export function runUpdate(command: UpdateCommand): void {
   if (!isTauri()) {
