@@ -93,6 +93,8 @@ pub fn run() -> anyhow::Result<()> {
             preview::set_previews,
             launcher::launcher_apps,
             launcher::launcher_focus,
+            launcher::launcher_memory,
+            launcher::launcher_remember,
             shortcut::shortcut_state,
             status::status_state,
             tray_icons::tray_state,
@@ -143,6 +145,7 @@ pub fn run() -> anyhow::Result<()> {
             timer::start(app.handle());
             privacy::start(app.handle());
             apps::start(app.handle());
+            launcher::start(app.handle());
             shortcut::refresh(app.handle());
             status::start(app.handle());
             autostart::start();

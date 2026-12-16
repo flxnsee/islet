@@ -7,21 +7,110 @@
 //! the launcher opens and with `false` when it closes. Closing without
 //! starting anything (Escape) gives the focus back to the window that had
 //! it before.
+//!
+//! It also keeps the apps pinned to its top and how much each app was
+//! started from it, saved as `launcher.json` in the app's config folder.
 
 use std::sync::{Mutex, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use islet_core::apps::WindowId;
 use islet_core::launcher::InstalledApp;
+use islet_core::launcher_memory::{
+    LauncherMemory, LauncherMemoryCommand, LauncherMemoryPayload, LauncherMemoryStore,
+};
 use islet_windows::apps::{foreground_window, give_front_back};
-use tauri::{State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::apps::Apps;
 
-/// What the launcher remembers while it holds the keyboard.
+/// Name of the launcher's file in the app's config folder.
+const MEMORY_FILE: &str = "launcher.json";
+
+/// What the launcher remembers.
 #[derive(Debug, Default)]
 pub struct Launcher {
     /// The window that was in front before the launcher took focus.
     previous: Mutex<Option<WindowId>>,
+    memory: Mutex<Memory>,
+}
+
+/// The pinned apps and their use, and where they are saved.
+#[derive(Debug, Default)]
+struct Memory {
+    memory: LauncherMemory,
+    /// `None` without a config folder, or while the file could not be
+    /// read, so saving never destroys what it holds.
+    store: Option<LauncherMemoryStore>,
+}
+
+/// Reads what the launcher remembers. If that fails, the launcher starts
+/// afresh and does not save.
+pub fn start(app: &AppHandle) {
+    let store = match app.path().app_config_dir() {
+        Ok(dir) => LauncherMemoryStore::new(dir.join(MEMORY_FILE)),
+        Err(err) => {
+            tracing::warn!(error = %err, "no config folder: the launcher will not remember apps");
+            return;
+        }
+    };
+    let loaded = match store.load() {
+        Ok(memory) => Some(memory),
+        Err(err) => {
+            tracing::warn!(error = %err, "the launcher starts without its pins and most used apps");
+            None
+        }
+    };
+    let launcher = app.state::<Launcher>();
+    let mut memory = launcher
+        .memory
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if let Some(loaded) = loaded {
+        *memory = Memory {
+            memory: loaded,
+            store: Some(store),
+        };
+    }
+}
+
+/// Today, in days since 1970.
+fn today() -> u32 {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    u32::try_from(secs / 86_400).unwrap_or(u32::MAX)
+}
+
+/// Returns the launcher's pinned apps and its apps, the most used first.
+#[tauri::command]
+pub fn launcher_memory(launcher: State<'_, Launcher>) -> LauncherMemoryPayload {
+    let memory = launcher
+        .memory
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    memory.memory.payload(today())
+}
+
+/// Counts a start from the launcher, or pins, unpins or moves an app, and
+/// returns what the launcher remembers now.
+#[tauri::command]
+pub async fn launcher_remember(
+    launcher: State<'_, Launcher>,
+    command: LauncherMemoryCommand,
+) -> Result<LauncherMemoryPayload, String> {
+    let today = today();
+    let mut memory = launcher
+        .memory
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if memory.memory.apply(command, today)
+        && let Some(store) = &memory.store
+        && let Err(err) = store.save(&memory.memory)
+    {
+        tracing::warn!(error = %err, "failed to save the launcher's pins and most used apps");
+    }
+    Ok(memory.memory.payload(today))
 }
 
 /// Returns the installed apps, sorted by name.
