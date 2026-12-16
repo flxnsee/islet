@@ -30,6 +30,12 @@ project uses [Semantic Versioning](https://semver.org/).
   `islet.exe`: it keeps its settings, pins, themes and web view files in
   the `data` folder beside it, and nothing in the user profile. Instead
   of installing an update, it opens the release page.
+- A docked mode (#127). With Dock at the top on in the settings, the
+  island keeps a strip along the top of the screen that Windows leaves
+  free, so maximized windows stop below it, as they do at the taskbar. It
+  does not slide away then. The strip is given back when Islet exits or
+  the switch goes off, and a launch after a crash gives back one that was
+  left.
 
 ### Changed
 

@@ -65,6 +65,9 @@ start using your camera or microphone pop up the same way.
 
 When a window needs the top of the screen, the island slides out of its way.
 Point at the top edge to bring it back. It hides for fullscreen apps and games.
+If you would rather have it stay put, dock it at the top in the settings:
+it keeps a strip of its own, and maximized windows stop below it, as they
+do at the taskbar.
 
 <img src="docs/screenshots/slide-away.webp" width="100%" alt="Screen recording of a window being maximized: the island slides off the top of the screen, then comes back while the pointer is at the top edge.">
 
