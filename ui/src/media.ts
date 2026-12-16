@@ -31,6 +31,8 @@ export interface MediaTimeline {
   durationMs: number;
   /** When the app reported `positionMs`, in Unix milliseconds. */
   updatedAtMs: number;
+  /** Playback speed in thousandths. */
+  rateMilli: number;
 }
 
 export interface MediaSession {
@@ -54,7 +56,7 @@ export function positionAt(session: MediaSession, nowMs: number = Date.now()): n
     return null;
   }
   const elapsed = session.status === "playing" ? Math.max(0, nowMs - timeline.updatedAtMs) : 0;
-  return Math.min(timeline.positionMs + elapsed, timeline.durationMs);
+  return Math.min(timeline.positionMs + elapsed * (timeline.rateMilli / 1000), timeline.durationMs);
 }
 
 /** What Rust sends, as a `media-changed` event or from `media_state`. */

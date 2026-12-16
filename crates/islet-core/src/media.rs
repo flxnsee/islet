@@ -158,6 +158,8 @@ pub struct Timeline {
     pub duration_ms: u64,
     /// When the app reported `position_ms`, in Unix milliseconds.
     pub updated_at_ms: i64,
+    /// Playback speed in thousandths, so 1.5x is 1500.
+    pub rate_milli: u32,
 }
 
 impl Timeline {
@@ -171,7 +173,7 @@ impl Timeline {
             0
         };
         self.position_ms
-            .saturating_add(elapsed)
+            .saturating_add(elapsed.saturating_mul(u64::from(self.rate_milli)) / 1000)
             .min(self.duration_ms)
     }
 
@@ -180,7 +182,8 @@ impl Timeline {
     /// [`TIMELINE_TOLERANCE_MS`] of where `earlier` puts playback.
     #[must_use]
     pub fn agrees_with(&self, earlier: &Self, playing: bool) -> bool {
-        self.duration_ms == earlier.duration_ms
+        self.rate_milli == earlier.rate_milli
+            && self.duration_ms == earlier.duration_ms
             && self
                 .position_ms
                 .abs_diff(earlier.position_at(self.updated_at_ms, playing))
@@ -315,6 +318,7 @@ mod tests {
             position_ms,
             duration_ms: 200_000,
             updated_at_ms,
+            rate_milli: 1000,
         });
         session
     }
@@ -465,12 +469,38 @@ mod tests {
             position_ms: 10_000,
             duration_ms: 200_000,
             updated_at_ms: 1_000_000,
+            rate_milli: 1000,
         };
         assert_eq!(timeline.position_at(1_002_500, true), 12_500);
         assert_eq!(timeline.position_at(1_002_500, false), 10_000);
         // A clock behind the report never moves playback back.
         assert_eq!(timeline.position_at(999_000, true), 10_000);
         assert_eq!(timeline.position_at(2_000_000, true), 200_000);
+    }
+
+    #[test]
+    fn playback_rate_changes_the_prediction_and_is_never_coalesced() {
+        let fast = Timeline {
+            position_ms: 1000,
+            duration_ms: 60000,
+            updated_at_ms: 0,
+            rate_milli: 1500,
+        };
+        assert_eq!(fast.position_at(10000, true), 16000);
+        assert_eq!(fast.position_at(10000, false), 1000);
+        let later = Timeline {
+            position_ms: 16000,
+            updated_at_ms: 10000,
+            ..fast
+        };
+        assert!(later.agrees_with(&fast, true));
+        assert!(
+            !Timeline {
+                rate_milli: 500,
+                ..later
+            }
+            .agrees_with(&fast, true)
+        );
     }
 
     #[test]
@@ -547,10 +577,11 @@ mod tests {
             position_ms: 1,
             duration_ms: 2,
             updated_at_ms: 3,
+            rate_milli: 1000,
         };
         assert_eq!(
             serde_json::to_value(timeline).expect("serialize"),
-            serde_json::json!({"positionMs": 1, "durationMs": 2, "updatedAtMs": 3})
+            serde_json::json!({"positionMs": 1, "durationMs": 2, "updatedAtMs": 3, "rateMilli":1000})
         );
     }
 

@@ -1730,6 +1730,7 @@ name = "islet-app"
 version = "0.5.1"
 dependencies = [
  "anyhow",
+ "futures-util",
  "islet-core",
  "islet-themes",
  "islet-windows",

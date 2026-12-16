@@ -27,12 +27,15 @@ pub const HALF_LIFE_DAYS: f64 = 30.0;
 const FILE_VERSION: u32 = 1;
 
 /// How much an app was started from the launcher.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct AppUse {
     app: AppKey,
     /// Starts so far.
     count: u32,
+    /// Weight on last_day. Older files only have the total count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    score: Option<f64>,
     /// The day of the latest start, in days since 1970.
     last_day: u32,
 }
@@ -42,7 +45,7 @@ impl AppUse {
     /// started.
     fn weight(&self, today: u32) -> f64 {
         let age = f64::from(today.saturating_sub(self.last_day));
-        f64::from(self.count) * 0.5_f64.powf(age / HALF_LIFE_DAYS)
+        self.score.unwrap_or_else(|| f64::from(self.count)) * 0.5_f64.powf(age / HALF_LIFE_DAYS)
     }
 }
 
@@ -138,12 +141,14 @@ impl LauncherMemory {
     /// Counts a start of `app` on `today`.
     pub fn record_launch(&mut self, app: AppKey, today: u32) {
         if let Some(entry) = self.uses.iter_mut().find(|entry| entry.app == app) {
+            entry.score = Some(entry.weight(today) + 1.0);
             entry.count = entry.count.saturating_add(1);
             entry.last_day = entry.last_day.max(today);
         } else {
             self.uses.push(AppUse {
                 app,
                 count: 1,
+                score: None,
                 last_day: today,
             });
         }
@@ -288,6 +293,19 @@ mod tests {
 
     fn keys(names: &[&str]) -> Vec<AppKey> {
         names.iter().map(|name| key(name)).collect()
+    }
+
+    #[test]
+    fn a_new_launch_does_not_restore_year_old_weight() {
+        let legacy = r#"{"version":1,"uses":[{"app":"path:a","count":100,"lastDay":0}]}"#;
+        let mut memory = LauncherMemory::from_json(legacy).expect("old file");
+        let app = memory.uses[0].app.clone();
+        memory.record_launch(app.clone(), 300);
+        let mut saved =
+            LauncherMemory::from_json(&memory.to_json().expect("save")).expect("reload");
+        assert_eq!(saved.uses[0].weight(300), 1.0 + 100.0 / 1024.0);
+        saved.record_launch(app, 330);
+        assert_eq!(saved.uses[0].weight(330), 1.5 + 100.0 / 2048.0);
     }
 
     #[test]

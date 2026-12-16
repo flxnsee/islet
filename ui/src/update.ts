@@ -95,12 +95,39 @@ interface UpdateNotice {
 /** Remember only releases the user had a chance to see this session. */
 export class UpdateNotices {
   private readonly announced = new Set<string>();
+  private pending: string | null = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Start counting only after the first frame. An intervening popup
+   * must not silently consume the release. */
+  displayed(): void {
+    if (this.pending !== null) {
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.acknowledge(), 1000);
+    }
+  }
+
+  acknowledge(): void {
+    if (this.pending !== null) this.announced.add(this.pending);
+    this.interrupt();
+  }
+
+  interrupt(): void {
+    clearTimeout(this.timer);
+    this.pending = null;
+  }
 
   next({ state, portable }: UpdatePayload, canShow: boolean): UpdateNotice | null {
-    if (!canShow || state.kind !== "available" || this.announced.has(state.version)) {
+    if (
+      !canShow ||
+      state.kind !== "available" ||
+      this.pending === state.version ||
+      this.announced.has(state.version)
+    ) {
       return null;
     }
-    this.announced.add(state.version);
+    this.interrupt();
+    this.pending = state.version;
     return { version: state.version, action: portable ? "Download" : "Update now" };
   }
 }

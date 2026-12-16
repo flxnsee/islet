@@ -113,6 +113,24 @@ pub async fn launcher_remember(
     Ok(memory.memory.payload(today))
 }
 
+/// Wait for the shell to accept the launch before the UI counts it.
+#[tauri::command]
+pub async fn launcher_launch(
+    apps: State<'_, Apps>,
+    app: islet_core::apps::AppKey,
+) -> Result<(), String> {
+    let watcher = apps.watcher()?;
+    let started = tauri::async_runtime::spawn_blocking(move || watcher.launch(app))
+        .await
+        .map_err(|err| err.to_string())?
+        .map_err(|err| err.to_string())?;
+    if started {
+        Ok(())
+    } else {
+        Err("Windows could not start the app".into())
+    }
+}
+
 /// Returns the installed apps, sorted by name.
 #[tauri::command]
 pub async fn launcher_apps(apps: State<'_, Apps>) -> Result<Vec<InstalledApp>, String> {

@@ -747,7 +747,7 @@ mod tests {
             assert_eq!(FindWindowW(CLASS, None), Ok(host));
             let island = OwnWindow(hwnd);
             let strip = islet_core::dock::strip(to_rect(before.rcMonitor), 1.0, 64.0);
-            island.reserve(island.dock_place(strip));
+            let reserved = island.reserve(island.dock_place(strip));
             let docked = primary().rcWork;
             crate::dock::give_back(island.id(), islet_core::dock::none(strip));
             let released = primary().rcWork;
@@ -755,6 +755,7 @@ mod tests {
             DestroyWindow(host).expect("destroy tray");
             appbar_message(ABM_REMOVE, &mut data);
             DestroyWindow(hwnd).expect("destroy island");
+            assert!(reserved);
             assert_eq!(docked.top, before.rcWork.top + 64);
             assert_eq!(released, before.rcWork);
             assert_eq!(first, Ok(host));

@@ -95,6 +95,7 @@ pub fn run() -> anyhow::Result<()> {
             apps::app_icon,
             preview::set_previews,
             launcher::launcher_apps,
+            launcher::launcher_launch,
             launcher::launcher_focus,
             launcher::launcher_memory,
             launcher::launcher_remember,
@@ -140,8 +141,7 @@ pub fn run() -> anyhow::Result<()> {
             app.manage(config);
             window::show_island(app.handle())?;
             // Before media, so it hears about the first song.
-            let find_lyrics = app.state::<settings::Config>().settings().lyrics.find;
-            lyrics::start(app.handle(), find_lyrics);
+            lyrics::start(app.handle());
             media::start(app.handle());
             battery::start(app.handle());
             level::start(app.handle());

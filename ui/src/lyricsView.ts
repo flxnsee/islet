@@ -1,5 +1,5 @@
 import { type LyricLine, lineAt } from "./lyrics";
-import { type MediaSession, positionAt } from "./media";
+import { type MediaSession, type MediaTimeline, positionAt } from "./media";
 import { animate, kick } from "./motion";
 
 /** Room between the island and the lyrics. */
@@ -22,6 +22,23 @@ const LEAD_MS = 150;
 const GONE_MS = 260;
 /** A long line rests this long before it scrolls, and again at its end. */
 const SCROLL_REST_MS = 500;
+
+/** All timer and animation lengths are wall time, even when the player
+ * runs at another speed. A line past the end can never be reached. */
+export function lineTiming(lines: LyricLine[], position: number, timeline: MediaTimeline) {
+  const speed = timeline.rateMilli / 1000;
+  const at = Math.min(position + LEAD_MS * speed, timeline.durationMs);
+  const index = lineAt(lines, at);
+  const next = lines[index + 1];
+  const delay = next !== undefined && next.atMs <= timeline.durationMs
+    ? (next.atMs - at) / speed
+    : null;
+  return {
+    index,
+    delay,
+    scrollMs: delay ?? Math.max(0, timeline.durationMs - position) / speed,
+  };
+}
 
 /**
  * The lyrics beside the island: a small pill of its own that shows the line
@@ -108,6 +125,9 @@ export class LyricsView {
 
   /** The song playing, with where it is. */
   setSession(session: MediaSession | null): void {
+    if (session?.timeline?.rateMilli !== this.session?.timeline?.rateMilli) {
+      this.index = -2;
+    }
     this.session = session;
     this.sync();
   }
@@ -167,18 +187,16 @@ export class LyricsView {
     const { lines, session } = this;
     const playing = session?.status === "playing";
     const position = session === null ? null : positionAt(session);
-    if (lines === null || position === null) {
+    if (lines === null || position === null || !session?.timeline) {
       this.wanted = false;
       this.setShowing(false);
       this.tell(-2);
       return;
     }
 
-    const at = position + LEAD_MS;
-    const index = lineAt(lines, at);
+    const { index, delay, scrollMs } = lineTiming(lines, position, session.timeline);
     this.tell(index);
     const text = lines[index]?.text ?? "";
-    const next = lines[index + 1];
     // Hidden or without room beside the line, the lines go on being
     // followed, for the panel and for when the pill comes back.
     this.wanted = playing && !this.hiddenByUser;
@@ -186,11 +204,11 @@ export class LyricsView {
     this.setShowing(fits);
     if (fits && index !== this.index) {
       this.index = index;
-      this.showText(text === "" ? REST : text, next === undefined ? null : next.atMs - at);
+      this.showText(text === "" ? REST : text, scrollMs);
     }
-    if (playing && next !== undefined) {
+    if (playing && delay !== null) {
       // A little late rather than early, so the line has surely started.
-      this.timer = window.setTimeout(() => this.sync(), Math.max(0, next.atMs - at) + 20);
+      this.timer = window.setTimeout(() => this.sync(), Math.min(delay + 20, 2_147_483_647));
     }
   }
 
@@ -232,7 +250,7 @@ export class LyricsView {
   }
 
   /** Slides `text` in for the line before it, and scrolls it if it is long. */
-  private showText(text: string, forMs: number | null): void {
+  private showText(text: string, forMs: number): void {
     const old = this.text;
     const next = document.createElement("span");
     next.className = "lyric-text";
@@ -268,7 +286,7 @@ export class LyricsView {
     }
 
     // A long line scrolls along while it is sung, resting at each end.
-    if (overflow > 0 && forMs !== null) {
+    if (overflow > 0) {
       const duration = forMs - 2 * SCROLL_REST_MS;
       if (duration > 300) {
         animate(

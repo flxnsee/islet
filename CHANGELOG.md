@@ -6,6 +6,26 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Turning off lyrics cancels the lookup, including its fallback search.
+  Settings lists the metadata sent. Returning to a song during a lookup
+  or changing the displayed title no longer leaves the lyrics loading.
+- The launcher keeps the selected app when usage history arrives late.
+- If Explorer is unavailable at startup, the island keeps auto-hiding
+  until the shell registers it and accepts its dock.
+- Pinning keeps the search box focused. Releasing the pointer outside
+  a tile ends the drag. Unavailable apps can be unpinned, and a late
+  reply no longer undoes a newer pin.
+- Only successful launches count towards Most used. A new launch keeps
+  the reduced weight of old launches.
+- Timed lyrics follow playback speed and scroll long final lines.
+  Lines beyond the end no longer keep waking the island. Bracketed
+  text is preserved, and a time offset also works at the end of a file.
+- A release notice interrupted before it can be read returns when the
+  island is free. The bell keeps its dot until the panel has loaded
+  the new notification.
+
 ## [0.5.1] - 2026-12-16
 
 ![Islet patch update](docs/releases/patch.webp)

@@ -61,15 +61,14 @@ pub fn show_island(app: &AppHandle) -> anyhow::Result<()> {
     }
     watch_displays(app, own)?;
 
-    let visibility = crate::fullscreen::watch(app, own).unwrap_or_else(|err| {
+    let (visibility, registered) = crate::fullscreen::watch(app, own).unwrap_or_else(|err| {
         tracing::warn!(
             error = format!("{err:#}"),
             "fullscreen apps are not detected, the island stays visible"
         );
-        Visibility::Shown
+        (Visibility::Shown, false)
     });
-    // The window is an appbar now, so it can dock.
-    crate::dock::start(app, own);
+    crate::dock::start(app, own, registered);
     place(&window)?;
     match visibility {
         Visibility::Shown => {

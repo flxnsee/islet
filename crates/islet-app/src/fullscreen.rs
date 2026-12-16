@@ -77,46 +77,54 @@ impl Fullscreen {
 ///
 /// Returns an error if the shell's fullscreen notifications cannot be
 /// subscribed to. The island then simply stays visible.
-pub fn watch(app: &AppHandle, own: OwnWindow) -> anyhow::Result<Visibility> {
+pub fn watch(app: &AppHandle, own: OwnWindow) -> anyhow::Result<(Visibility, bool)> {
     let handle = app.clone();
-    own.watch_fullscreen(move |event| {
-        let report = match event {
-            FullscreenEvent::Reported { report, .. } | FullscreenEvent::Restarted(report) => report,
-            FullscreenEvent::AppBarsMoved => {
-                crate::dock::others_moved(&handle);
-                return;
-            }
-        };
-        let state = handle.state::<Fullscreen>();
-        state.next_recheck();
-        if let Some(visibility) = state.record(report) {
-            schedule(&handle, visibility);
-        }
-        match event {
-            FullscreenEvent::Reported { opened, .. } => {
-                if state.may_have_missed(opened) {
-                    recheck_every(&handle, OPENING_RECHECK, OPENING_RECHECKS);
+    let window = own.id();
+    let registered = own
+        .watch_fullscreen(move |event| {
+            let report = match event {
+                FullscreenEvent::Reported { report, .. } | FullscreenEvent::Restarted(report) => {
+                    report
                 }
-            }
-            FullscreenEvent::Restarted(_) => {
-                tracing::info!("following fullscreen apps again after explorer restarted");
-                crate::dock::registered_again(&handle);
-                if state.visibility() == Visibility::Hidden {
-                    recheck_until_settled(&handle);
+                FullscreenEvent::AppBarsMoved => {
+                    crate::dock::others_moved(&handle);
+                    return;
                 }
+            };
+            let state = handle.state::<Fullscreen>();
+            state.next_recheck();
+            if let Some(visibility) = state.record(report) {
+                schedule(&handle, visibility);
             }
-            FullscreenEvent::AppBarsMoved => {}
-        }
-    })
-    .context("failed to watch fullscreen apps")?;
+            match event {
+                FullscreenEvent::Reported { opened, .. } => {
+                    if state.may_have_missed(opened) {
+                        recheck_every(&handle, OPENING_RECHECK, OPENING_RECHECKS);
+                    }
+                }
+                FullscreenEvent::Restarted(_) => {
+                    tracing::info!("following fullscreen apps again after explorer restarted");
+                    crate::dock::registered_again(&handle, window);
+                    if state.visibility() == Visibility::Hidden {
+                        recheck_until_settled(&handle);
+                    }
+                }
+                FullscreenEvent::AppBarsMoved => {}
+            }
+        })
+        .context("failed to watch fullscreen apps")?;
 
     let state = app.state::<Fullscreen>();
+    if !registered {
+        tracing::warn!("waiting for Explorer before following fullscreen apps and docking");
+        return Ok((Visibility::Shown, false));
+    }
     let _ = state.record(own.fullscreen_now());
     let initial = state.visibility();
     if initial == Visibility::Hidden {
         recheck_until_settled(app);
     }
-    Ok(wanted(app, initial))
+    Ok((wanted(app, initial), registered))
 }
 
 /// Shows or hides the island after the setting changed.

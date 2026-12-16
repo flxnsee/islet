@@ -76,9 +76,8 @@ fn lock() -> MutexGuard<'static, Control> {
 }
 
 /// Gives back what an earlier run left docked, and lets the island dock
-/// from now on. Call once `own` is a registered appbar, then place the
-/// island.
-pub fn start(app: &AppHandle, own: OwnWindow) {
+/// once Explorer has registered the window as an appbar.
+pub fn start(app: &AppHandle, own: OwnWindow, registered: bool) {
     let store = app
         .state::<Config>()
         .dir
@@ -89,7 +88,7 @@ pub fn start(app: &AppHandle, own: OwnWindow) {
     }
     let mut control = lock();
     control.store = store;
-    control.window = Some(own.id());
+    control.window = registered.then(|| own.id());
     drop(control);
     install_panic_hook();
 }
@@ -122,6 +121,12 @@ fn give_back_left_behind(store: &DockStore, own: i64) {
 /// Must be called on the main thread, which owns the island window.
 pub fn follow(app: &AppHandle, own: OwnWindow, monitor: Rect, scale: f64) -> u32 {
     let wanted = app.state::<Config>().settings().island.dock;
+    let offset = place_strip(wanted, own, monitor, scale);
+    crate::cover::set_docked(app, DOCKED.load(Ordering::Relaxed));
+    offset
+}
+
+fn place_strip(wanted: bool, own: OwnWindow, monitor: Rect, scale: f64) -> u32 {
     let (held, store) = {
         let control = lock();
         if control.ended || control.window.is_none() {
@@ -143,7 +148,15 @@ pub fn follow(app: &AppHandle, own: OwnWindow, monitor: Rect, scale: f64) -> u32
             // Windows still gives the strip back once the window is gone.
             tracing::warn!(error = %err, "failed to record the docked window");
         }
-        own.reserve(place);
+        if !own.reserve(place) {
+            tracing::warn!("the shell refused to reserve the dock");
+            if held.is_some() {
+                release(lock());
+            } else if let Some(store) = &store {
+                clear(store);
+            }
+            return 0;
+        }
         tracing::info!(
             x = place.origin.x,
             y = place.origin.y,
@@ -172,12 +185,10 @@ pub fn others_moved(app: &AppHandle) {
 
 /// Docks again after Explorer restarted and forgot the strip. Called
 /// inside the window procedure.
-pub fn registered_again(app: &AppHandle) {
-    if DOCKED.load(Ordering::Relaxed) {
-        tracing::info!("docking again after explorer restarted");
-        FORGOTTEN.store(true, Ordering::Relaxed);
-        crate::window::queue_place(app);
-    }
+pub fn registered_again(app: &AppHandle, window: i64) {
+    lock().window = Some(window);
+    FORGOTTEN.store(true, Ordering::Relaxed);
+    crate::window::queue_place(app);
 }
 
 /// Gives the strip back for good. Safe to call more than once.

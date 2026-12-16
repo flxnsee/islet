@@ -395,11 +395,16 @@ impl<F: Fn(MediaChange)> Worker<F> {
             })
             .unwrap_or_default();
 
-        let timeline = read_timeline(session).unwrap_or_else(|err| {
+        let mut timeline = read_timeline(session).unwrap_or_else(|err| {
             tracing::debug!(error = %err, "failed to read the media timeline");
             None
         });
 
+        if let Some(timeline) = &mut timeline
+            && let Ok(rate) = info.PlaybackRate().and_then(|value| value.Value())
+        {
+            timeline.rate_milli = rate_milli(rate);
+        }
         let (track, artwork) = self.track.clone().unwrap_or_default();
         Ok(MediaSession {
             track,
@@ -416,6 +421,16 @@ impl<F> Drop for Worker<F> {
         self.hooks = None;
         let _ = self.manager.RemoveCurrentSessionChanged(self.manager_token);
     }
+}
+
+fn rate_milli(rate: f64) -> u32 {
+    if !rate.is_finite() || rate <= 0.0 {
+        return 1000;
+    }
+    // Positive finite player rates are rounded to the nearest thousandth.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let milli = (rate * 1000.0).round() as u32;
+    milli.max(1)
 }
 
 /// Reads where playback is. `Ok(None)` if the app gives no track length,
@@ -455,6 +470,7 @@ fn timeline_from_ticks(
         position_ms: u64::try_from(into / TICKS_PER_MS).ok()?,
         duration_ms: u64::try_from(length / TICKS_PER_MS).ok()?,
         updated_at_ms: updated_ms,
+        rate_milli: 1000,
     })
 }
 
@@ -638,6 +654,14 @@ mod tests {
     const NOW_TICKS: i64 = UNIX_EPOCH_TICKS + NOW_MS * TICKS_PER_MS;
 
     #[test]
+    fn uses_normal_speed_for_unusable_playback_rates() {
+        for rate in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(rate_milli(rate), 1000);
+        }
+        assert_eq!(rate_milli(1.25), 1250);
+    }
+
+    #[test]
     fn reads_a_timeline() {
         let timeline =
             timeline_from_ticks(0, 200 * SECOND, 42 * SECOND, NOW_TICKS - SECOND, NOW_MS);
@@ -647,6 +671,7 @@ mod tests {
                 position_ms: 42_000,
                 duration_ms: 200_000,
                 updated_at_ms: NOW_MS - 1_000,
+                rate_milli: 1000,
             })
         );
     }

@@ -88,6 +88,7 @@ pub enum AppsError {
 
 enum Request {
     Command(AppsCommand),
+    Launch(AppKey, Sender<bool>),
     Icon(AppKey, Sender<Option<String>>),
     Installed(Sender<Result<Vec<InstalledApp>, LauncherError>>),
     Recent(AppKey, Sender<Vec<RecentFile>>),
@@ -139,6 +140,17 @@ impl AppsWatcher {
     /// Returns an error if the worker thread has stopped.
     pub fn send(&self, command: AppsCommand) -> Result<(), AppsError> {
         self.request(Request::Command(command))
+    }
+
+    /// Starts a launcher entry, returning whether the shell accepted it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the worker stops before answering.
+    pub fn launch(&self, app: AppKey) -> Result<bool, AppsError> {
+        let (reply, answer) = mpsc::channel();
+        self.request(Request::Launch(app, reply))?;
+        answer.recv().map_err(|_| AppsError::Stopped)
     }
 
     /// The app's icon as a PNG `data:` URL, or `None` if the app is not
@@ -384,6 +396,9 @@ impl<F: Fn(AppsChange)> Worker<F> {
     fn handle(&mut self, request: Request) {
         match request {
             Request::Command(command) => self.command(command),
+            Request::Launch(app, reply) => {
+                let _ = reply.send(self.launch(&app));
+            }
             Request::Icon(app, reply) => {
                 // The UI shares one copy across the row and the launcher.
                 let icon = self
@@ -496,17 +511,23 @@ impl<F: Fn(AppsChange)> Worker<F> {
         (pin.key().as_ref() == Some(app)).then_some(pin)
     }
 
-    fn launch(&self, app: &AppKey) {
+    fn launch(&self, app: &AppKey) -> bool {
         let Some(source) = self.source(app) else {
             tracing::debug!(
                 ?app,
                 "cannot start an app that is not pinned, running or installed"
             );
-            return;
+            return false;
         };
         match launch(&source) {
-            Ok(()) => tracing::debug!(?app, "app started"),
-            Err(err) => tracing::warn!(error = %err, ?app, "failed to start app"),
+            Ok(()) => {
+                tracing::debug!(?app, "app started");
+                true
+            }
+            Err(err) => {
+                tracing::warn!(error = %err, ?app, "failed to start app");
+                false
+            }
         }
     }
 
@@ -700,6 +721,14 @@ mod tests {
             installed: HashMap::new(),
             on_change: |_| {},
         }
+    }
+
+    #[test]
+    fn a_removed_launcher_entry_reports_failure() {
+        let (reply, answer) = mpsc::channel();
+        let app = AppKey::from_aumid("missing").expect("key");
+        worker(None).handle(Request::Launch(app, reply));
+        assert!(!answer.recv().expect("launch result"));
     }
 
     #[test]

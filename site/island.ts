@@ -116,7 +116,7 @@ export function startIsland(options: IslandOptions): Island {
     loadApps: () => Promise.resolve(options.scenes.map(({ id, name }) => ({ id, name }))),
     loadMemory: loadLauncherMemory,
     remember: rememberInLauncher,
-    onLaunch: (app) => onAppsCommand({ type: "launch", app }),
+    onLaunch: async (app) => { onAppsCommand({ type: "launch", app }); },
     onFocus: () => Promise.resolve(),
     onMenu: () => startMenu.open(),
   });
