@@ -28,6 +28,9 @@ project uses [Semantic Versioning](https://semver.org/).
   or game, and takes it back when it shows again.
 - The chevron of the hidden icons turns over to point down while they are
   open, and turns back up as they close.
+- The island uses a shorter window when its panels are closed. Closing a
+  panel releases its rows and images, and following a song updates only
+  the lines near the old and new position.
 
 ### Fixed
 

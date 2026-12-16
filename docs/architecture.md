@@ -761,8 +761,12 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
 
 ## How click-through works
 
-The window is bigger than the line so the line has room to grow and to open
-dropdowns under it. Only what is drawn should catch the mouse:
+The window keeps its full width so the line can grow without moving its
+anchors. At rest it is 112 logical pixels tall, enough for the line and
+its tooltips. A panel extending below that grows the window to the full
+640 pixels in `tauri.conf.json`. The desktop UI measures panels against
+that full height even before the window grows. The browser demo uses its
+viewport height. Only what is drawn should catch the mouse:
 
 1. On startup, `window::show_island` places the window at the top center of
    the primary monitor and clears its region, so the whole window lets clicks

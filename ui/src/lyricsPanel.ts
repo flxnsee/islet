@@ -13,6 +13,21 @@ const MANUAL_SCROLL_MS = 3000;
 /** How many lines away from the one sung the lines stop fading further. */
 const FADE_LINES = 4;
 
+/** Distant lines have the default fade from CSS. Only these rows can
+ * change when playback moves, even on a seek across a long song. */
+export function affectedLines(previous: number, sung: number, count: number): Set<number> {
+  const rows = new Set<number>();
+  for (const center of [previous, sung]) {
+    if (center < 0) continue;
+    const start = Math.max(0, center - FADE_LINES + 1);
+    const end = Math.min(count, center + FADE_LINES);
+    for (let i = start; i < end; i++) {
+      rows.add(i);
+    }
+  }
+  return rows;
+}
+
 /** What the panel shows. */
 export interface LyricsPanelState {
   payload: LyricsPayload;
@@ -66,7 +81,14 @@ export class LyricsPanel {
       return;
     }
     this.state = state;
-    this.options.dropdown.open(LYRICS_PANEL, anchor, signature(state), (el) => this.fill(el));
+    this.options.dropdown.open(LYRICS_PANEL, anchor, signature(state), (el) => this.fill(el), {
+      onClose: () => {
+        window.clearTimeout(this.browseTimer);
+        this.state = null;
+        this.lines = [];
+        this.list = null;
+      },
+    });
     this.follow(false);
   }
 
@@ -81,7 +103,7 @@ export class LyricsPanel {
       this.options.dropdown.refresh(signature(state), (el) => this.fill(el));
       this.follow(false);
     } else if (before.sung !== state.sung) {
-      this.follow(true);
+      this.follow(true, before.sung);
     }
   }
 
@@ -168,14 +190,15 @@ export class LyricsPanel {
    * Marks how far each line is from the one sung, which sets how faded
    * and soft it is, and brings the line sung to the middle of the list.
    */
-  private follow(smooth: boolean): void {
+  private follow(smooth: boolean, previous = -1): void {
     const sung = this.state?.sung ?? -2;
     const from = Math.max(sung, 0);
-    this.lines.forEach((line, i) => {
-      const away = sung < 0 ? FADE_LINES : Math.min(Math.abs(i - from), FADE_LINES);
+    for (const i of affectedLines(previous, sung, this.lines.length)) {
+      const line = this.lines[i];
+      const away = sung < 0 ? FADE_LINES : Math.min(Math.abs(i - sung), FADE_LINES);
       line.style.setProperty("--away", String(away));
       line.classList.toggle("now", i === sung);
-    });
+    }
     const list = this.list;
     const current = this.lines[from];
     if (list === null || current === undefined || list.classList.contains("browsing")) {

@@ -146,7 +146,11 @@ export class QuickView {
   }
 
   private open(): void {
-    this.dropdown.open(QUICK, this.anchor, this.signature(), (el) => this.fill(el));
+    this.dropdown.open(QUICK, this.anchor, this.signature(), (el) => this.fill(el), {
+      onClose: () => {
+        this.pieces = null;
+      },
+    });
     this.load();
   }
 

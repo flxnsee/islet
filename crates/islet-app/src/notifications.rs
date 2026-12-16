@@ -26,10 +26,10 @@ pub struct NotificationsPayload {
 /// What is remembered between two looks at the notifications.
 #[derive(Debug, Default)]
 pub struct Notifications {
-    /// Icons drawn so far, by app.
+    /// One icon per app in the latest list.
     icons: Mutex<HashMap<String, Option<String>>>,
-    /// The notifications listed last.
-    listed: Mutex<Vec<Notification>>,
+    /// Opening a notification only needs its app ID.
+    listed: Mutex<HashMap<u32, String>>,
     /// The latest notifications that had a peek, the oldest first.
     peeked: Mutex<Vec<u32>>,
     /// Hears Windows' banners while Islet runs.
@@ -105,6 +105,7 @@ fn read(app: &AppHandle, access: NotificationAccess) -> NotificationsPayload {
             Vec::new()
         });
         let mut icons = lock(&state.icons);
+        icons.retain(|id, _| list.iter().any(|note| note.app_id.as_ref() == Some(id)));
         with_com(|| {
             for notification in &mut list {
                 if let Some(id) = &notification.app_id {
@@ -115,8 +116,13 @@ fn read(app: &AppHandle, access: NotificationAccess) -> NotificationsPayload {
                 }
             }
         });
+    } else {
+        lock(&state.icons).clear();
     }
-    lock(&state.listed).clone_from(&list);
+    *lock(&state.listed) = list
+        .iter()
+        .filter_map(|note| note.app_id.as_ref().map(|id| (note.id, id.clone())))
+        .collect();
     NotificationsPayload { access, list }
 }
 
@@ -150,9 +156,8 @@ pub fn dismiss_notification(id: Option<u32>) -> Result<(), String> {
 #[tauri::command]
 pub fn open_notification(state: State<'_, Notifications>, id: u32) -> Result<(), String> {
     let app_id = lock(&state.listed)
-        .iter()
-        .find(|notification| notification.id == id)
-        .and_then(|notification| notification.app_id.clone())
+        .get(&id)
+        .cloned()
         .ok_or_else(|| "the notification is gone".to_owned())?;
     notifications::open(&app_id).map_err(|err| {
         tracing::warn!(error = %err, "failed to open a notification's app");

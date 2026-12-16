@@ -7,6 +7,19 @@ import {
   syncedLines,
 } from "./lyrics";
 import type { MediaSession } from "./media";
+import { affectedLines } from "./lyricsPanel";
+
+describe("affectedLines", () => {
+  it("updates just the old and new fades, even across a long seek", () => {
+    expect([...affectedLines(1, 999, 1000)]).toEqual([0, 1, 2, 3, 4, 996, 997, 998, 999]);
+    expect(affectedLines(50, 51, 1000).size).toBe(8);
+  });
+
+  it("clears the first highlight when seeking back before the song", () => {
+    expect([...affectedLines(0, -1, 3)]).toEqual([0, 1, 2]);
+    expect(affectedLines(-2, -1, 3).size).toBe(0);
+  });
+});
 
 const SONG: MediaSession = {
   title: "Song",

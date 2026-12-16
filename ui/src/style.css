@@ -751,7 +751,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: none;
   min-width: 200px;
   max-width: 340px;
-  max-height: calc(100vh - 72px);
+  max-height: calc(var(--island-height, 100vh) - 72px);
   padding: 6px;
   overflow: hidden auto;
   border-radius: 16px;
