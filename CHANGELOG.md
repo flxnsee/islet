@@ -22,6 +22,9 @@ project uses [Semantic Versioning](https://semver.org/).
 - Timed lyrics follow playback speed and scroll long final lines.
   Lines beyond the end no longer keep waking the island. Bracketed
   text is preserved, and a time offset also works at the end of a file.
+- A release notice interrupted before it can be read returns when the
+  island is free. The bell keeps its dot until the panel has loaded
+  the new notification.
 
 ## [0.5.1] - 2026-12-16
 

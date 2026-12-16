@@ -35,6 +35,7 @@ export class NotificationsView {
   private showing = false;
   /** Only the latest reading counts. */
   private reading = 0;
+  private newest: number | null = null;
 
   /**
    * @param opener the bell button.
@@ -64,11 +65,11 @@ export class NotificationsView {
     }
   }
 
-  /** Marks the bell: a notification came while the panel was closed. */
-  markNew(): void {
-    if (this.dropdown.key !== NOTES) {
-      this.setNew(true);
-    }
+  /** Keep the dot until a panel actually displays this notification. */
+  markNew(id: number): void {
+    this.newest = id;
+    this.setNew(true);
+    if (this.showing) this.read(false);
   }
 
   private setNew(fresh: boolean): void {
@@ -81,7 +82,6 @@ export class NotificationsView {
       this.dropdown.close();
       return;
     }
-    this.setNew(false);
     this.dropdown.open(NOTES, this.opener, this.signature(), (el) => this.fill(el), {
       onClose: () => this.stop(),
     });
@@ -119,6 +119,10 @@ export class NotificationsView {
         if (reading === this.reading) {
           this.payload = payload;
           this.refresh();
+          if (payload.access === "allowed" && payload.list.some((note) => note.id === this.newest)) {
+            this.newest = null;
+            this.setNew(false);
+          }
         }
       })
       .catch(logFailure("notifications_state"))

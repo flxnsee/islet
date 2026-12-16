@@ -56,7 +56,7 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/hitArea.ts` | Reports the line, an open dropdown and the tooltip, each with room for its shadow, to Rust at most once per frame. Does nothing outside Tauri, so the UI also runs in a normal browser. |
 | `ui/src/clock.ts` | The clock at the end of the line, redrawn on the minute; its dropdown shows the date, a calendar to leaf through, quick timers, a gear for the settings window, and Quit. |
 | `ui/src/calendar.ts` | The weeks of a month, Monday first, with today marked, and the names of the weekdays and the month. |
-| `ui/src/notificationsView.ts` | The bell before the clock and its panel of notifications, read every few seconds while it is open, with dismiss, Clear all, and a way to ask for access. A peek marks the bell with a dot until the panel opens. |
+| `ui/src/notificationsView.ts` | The bell before the clock and its panel of notifications, read every few seconds while it is open, with dismiss, Clear all, and a way to ask for access. A peek marks the bell until the panel displays that notification. |
 | `ui/src/system.ts` | Every call the panels make to Rust, in one object the demo can replace, and the tray's icons merged by revision. |
 | `ui/src/systemDemo.ts` | Development only: stands in for Windows behind the panels in `?demo`: tray icons, radios, networks, notifications, languages and recent files. |
 | `ui/src/trayView.ts` | The chevron and the language button before the clock: the grid of tray icons, whose clicks go to their apps, and the list of input languages. |
@@ -758,7 +758,9 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
    if a manual check or download changed the revision in the meantime.
 4. The island shows a new release for 12 seconds, once per version per
    session. If the island is hidden or another popup is active, the notice
-   waits and checks the latest state before appearing. The clock and
+   waits and checks the latest state before appearing. A click or one
+   second on screen marks the release as seen. If another popup replaces
+   it sooner, the notice waits for the next free slot. The clock and
    settings keep offering the update after the notice closes. Clicking
    **Download** in a portable copy opens the release page. In an installed
    copy, clicking **Update now** starts the download. Islet verifies the

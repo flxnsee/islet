@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   NO_UPDATE,
   UpdateNotices,
@@ -94,6 +94,7 @@ describe("UpdateNotices", () => {
     const notices = new UpdateNotices();
     expect(notices.next(available, true)).toEqual({ version: "0.3.0", action: "Update now" });
     expect(notices.next(available, true)).toBeNull();
+    notices.acknowledge();
     const newer = payload({ kind: "available", version: "0.3.1" });
     expect(notices.next(newer, true)?.version).toBe("0.3.1");
     expect(notices.next(available, true)).toBeNull();
@@ -105,6 +106,27 @@ describe("UpdateNotices", () => {
     expect(notices.next(portable, false)).toBeNull();
     expect(notices.next(portable, true)).toEqual({ version: "0.3.0", action: "Download" });
     expect(notices.next(portable, true)).toBeNull();
+  });
+
+  it("retries after a same-frame replacement or a brief interruption", () => {
+    vi.useFakeTimers();
+    try {
+      const notices = new UpdateNotices();
+      expect(notices.next(available, true)).not.toBeNull();
+      notices.interrupt();
+      expect(notices.next(available, true)).not.toBeNull();
+      notices.displayed();
+      vi.advanceTimersByTime(100);
+      notices.interrupt();
+      vi.advanceTimersByTime(6000);
+      expect(notices.next(available, true)).not.toBeNull();
+      notices.displayed();
+      vi.advanceTimersByTime(1000);
+      notices.interrupt();
+      expect(notices.next(available, true)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("drops a deferred notice if an update is no longer available", () => {

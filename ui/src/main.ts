@@ -247,12 +247,11 @@ if (
     refreshPreviews();
   };
   onMotionFrame(follow);
-  new ResizeObserver(follow).observe(line);
-  // The lyrics spring to each line's width, and the window draws them as
-  // they grow.
-  if (lyricPill !== null) {
-    new ResizeObserver(follow).observe(lyricPill);
-  }
+  // A popup can resize both siblings. Positioning the lyrics changes
+  // their width, so do that in the frame loop, outside observer delivery.
+  const lineResize = new ResizeObserver(() => kick(0));
+  lineResize.observe(line);
+  if (lyricPill !== null) lineResize.observe(lyricPill);
 
   const icons = new IconCache((app) => loadIcon(app));
   const apps = new AppsView(row, {
@@ -327,6 +326,7 @@ if (
   /** The version "Updated to" in the line is about. */
   let updatedTo: string | null = null;
   const notices = new UpdateNotices();
+  let noticeFrame = 0;
   /** The notification the peek in the line is about. */
   let peekId: number | null = null;
   // A click on a popup closes it; on an app asking for attention it also
@@ -340,6 +340,7 @@ if (
         openReleaseNotes(updatedTo);
       }
       if (kind === "updateOut") {
+        notices.acknowledge();
         runUpdate("install");
       }
       if (kind === "peek" && peekId !== null) {
@@ -352,6 +353,12 @@ if (
     () => {
       tuck.refresh();
       rest.wake();
+      cancelAnimationFrame(noticeFrame);
+      if (popup.kind === "updateOut") {
+        noticeFrame = requestAnimationFrame(() => notices.displayed());
+      } else {
+        notices.interrupt();
+      }
       if (popup.kind !== null) {
         particles?.wake();
       } else {
@@ -666,7 +673,13 @@ if (
       popup.show("updateOut", updateFace(notice), "butter", UPDATE_NOTICE_DURATION);
     }
   }
-  document.addEventListener("visibilitychange", announceUpdate);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && popup.kind === "updateOut") {
+      popup.dismiss();
+    } else {
+      announceUpdate();
+    }
+  });
   const showUpdate = (payload: UpdatePayload): void => {
     const next = applyUpdatePayload(update, payload);
     if (next === update) {
@@ -684,7 +697,7 @@ if (
     console.error("failed to watch for updates", err);
   });
   watchPeeks((notification) => {
-    notifications.markNew();
+    notifications.markNew(notification.id);
     if (shows("notifications")) {
       peekId = notification.id;
       popup.show("peek", peekFace(notification), "sky", PEEK_DURATION);
