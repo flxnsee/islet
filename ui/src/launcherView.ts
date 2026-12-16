@@ -8,6 +8,7 @@ import {
   type LauncherMemory,
   type LauncherMemoryCommand,
   MOST_USED,
+  MAX_LAUNCHER_PINS,
   applyPins,
   appsByIds,
   launcherKey,
@@ -30,7 +31,7 @@ export interface LauncherOptions {
   /** Counts a start or changes the pins, and answers with what is remembered now. */
   remember: (command: LauncherMemoryCommand) => Promise<LauncherMemory>;
   /** Starts an app. */
-  onLaunch: (app: string) => void;
+  onLaunch: (app: string) => Promise<void>;
   /**
    * Takes the keyboard (`focus`), or gives it back; with `restore`, to the
    * window that had it before.
@@ -85,6 +86,9 @@ export class LauncherView {
   private readonly options: LauncherOptions;
   private apps: InstalledApp[] = [];
   private loaded = false;
+  private opening = 0;
+  private memoryQueue = Promise.resolve();
+  private memoryRequest = 0;
   private memory: LauncherMemory = { pins: [], used: [] };
   private results: InstalledApp[] = [];
   /** How many of the results are the most used, listed under their own head. */
@@ -140,6 +144,7 @@ export class LauncherView {
       dropdown.close();
       return;
     }
+    const opening = ++this.opening;
     this.handedOff = false;
     // Enter starts the first app, not whichever was selected last time.
     this.selected = 0;
@@ -156,17 +161,31 @@ export class LauncherView {
     this.options
       .loadApps()
       .then((apps) => {
+        if (opening !== this.opening) return;
         this.apps = apps;
+        this.loaded = true;
       })
       .catch((err: unknown) => console.error("launcher_apps failed", err))
       .finally(() => {
-        this.loaded = true;
-        this.redraw();
+        if (opening === this.opening) this.redraw();
       });
-    this.options
-      .loadMemory()
-      .then((memory) => this.setMemory(memory))
-      .catch((err: unknown) => console.error("launcher_memory failed", err));
+    this.syncMemory();
+  }
+
+  /** Keep writes in click order. A late snapshot must not undo newer optimistic changes. */
+  private syncMemory(command?: LauncherMemoryCommand): void {
+    const request = ++this.memoryRequest;
+    this.memoryQueue = this.memoryQueue.then(async () => {
+      try {
+        const memory = command === undefined
+          ? await this.options.loadMemory()
+          : await this.options.remember(command);
+        if (request === this.memoryRequest) this.setMemory(memory);
+      } catch (err) {
+        console.error("launcher memory failed", err);
+        if (command !== undefined && request === this.memoryRequest) this.syncMemory();
+      }
+    });
   }
 
   private setMemory(memory: LauncherMemory): void {
@@ -280,12 +299,25 @@ export class LauncherView {
     this.tiles.clear();
     pinned.replaceChildren();
     const apps = typed ? [] : appsByIds(this.apps, this.memory.pins);
-    pinned.hidden = apps.length === 0;
-    if (apps.length > 0) {
-      element("div", "cap-row", pinned).append(this.caption("Pinned"));
+    const installed = new Set(apps.map((app) => app.id));
+    const missing = typed || !this.loaded ? [] : this.memory.pins.filter((id) => !installed.has(id));
+    pinned.hidden = apps.length + missing.length === 0;
+    if (!pinned.hidden) {
+      const full = this.memory.pins.length >= MAX_LAUNCHER_PINS;
+      const label = full ? `Pinned (${MAX_LAUNCHER_PINS} of ${MAX_LAUNCHER_PINS})` : "Pinned";
+      element("div", "cap-row", pinned).append(this.caption(label));
       const grid = element("div", "pin-grid", pinned);
       for (const app of apps) {
         this.addTile(grid, app);
+      }
+      // A catalogue can be temporarily incomplete. Leave removal to the user.
+      for (const id of missing) {
+        const remove = button("tile unavailable", grid);
+        remove.title = `Unpin ${id}`;
+        remove.setAttribute("aria-label", remove.title);
+        remove.innerHTML = icon("unpin");
+        element("span", "t", remove).textContent = id.replace(/^[^:]+:/, "");
+        remove.addEventListener("click", () => this.change({ type: "unpin", app: id }));
       }
     }
     this.showIcons();
@@ -317,8 +349,12 @@ export class LauncherView {
     });
     tile.addEventListener("pointerdown", (event) => this.startDrag(event, app.id, tile));
     tile.addEventListener("pointermove", (event) => this.moveDrag(event));
-    tile.addEventListener("pointerup", () => this.endDrag(true));
-    tile.addEventListener("pointercancel", () => this.endDrag(false));
+    const finish = (event: PointerEvent): void => {
+      if (this.drag?.pointer === event.pointerId) this.endDrag(event.type === "pointerup");
+    };
+    tile.addEventListener("pointerup", finish);
+    tile.addEventListener("pointercancel", finish);
+    tile.addEventListener("lostpointercapture", finish);
     tile.addEventListener("click", () => {
       // The click that ends a drag starts nothing.
       if (!tile.classList.contains("was-dragged")) {
@@ -332,6 +368,7 @@ export class LauncherView {
     if (event.button !== 0 || this.drag !== null) {
       return;
     }
+    tile.setPointerCapture(event.pointerId);
     const rects = [...this.tiles.values()].map((other) => other.getBoundingClientRect());
     this.drag = {
       app,
@@ -350,6 +387,10 @@ export class LauncherView {
     if (drag === null || event.pointerId !== drag.pointer) {
       return;
     }
+    if ((event.buttons & 1) === 0) {
+      this.endDrag(false);
+      return;
+    }
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     if (!drag.moved) {
@@ -357,7 +398,6 @@ export class LauncherView {
         return;
       }
       drag.moved = true;
-      drag.tile.setPointerCapture(drag.pointer);
       drag.tile.classList.add("dragging");
     }
     drag.tile.style.translate = `${dx}px ${dy}px`;
@@ -368,7 +408,7 @@ export class LauncherView {
         event.clientY >= rect.top &&
         event.clientY < rect.bottom,
     );
-    drag.target = target === -1 ? drag.target : target;
+    drag.target = target === -1 ? null : target;
     const tiles = [...this.tiles.values()];
     tiles.forEach((tile, i) => {
       tile.classList.toggle("drop-target", tile !== drag.tile && i === drag.target);
@@ -405,10 +445,8 @@ export class LauncherView {
   /** Changes the pins, shown at once, then as Rust keeps them. */
   private change(command: LauncherMemoryCommand): void {
     this.setMemory({ ...this.memory, pins: applyPins(this.memory.pins, command) });
-    this.options
-      .remember(command)
-      .then((memory) => this.setMemory(memory))
-      .catch((err: unknown) => console.error("launcher_remember failed", err));
+    this.input?.focus({ preventScroll: true });
+    this.syncMemory(command);
   }
 
   /* ---------- Results ---------- */
@@ -518,7 +556,8 @@ export class LauncherView {
     pin.tabIndex = -1;
     pin.innerHTML = icon(isPinned ? "unpin" : "pin");
     pin.setAttribute("aria-label", isPinned ? `Unpin ${app.name}` : `Pin ${app.name}`);
-    pin.dataset.tip = isPinned ? "Unpin" : "Pin";
+    pin.disabled = !isPinned && this.memory.pins.length >= MAX_LAUNCHER_PINS;
+    pin.dataset.tip = pin.disabled ? "Pin limit reached" : isPinned ? "Unpin" : "Pin";
     pin.addEventListener("click", (event) => {
       event.stopPropagation();
       this.change({ type: isPinned ? "unpin" : "pin", app: app.id });
@@ -589,13 +628,9 @@ export class LauncherView {
 
   private launch(app: InstalledApp): void {
     this.handedOff = true;
-    this.options.onLaunch(app.id);
-    this.options
-      .remember({ type: "launched", app: app.id })
-      .then((memory) => {
-        this.memory = memory;
-      })
-      .catch((err: unknown) => console.error("launcher_remember failed", err));
+    this.options.onLaunch(app.id)
+      .then(() => this.syncMemory({ type: "launched", app: app.id }))
+      .catch((err: unknown) => console.error("launcher_launch failed", err));
     this.options.dropdown.close();
   }
 }

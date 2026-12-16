@@ -259,6 +259,15 @@ export function rememberInLauncher(command: LauncherMemoryCommand): Promise<Laun
   return invoke<LauncherMemory>("launcher_remember", { command });
 }
 
+/** Resolves only after the shell has accepted the launch. */
+export async function launchFromLauncher(app: string, demo: () => void): Promise<void> {
+  if (isTauri()) {
+    await invoke("launcher_launch", { app });
+  } else {
+    demo();
+  }
+}
+
 /** Asks Rust for the installed apps. Outside Tauri there are none. */
 export function loadInstalledApps(): Promise<InstalledApp[]> {
   if (!isTauri()) {

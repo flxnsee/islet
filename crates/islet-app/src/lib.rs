@@ -95,6 +95,7 @@ pub fn run() -> anyhow::Result<()> {
             apps::app_icon,
             preview::set_previews,
             launcher::launcher_apps,
+            launcher::launcher_launch,
             launcher::launcher_focus,
             launcher::launcher_memory,
             launcher::launcher_remember,

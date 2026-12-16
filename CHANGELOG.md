@@ -14,6 +14,11 @@ project uses [Semantic Versioning](https://semver.org/).
 - The launcher keeps the selected app when usage history arrives late.
 - If Explorer is unavailable at startup, the island keeps auto-hiding
   until the shell registers it and accepts its dock.
+- Pinning keeps the search box focused. Releasing the pointer outside
+  a tile ends the drag. Unavailable apps can be unpinned, and a late
+  reply no longer undoes a newer pin.
+- Only successful launches count towards Most used. A new launch keeps
+  the reduced weight of old launches.
 
 ## [0.5.1] - 2026-12-16
 

@@ -1284,6 +1284,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 
+.tile.unavailable { color: var(--ink-2); }
+.tile.unavailable svg { width: 22px; height: 26px; }
 .tile:hover { background: var(--surface-2); }
 .tile .app-art { width: 26px; height: 26px; flex: none; transition: transform var(--pop-ms) var(--pop); }
 .tile:hover .app-art { transform: translateY(-1.5px) scale(1.06); }

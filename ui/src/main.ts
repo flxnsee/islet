@@ -25,6 +25,7 @@ import {
   type InstalledApp,
   loadInstalledApps,
   loadLauncherMemory,
+  launchFromLauncher,
   rememberInLauncher,
   setLauncherFocus,
 } from "./launcher";
@@ -271,7 +272,7 @@ if (
     loadApps: () => loadInstalled(),
     loadMemory: loadLauncherMemory,
     remember: rememberInLauncher,
-    onLaunch: (app) => onAppsCommand({ type: "launch", app }),
+    onLaunch: (app) => launchFromLauncher(app, () => onAppsCommand({ type: "launch", app })),
     onFocus: setLauncherFocus,
     onMenu: () => startMenu.open(),
   });
