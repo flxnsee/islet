@@ -2,7 +2,8 @@ name: Release
 
 # Pushing a tag such as `v0.3.0` builds the installer, signs it for the
 # updater and puts both, with `latest.json`, in a draft release. Islet
-# finds the update once the draft is published.
+# finds the update once the draft is published. The same build is also
+# packed as a portable .zip.
 
 on:
   push:
@@ -66,4 +67,12 @@ jobs:
         run: |
           ./crates/islet-setup/package.ps1 -Verify
           $asset = Get-Item "target/release/bundle/Islet_$($env:GITHUB_REF_NAME.Substring(1))_x64_Setup.exe"
+          gh release upload $env:GITHUB_REF_NAME $asset.FullName --clobber
+
+      - name: Pack the same build as a portable zip
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $asset = ./scripts/package-portable.ps1
           gh release upload $env:GITHUB_REF_NAME $asset.FullName --clobber
