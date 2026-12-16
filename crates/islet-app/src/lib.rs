@@ -5,6 +5,7 @@ mod autostart;
 mod battery;
 mod clean_up;
 mod cover;
+mod folders;
 mod fullscreen;
 mod hit_area;
 mod launcher;
@@ -48,6 +49,7 @@ pub fn run() -> anyhow::Result<()> {
         return Ok(());
     }
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "starting islet");
+    folders::announce();
 
     tauri::Builder::default()
         // Registered first, so a second copy quits before it touches the

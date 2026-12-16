@@ -28,7 +28,7 @@ pub struct WhatsNew {
 /// Decides whether to announce this version, and keeps it as the last
 /// one that ran. Must run before the settings are loaded.
 pub fn start(app: &AppHandle) {
-    let dir = match app.path().app_config_dir() {
+    let dir = match crate::folders::config(app) {
         Ok(dir) => dir,
         Err(err) => {
             tracing::warn!(error = %err, "no config folder: no word of what's new");

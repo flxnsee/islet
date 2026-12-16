@@ -16,6 +16,7 @@ pub mod lyrics;
 pub mod media;
 pub mod notifications;
 pub mod pins;
+pub mod portable;
 pub mod preview;
 pub mod privacy;
 pub mod quick;

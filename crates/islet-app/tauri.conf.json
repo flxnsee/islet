@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "island",
+        "create": false,
         "title": "Islet",
         "width": 1200,
         "height": 640,

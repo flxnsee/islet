@@ -8,11 +8,17 @@ use islet_core::fullscreen::Visibility;
 use islet_core::layout::{self, LogicalSize, Point, Rect, Size};
 use islet_windows::display::DisplayChange;
 use islet_windows::region::OwnWindow;
-use tauri::{AppHandle, Manager as _, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
+use tauri::utils::config::WindowConfig;
+use tauri::{
+    AppHandle, Manager as _, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow,
+    WebviewWindowBuilder,
+};
 
 use crate::settings::Config;
 
-/// Label of the island window declared in `tauri.conf.json`.
+/// Label of the island window declared in `tauri.conf.json`. It is made
+/// in [`show_island`] rather than by Tauri, so a portable copy can keep
+/// the web view's files in its own folder.
 pub const ISLAND_LABEL: &str = "island";
 
 /// Gap between the top edge of the monitor and the island window, in
@@ -40,10 +46,10 @@ static SHOWN_BY_TAURI: AtomicBool = AtomicBool::new(false);
 ///
 /// # Errors
 ///
-/// Returns an error if the window is missing, no monitor can be found, or
+/// Returns an error if the window cannot be made, no monitor can be found, or
 /// display changes cannot be watched.
 pub fn show_island(app: &AppHandle) -> anyhow::Result<()> {
-    let window = island_window(app)?;
+    let window = make_island(app)?;
 
     place(&window)?;
     crate::hit_area::clear(&window)?;
@@ -107,6 +113,17 @@ fn needs_sync(shown_by_tauri: bool, visible: bool) -> bool {
 }
 
 /// The island window declared in `tauri.conf.json`.
+/// Makes the island window as `tauri.conf.json` declares it, hidden.
+fn make_island(app: &AppHandle) -> anyhow::Result<WebviewWindow> {
+    let config = island_config(app.config())?;
+    let mut builder = WebviewWindowBuilder::from_config(app, config)
+        .context("failed to read the island window's config")?;
+    if let Some(dir) = crate::folders::webview() {
+        builder = builder.data_directory(dir);
+    }
+    builder.build().context("failed to make the island window")
+}
+
 pub fn island_window(app: &AppHandle) -> anyhow::Result<WebviewWindow> {
     app.get_webview_window(ISLAND_LABEL)
         .ok_or_else(|| anyhow!("window `{ISLAND_LABEL}` is not declared"))
@@ -253,17 +270,21 @@ fn zone(window: &WebviewWindow) -> anyhow::Result<Rect> {
 
 /// The island's size in logical pixels, as declared in `tauri.conf.json`.
 pub(crate) fn island_size(window: &WebviewWindow) -> anyhow::Result<LogicalSize> {
-    let config = window
-        .config()
-        .app
-        .windows
-        .iter()
-        .find(|w| w.label == ISLAND_LABEL)
-        .ok_or_else(|| anyhow!("window `{ISLAND_LABEL}` is not in the config"))?;
+    let config = island_config(window.config())?;
     Ok(LogicalSize {
         width: config.width,
         height: config.height,
     })
+}
+
+/// The island window as `tauri.conf.json` declares it.
+fn island_config(config: &tauri::Config) -> anyhow::Result<&WindowConfig> {
+    config
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == ISLAND_LABEL)
+        .ok_or_else(|| anyhow!("window `{ISLAND_LABEL}` is not in the config"))
 }
 
 fn monitor_rect(monitor: &Monitor) -> Rect {

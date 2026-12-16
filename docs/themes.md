@@ -25,8 +25,9 @@ one is worn.
 
 ## Trying a theme
 
-1. Put the theme's folder in `%APPDATA%\app.islet.desktop\themes`. Islet
-   makes that folder the first time it starts. The folder's name must be
+1. Put the theme's folder in `%APPDATA%\app.islet.desktop\themes`, or in
+   `data\config\themes` next to a portable `islet.exe`. Islet makes that
+   folder the first time it starts. The folder's name must be
    the theme's id, so a theme with the id `harvest` lives in
    `themes\harvest\theme.json`.
 2. If the theme has a `schedule`, that is all: Islet wears it on the days

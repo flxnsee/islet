@@ -37,7 +37,7 @@ fn open(app: &AppHandle) -> anyhow::Result<()> {
             .context("failed to bring the settings to the front");
     }
     // It stays hidden until its page calls `fit_settings`.
-    let window =
+    let mut builder =
         WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App(SETTINGS_PAGE.into()))
             .title("Islet settings")
             .inner_size(WIDTH, FIRST_HEIGHT)
@@ -47,9 +47,14 @@ fn open(app: &AppHandle) -> anyhow::Result<()> {
             .shadow(false)
             .resizable(false)
             .maximizable(false)
-            .minimizable(false)
-            .build()
-            .context("failed to make the settings window")?;
+            .minimizable(false);
+    // The island's, so both share one browser process.
+    if let Some(dir) = crate::folders::webview() {
+        builder = builder.data_directory(dir);
+    }
+    let window = builder
+        .build()
+        .context("failed to make the settings window")?;
     keep_frame_unpainted(app, &window);
     Ok(())
 }

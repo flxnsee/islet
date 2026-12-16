@@ -34,7 +34,8 @@ pub struct SettingsPayload {
 /// The app's config folder and the settings in it.
 #[derive(Debug)]
 pub struct Config {
-    /// `%APPDATA%\app.islet.desktop`, or `None` if the system has no
+    /// `%APPDATA%\app.islet.desktop`, or `data\config` in a portable
+    /// copy (see `folders`), or `None` if the system has no
     /// place for it; the defaults are used then, and changes are lost
     /// when Islet quits.
     pub dir: Option<PathBuf>,
@@ -44,7 +45,7 @@ pub struct Config {
 impl Config {
     /// Finds the config folder and reads the settings in it.
     pub fn load(app: &AppHandle) -> Self {
-        match app.path().app_config_dir() {
+        match crate::folders::config(app) {
             Ok(dir) => Self::new(load(&dir), Some(dir)),
             Err(err) => {
                 tracing::warn!(error = %err, "no config folder: using the default settings");
