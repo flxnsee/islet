@@ -80,9 +80,12 @@ impl Fullscreen {
 pub fn watch(app: &AppHandle, own: OwnWindow) -> anyhow::Result<Visibility> {
     let handle = app.clone();
     own.watch_fullscreen(move |event| {
-        let (FullscreenEvent::Reported { report, .. } | FullscreenEvent::Restarted(report)) = event
-        else {
-            return;
+        let report = match event {
+            FullscreenEvent::Reported { report, .. } | FullscreenEvent::Restarted(report) => report,
+            FullscreenEvent::AppBarsMoved => {
+                crate::dock::others_moved(&handle);
+                return;
+            }
         };
         let state = handle.state::<Fullscreen>();
         state.next_recheck();
@@ -97,6 +100,7 @@ pub fn watch(app: &AppHandle, own: OwnWindow) -> anyhow::Result<Visibility> {
             }
             FullscreenEvent::Restarted(_) => {
                 tracing::info!("following fullscreen apps again after explorer restarted");
+                crate::dock::registered_again(&handle);
                 if state.visibility() == Visibility::Hidden {
                     recheck_until_settled(&handle);
                 }

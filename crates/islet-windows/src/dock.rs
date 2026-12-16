@@ -42,11 +42,7 @@ impl OwnWindow {
     /// Does nothing if the window is not a registered appbar, as when
     /// fullscreen apps are not followed.
     pub fn reserve(self, strip: Rect) {
-        let mut data = appbar_data(self.0);
-        data.uEdge = ABE_TOP;
-        data.rc = to_win_rect(strip);
-        // SAFETY: as in `dock_place`. `ABM_SETPOS` always returns `TRUE`.
-        let _ = unsafe { SHAppBarMessage(ABM_SETPOS, &raw mut data) };
+        set_place(self.0, strip);
     }
 
     /// The window's handle as a number, to record which window holds the
@@ -55,6 +51,28 @@ impl OwnWindow {
     pub fn id(self) -> i64 {
         self.0.0 as i64
     }
+}
+
+/// Gives back the strip `window`, the [`OwnWindow::id`] of the island,
+/// holds, by reserving `none`, a strip with no height on its monitor.
+///
+/// Unlike [`OwnWindow::reserve`] this needs no live window, so it can run
+/// from any thread, also while Islet exits or panics. The shell ignores a
+/// window it no longer knows.
+pub fn give_back(window: i64, none: Rect) {
+    if let Ok(raw) = isize::try_from(window) {
+        set_place(HWND(raw as *mut _), none);
+    }
+}
+
+fn set_place(hwnd: HWND, strip: Rect) {
+    let mut data = appbar_data(hwnd);
+    data.uEdge = ABE_TOP;
+    data.rc = to_win_rect(strip);
+    // SAFETY: `data` is a fully initialized `APPBARDATA` that outlives the
+    // call. The shell only looks the handle up in its list of appbars.
+    // `ABM_SETPOS` always returns `TRUE`.
+    let _ = unsafe { SHAppBarMessage(ABM_SETPOS, &raw mut data) };
 }
 
 /// Gives back the strip of `window`, a handle an earlier run recorded,
