@@ -36,7 +36,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Check the tag matches the version
+      - name: Check the tag and choose the release banner
+        id: version
         shell: bash
         run: |
           version=$(node -p "require('./crates/islet-app/tauri.conf.json').version")
@@ -44,6 +45,18 @@ jobs:
             echo "::error::tag $GITHUB_REF_NAME does not match version $version"
             exit 1
           fi
+
+          # Ignore prerelease and build suffixes such as -rc.1 and +build.2.
+          case "${version%%[-+]*}" in
+            *.0.0) banner=major ;;
+            *.0)   banner=minor ;;
+            *)     banner=patch ;;
+          esac
+          if [ ! -s "docs/releases/$banner.webp" ]; then
+            echo "::error::Missing or empty release banner docs/releases/$banner.webp"
+            exit 1
+          fi
+          echo "banner=$banner" >> "$GITHUB_OUTPUT"
 
       - name: Build, sign and upload
         uses: tauri-apps/tauri-action@v1
@@ -54,7 +67,10 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Islet __VERSION__
-          releaseBody: See the [changelog](https://github.com/flxnsee/islet/blob/${{ github.ref_name }}/CHANGELOG.md).
+          releaseBody: |
+            ![Islet ${{ steps.version.outputs.banner }} update](https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/docs/releases/${{ steps.version.outputs.banner }}.webp)
+
+            See the [changelog](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md).
           releaseDraft: true
           uploadUpdaterJson: true
           args: --config crates/islet-app/tauri.release.conf.json
