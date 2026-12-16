@@ -23,7 +23,7 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::Shell::{
     ABM_NEW, ABM_REMOVE, ABN_FULLSCREENAPP, ABN_POSCHANGED, APPBARDATA, DefSubclassProc,
     GetWindowSubclass, QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, RemoveWindowSubclass,
-    SHAppBarMessage, SHQueryUserNotificationState, SetWindowSubclass,
+    SHQueryUserNotificationState, SetWindowSubclass,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetClassNameW, GetForegroundWindow, GetWindowRect, RegisterWindowMessageW, SW_HIDE,
@@ -32,6 +32,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::w;
 
 use crate::region::OwnWindow;
+use crate::tray_host::appbar_message;
 
 /// What the shell reported, and what was in front at that moment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -203,9 +204,7 @@ impl OwnWindow {
 fn register(hwnd: HWND, message: u32) -> bool {
     let mut appbar = appbar_data(hwnd);
     appbar.uCallbackMessage = message;
-    // SAFETY: `appbar` is a fully initialized `APPBARDATA` for a window of
-    // this process.
-    unsafe { SHAppBarMessage(ABM_NEW, &raw mut appbar) != 0 }
+    appbar_message(ABM_NEW, &mut appbar) != 0
 }
 
 pub(crate) fn appbar_data(hwnd: HWND) -> APPBARDATA {
@@ -294,7 +293,7 @@ unsafe extern "system" fn subclass_proc(
         // `data` was created by `watch_fullscreen` and is not used again
         // once the subclass is removed.
         unsafe {
-            let _ = SHAppBarMessage(ABM_REMOVE, &raw mut appbar);
+            appbar_message(ABM_REMOVE, &mut appbar);
             let _ = RemoveWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID);
             drop(Box::from_raw(data as *mut Watch));
         }
@@ -388,7 +387,7 @@ mod tests {
 
             // A new Explorer has never heard of the window.
             let mut appbar = appbar_data(hwnd);
-            SHAppBarMessage(ABM_REMOVE, &raw mut appbar);
+            appbar_message(ABM_REMOVE, &mut appbar);
             SendMessageW(hwnd, created, None, None);
             assert!(matches!(
                 events.borrow().as_slice(),
