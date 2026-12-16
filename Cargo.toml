@@ -29,6 +29,10 @@ tauri-plugin-updater = "2.14.1"
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# The versions Tauri's WebView2 bindings are built on, to talk to its web
+# view. Bump them together with Tauri.
+webview2-com = "0.39"
+webview2-windows-core = { package = "windows-core", version = "0.62" }
 windows = "0.101"
 windows-core = "0.101"
 

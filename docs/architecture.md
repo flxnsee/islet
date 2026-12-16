@@ -136,6 +136,9 @@ buttons download it right away, and runs again after each release.
 2. Session, metadata and playback events only post a message to a worker
    thread. The worker waits 60 ms for the rest of a burst, then reads the
    session once. Album art is only read again when the metadata changes.
+   Art larger than it is ever shown is scaled down with the system's image
+   decoder (`Windows.Graphics.Imaging`) to a PNG whose shorter side is
+   `ARTWORK_SIDE` (128) pixels, so the UI never holds a full-size cover.
 3. `islet-core` turns the snapshot into what the island shows (nothing when
    stopped or untitled) and reports only real changes. Artwork is checked
    by its file signature and size before it is accepted.
@@ -223,6 +226,11 @@ buttons download it right away, and runs again after each release.
    it applies its own idea of visibility whenever its window flags
    change, so an island that started hidden is shown through Tauri once
    before the launcher changes any of them (see the launcher below).
+   WebView2 does not hear about them either, so `webview.rs` tells it:
+   while the island is hidden, its web view is set not visible, which
+   stops drawing, and its memory target is set to low. Before the island
+   shows, both go back, and only then does the window show, so it never
+   shows an empty frame.
 5. At startup the shell has not reported anything yet, so `fullscreen_now`
    asks `SHQueryUserNotificationState` and checks whether the window in
    front covers its monitor. The shell never reports an app closing to an

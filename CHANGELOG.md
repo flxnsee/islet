@@ -22,6 +22,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Album art is scaled down to the size the island shows it at before it
+  reaches the UI, so a large cover no longer costs megabytes of memory.
+- The island lets go of memory while it is hidden behind a fullscreen app
+  or game, and takes it back when it shows again.
 - Looping animations, such as the spinning cover and the bars while music
   plays, move while you look at the island and for a few seconds after
   something changes, and rest otherwise, and while the island is tucked
