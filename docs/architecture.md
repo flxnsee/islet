@@ -485,6 +485,13 @@ monitor that Windows leaves free, as the taskbar does at its edge.
    reserves it with `ABM_SETPOS`, and the shell takes it out of the
    monitor's work area, so maximized windows stop below it. The window
    moves down with the strip if the shell put it lower.
+   While Islet registers, positions or removes its appbar, it briefly
+   puts its invisible tray window behind Explorer's taskbar. Otherwise
+   `SHAppBarMessage` finds Islet's own tray first, and Explorer can
+   ignore a position change forwarded by the process that requested it.
+   The tray window returns to the front after the last call. During a
+   call, apps send their icon updates directly to the native tray, so
+   Islet can miss an update until the app sends another one.
 2. Placing the island docks it first, so the strip follows display and
    scale changes and the setting. The shell's `ABN_POSCHANGED`, sent when
    another appbar moves or starts or stops hiding, and Explorer restarts,

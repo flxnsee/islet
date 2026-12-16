@@ -17,6 +17,7 @@
 //! they hear the `TaskbarCreated` broadcast, the documented way to ask.
 
 use std::cell::{Cell, RefCell};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -33,7 +34,7 @@ use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{GetCurrentProcessId, GetCurrentThreadId};
 use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
-use windows::Win32::UI::Shell::IsUserAnAdmin;
+use windows::Win32::UI::Shell::{APPBARDATA, IsUserAnAdmin, SHAppBarMessage};
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, ChangeWindowMessageFilterEx, CreateWindowExW, DI_FLAGS, DI_MASK,
     DI_NORMAL, DefWindowProcW, DestroyWindow, DispatchMessageW, DrawIconEx, FindWindowExW,
@@ -259,7 +260,7 @@ fn run(
         }
     };
     HOST.set(Some(Host { shared, on_change }));
-    come_first(window);
+    place_host(window);
     // SAFETY: plain calls on this thread's own window. The broadcast asks
     // every app for its icons, as after the taskbar restarted; it does not
     // wait for them.
@@ -332,55 +333,91 @@ fn create_window() -> windows::core::Result<HWND> {
 
 /// Windows' own taskbar, or `None` while it is not running.
 pub(crate) fn taskbar() -> Option<HWND> {
-    // SAFETY: plain queries. The process id outlives the call that fills
-    // it in.
-    unsafe {
-        let process_of = |window: HWND| {
-            let mut process = 0;
-            GetWindowThreadProcessId(window, Some(&raw mut process));
-            process
-        };
-        let shell = Some(process_of(GetShellWindow())).filter(|&process| process != 0);
-        let own = GetCurrentProcessId();
-        let mut last = None;
-        // Other programs like Islet may have a window like ours as well.
-        // The shell's own is the real one.
-        while let Ok(window) = FindWindowExW(None, last, CLASS, None) {
-            let process = process_of(window);
-            if shell.map_or(process != own, |shell| process == shell) {
-                return Some(window);
-            }
-            last = Some(window);
+    // SAFETY: plain queries. Explorer also owns the shell window.
+    let shell = unsafe { process_of(GetShellWindow()) };
+    let own = unsafe { GetCurrentProcessId() };
+    tray_window(|process| {
+        if shell == 0 {
+            process != own
+        } else {
+            process == shell
         }
-        None
+    })
+}
+
+fn process_of(window: HWND) -> u32 {
+    let mut process = 0;
+    // SAFETY: a stale window leaves the process id at zero.
+    unsafe { GetWindowThreadProcessId(window, Some(&raw mut process)) };
+    process
+}
+
+/// Other programs may have a window of this class as well.
+fn tray_window(matches: impl Fn(u32) -> bool) -> Option<HWND> {
+    let mut last = None;
+    // SAFETY: enumerating top-level windows with a static class name.
+    while let Ok(window) = unsafe { FindWindowExW(None, last, CLASS, None) } {
+        if matches(process_of(window)) {
+            return Some(window);
+        }
+        last = Some(window);
+    }
+    None
+}
+
+/// The timer and TaskbarCreated must keep the host behind Explorer until
+/// the last call returns, including calls nested in shell notifications.
+static APPBAR_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+/// Explorer ignores position changes forwarded by the same process that
+/// made them. Let SHAppBarMessage find Explorer directly for our appbar.
+pub(crate) fn appbar_message(message: u32, data: &mut APPBARDATA) -> usize {
+    APPBAR_CALLS.fetch_add(1, Ordering::SeqCst);
+    place_own_host();
+    // SAFETY: callers supply initialized appbar data for the duration of
+    // the call. The shell may update its rectangle.
+    let result = unsafe { SHAppBarMessage(message, data) };
+    if APPBAR_CALLS.fetch_sub(1, Ordering::SeqCst) == 1 {
+        place_own_host();
+    }
+    result
+}
+
+fn place_own_host() {
+    // SAFETY: a plain query without arguments.
+    let own = unsafe { GetCurrentProcessId() };
+    if let Some(window) = tray_window(|process| process == own) {
+        place_host(window);
     }
 }
 
-/// Puts the host's window in front of the taskbar's, where apps find it.
-fn come_first(window: HWND) {
-    // SAFETY: plain calls on this thread's own window; `rect` outlives
-    // the call that fills it in. The property is a window handle, which
-    // is never freed.
+/// Mirror the taskbar and normally stay in front, where apps find us.
+fn place_host(window: HWND) {
+    // SAFETY: only the process's own tray window is repositioned. The
+    // property is a borrowed window handle, which is never freed.
     unsafe {
         let mut rect = RECT::default();
+        let mut after = HWND_TOPMOST;
         if let Some(taskbar) = taskbar() {
-            // Apps that ask where the taskbar is get the right answer.
             let _ = GetWindowRect(taskbar, &raw mut rect);
             let band = GetPropW(taskbar, TASK_BAND);
             if !band.is_invalid() {
                 let _ = SetPropW(window, TASK_BAND, Some(band));
             }
+            if APPBAR_CALLS.load(Ordering::SeqCst) != 0 {
+                after = taskbar;
+            }
         }
         if let Err(err) = SetWindowPos(
             window,
-            Some(HWND_TOPMOST),
+            Some(after),
             rect.left,
             rect.top,
             rect.right - rect.left,
             rect.bottom - rect.top,
             SWP_NOACTIVATE | SWP_NOOWNERZORDER,
         ) {
-            tracing::debug!(error = %err, "the tray window did not come first");
+            tracing::debug!(error = %err, "failed to position the tray window");
         }
     }
 }
@@ -416,7 +453,7 @@ unsafe extern "system" fn window_proc(
         WM_CLOSE => LRESULT(0),
         _ if msg == CREATED.get() => {
             // The taskbar restarted, and its new window is in front.
-            come_first(window);
+            place_host(window);
             LRESULT(0)
         }
         _ if msg == WM_COMMAND || msg >= WM_USER => {
@@ -513,7 +550,7 @@ fn check(window: HWND) {
     // SAFETY: a plain query with a static class name.
     let first = unsafe { FindWindowW(CLASS, None) };
     if first.is_ok_and(|first| first != window) {
-        come_first(window);
+        place_host(window);
     }
     let shared = HOST.with_borrow(|host| host.as_ref().map(|host| Arc::clone(&host.shared)));
     if let Some(shared) = shared {
@@ -538,12 +575,8 @@ fn tell() {
 }
 
 fn is_own(window: u32) -> bool {
-    let mut process = 0;
-    // SAFETY: a plain query; `process` outlives it.
-    unsafe {
-        GetWindowThreadProcessId(to_hwnd(window), Some(&raw mut process));
-        process == GetCurrentProcessId()
-    }
+    // SAFETY: a plain query without arguments.
+    process_of(to_hwnd(window)) == unsafe { GetCurrentProcessId() }
 }
 
 /// Draws an icon of another app. Icon handles work in every process. An
@@ -663,6 +696,70 @@ mod tests {
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateIcon, DestroyIcon, IDI_APPLICATION, LoadIconW,
     };
+
+    #[test]
+    #[ignore = "temporarily changes the desktop work area, run with Islet closed"]
+    fn docks_and_releases_with_the_tray_in_front() {
+        use windows::Win32::Graphics::Gdi::{
+            GetMonitorInfoW, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint,
+        };
+        use windows::Win32::UI::Shell::{ABM_NEW, ABM_REMOVE};
+
+        use crate::fullscreen::{appbar_data, to_rect};
+        use crate::region::OwnWindow;
+
+        let primary = || {
+            let mut info = MONITORINFO {
+                cbSize: size_of::<MONITORINFO>() as u32,
+                ..MONITORINFO::default()
+            };
+            // SAFETY: the primary monitor is queried into a sized buffer.
+            unsafe {
+                let monitor = MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY);
+                assert!(GetMonitorInfoW(monitor, &raw mut info).as_bool());
+            }
+            info
+        };
+        let before = primary();
+        // SAFETY: this thread owns both hidden windows and removes the
+        // appbar before checking the result, even on a failed reservation.
+        unsafe {
+            let hwnd = CreateWindowExW(
+                Default::default(),
+                w!("STATIC"),
+                None,
+                WS_POPUP,
+                0,
+                0,
+                1,
+                1,
+                None,
+                None,
+                None,
+                None,
+            )
+            .expect("island");
+            let mut data = appbar_data(hwnd);
+            data.uCallbackMessage = WM_USER + 1;
+            assert_ne!(appbar_message(ABM_NEW, &mut data), 0);
+            let host = create_window().expect("tray");
+            place_host(host);
+            assert_eq!(FindWindowW(CLASS, None), Ok(host));
+            let island = OwnWindow(hwnd);
+            let strip = islet_core::dock::strip(to_rect(before.rcMonitor), 1.0, 64.0);
+            island.reserve(island.dock_place(strip));
+            let docked = primary().rcWork;
+            crate::dock::give_back(island.id(), islet_core::dock::none(strip));
+            let released = primary().rcWork;
+            let first = FindWindowW(CLASS, None);
+            DestroyWindow(host).expect("destroy tray");
+            appbar_message(ABM_REMOVE, &mut data);
+            DestroyWindow(hwnd).expect("destroy island");
+            assert_eq!(docked.top, before.rcWork.top + 64);
+            assert_eq!(released, before.rcWork);
+            assert_eq!(first, Ok(host));
+        }
+    }
 
     #[test]
     fn draws_icons() {

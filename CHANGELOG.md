@@ -17,6 +17,12 @@ project uses [Semantic Versioning](https://semver.org/).
 - Islet checks GitHub ten seconds after launch and every five minutes
   after that. Previously it waited a minute and checked every six hours.
 
+### Fixed
+
+- With tray icons enabled, turning on Dock at the top now makes maximized
+  windows stop below the island. Turning it off gives the space back
+  immediately.
+
 ## [0.5.0] - 2026-12-16
 
 ![Islet minor update](docs/releases/minor.webp)
