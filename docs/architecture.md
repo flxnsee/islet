@@ -89,6 +89,7 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/theme.ts` | Asks Rust for the theme for the day, again whenever the date changes, puts its stylesheet over the island's own, and names the theme and the reactions that are on in `data-theme` and `data-reactions` on the root element. |
 | `ui/src/particles.ts` | Defines how snow, confetti, petals, leaves and embers look and move. The particle field brings them in from either edge and tracks them until they leave. |
 | `ui/src/particleView.ts` | Draws particles on a canvas behind the controls for a few seconds after activity, then ends its frame loop when the last particle leaves. |
+| `ui/src/rest.ts` | Lets looping animations (the spinning cover, the bars, a theme's reactions) move while the pointer is on the island, while a panel or popup is open, and for six seconds after play, pause, a new song, a timer or the charger changes; otherwise puts `resting` on the host, and the loops pause. A loop draws every frame of the display, so this is most of the island's CPU while music plays. An app asking for attention keeps hopping. |
 | `ui/src/themeDemo.ts` | Development only: the built-in themes for the settings window, and in `?demo`, `y` goes through them. |
 | `ui/settings.html` | The settings window's page. Open `http://localhost:1420/settings.html` to try it in a normal browser, where changes are not saved. |
 | `ui/src/settings.ts` | The settings as Rust sends them, the changes the settings window makes, and a model that shows a change before it is saved. |
