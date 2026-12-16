@@ -169,7 +169,7 @@ fn take_effect(app: &AppHandle, before: &Settings, after: &Settings) {
         crate::fullscreen::refresh(app);
     }
     if before.lyrics != after.lyrics {
-        crate::lyrics::set_enabled(app, after.lyrics.find);
+        crate::lyrics::refresh(app);
     }
 }
 

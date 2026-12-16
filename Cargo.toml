@@ -11,6 +11,7 @@ license = "MIT"
 
 [workspace.dependencies]
 anyhow = "1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 base64 = "0.23"
 islet-core = { path = "crates/islet-core" }
 islet-themes = { path = "crates/islet-themes" }

@@ -18,6 +18,8 @@ use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::settings::Config;
+use futures_util::future::{AbortHandle, Abortable};
 use islet_core::lyrics::{CacheEntry, Lyrics, LyricsCache, Query, Record, pick};
 use islet_core::media::MediaSession;
 use reqwest::Url;
@@ -84,7 +86,7 @@ enum Message {
     /// The song playing changed, or stopped.
     Song(Option<MediaSession>),
     /// The setting changed.
-    Enabled(bool),
+    SettingChanged,
 }
 
 /// Lyrics state shared between the worker and Tauri commands.
@@ -92,12 +94,14 @@ enum Message {
 pub struct LyricsState {
     tx: Mutex<Option<Sender<Message>>>,
     current: Mutex<LyricsPayload>,
+    pending: Mutex<Option<AbortHandle>>,
 }
 
 impl Default for LyricsState {
     fn default() -> Self {
         Self {
             tx: Mutex::new(None),
+            pending: Mutex::new(None),
             current: Mutex::new(LyricsPayload::off(0)),
         }
     }
@@ -114,7 +118,7 @@ impl LyricsState {
 }
 
 /// Starts the worker. Lyrics stay off if it cannot start.
-pub fn start(app: &AppHandle, enabled: bool) {
+pub fn start(app: &AppHandle) {
     let Ok(dir) = crate::folders::cache(app) else {
         tracing::warn!("no cache folder: song lyrics are off");
         return;
@@ -125,7 +129,6 @@ pub fn start(app: &AppHandle, enabled: bool) {
         app: handle,
         cache: LyricsCache::new(dir.join("lyrics")),
         client: None,
-        enabled,
         song: None,
         shown: None,
     };
@@ -149,8 +152,18 @@ pub fn follow(app: &AppHandle, session: Option<MediaSession>) {
 }
 
 /// Turns lookups on or off, after the setting changed.
-pub fn set_enabled(app: &AppHandle, on: bool) {
-    app.state::<LyricsState>().send(Message::Enabled(on));
+pub fn refresh(app: &AppHandle) {
+    let state = app.state::<LyricsState>();
+    // Wake a blocked lookup immediately, including while /get is pending.
+    // Read the current setting under the same lock as request admission.
+    let mut pending = state.pending.lock().unwrap_or_else(PoisonError::into_inner);
+    if !app.state::<Config>().settings().lyrics.find
+        && let Some(job) = pending.take()
+    {
+        job.abort();
+    }
+    drop(pending);
+    state.send(Message::SettingChanged);
 }
 
 /// Returns the lyrics of the song playing, as far as they are known.
@@ -163,15 +176,44 @@ pub fn lyrics_state(state: State<'_, LyricsState>) -> LyricsPayload {
         .clone()
 }
 
+/// A cache hit may still need a fresh UI event when the player edits
+/// the title or artist. Looking replaces any previously published result.
+#[derive(Debug, PartialEq, Eq)]
+enum Shown {
+    Looking,
+    Ready {
+        key: String,
+        title: String,
+        artist: String,
+    },
+}
+
+impl Shown {
+    fn begin(current: &mut Option<Self>, key: &str, track: &islet_core::media::Track) -> bool {
+        if matches!(current, Some(Self::Ready {key: old, title, artist}) if old == key && title == &track.title && artist == &track.artist)
+        {
+            return false;
+        }
+        *current = Some(Self::Looking);
+        true
+    }
+
+    fn ready(key: String, track: &islet_core::media::Track) -> Self {
+        Self::Ready {
+            key,
+            title: track.title.clone(),
+            artist: track.artist.clone(),
+        }
+    }
+}
+
 struct Worker {
     app: AppHandle,
     cache: LyricsCache,
     /// Made on the first lookup, so Islet with lyrics off makes none.
     client: Option<reqwest::Client>,
-    enabled: bool,
     song: Option<MediaSession>,
-    /// The song whose lyrics the UI has, by cache key.
-    shown: Option<String>,
+    shown: Option<Shown>,
 }
 
 impl Worker {
@@ -193,13 +235,13 @@ impl Worker {
     fn take(&mut self, message: Message) {
         match message {
             Message::Song(song) => self.song = song,
-            Message::Enabled(on) => self.enabled = on,
+            Message::SettingChanged => {}
         }
     }
 
     /// The song to find lyrics for now, if any.
     fn wanted(&self) -> Option<Query> {
-        if !self.enabled {
+        if !self.app.state::<Config>().settings().lyrics.find {
             return None;
         }
         let song = self.song.as_ref()?;
@@ -216,7 +258,8 @@ impl Worker {
                 return;
             };
             let key = query.cache_key();
-            if self.shown.as_deref() == Some(key.as_str()) {
+            let Some(song) = &self.song else { return };
+            if !Shown::begin(&mut self.shown, &key, &song.track) {
                 return;
             }
 
@@ -224,7 +267,13 @@ impl Worker {
                 Some(entry) => found(entry.lyrics),
                 None => {
                     self.publish_song(LyricsStatus::Looking, None);
-                    self.look_up(&query)
+                    let Some(result) = self.look_up(&query) else {
+                        while let Ok(message) = rx.try_recv() {
+                            self.take(message);
+                        }
+                        continue;
+                    };
+                    result
                 }
             };
 
@@ -237,7 +286,7 @@ impl Worker {
             if changed && self.wanted().map(|q| q.cache_key()).as_deref() != Some(key.as_str()) {
                 continue;
             }
-            self.shown = Some(key);
+            self.shown = self.song.as_ref().map(|s| Shown::ready(key, &s.track));
             self.publish_song(status, lyrics);
             return;
         }
@@ -245,15 +294,36 @@ impl Worker {
 
     /// Asks LRCLIB about `query`'s song and caches what it says. A failed
     /// request is not cached, so the song is asked about again next time.
-    fn look_up(&mut self, query: &Query) -> (LyricsStatus, Option<Lyrics>) {
+    fn look_up(&mut self, query: &Query) -> Option<(LyricsStatus, Option<Lyrics>)> {
         let client = match self.client() {
             Ok(client) => client,
             Err(err) => {
                 tracing::warn!(error = %err, "failed to set up lyrics requests");
-                return (LyricsStatus::Failed, None);
+                return Some((LyricsStatus::Failed, None));
             }
         };
-        match tauri::async_runtime::block_on(request(&client, query)) {
+        let state = self.app.state::<LyricsState>();
+        let (job, registration) = AbortHandle::new_pair();
+        {
+            let mut pending = state.pending.lock().unwrap_or_else(PoisonError::into_inner);
+            if !self.app.state::<Config>().settings().lyrics.find {
+                return None;
+            }
+            *pending = Some(job.clone());
+        }
+        let result = tauri::async_runtime::block_on(Abortable::new(
+            request(&client, query, &job, LRCLIB),
+            registration,
+        ));
+        state
+            .pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if job.is_aborted() {
+            return None;
+        }
+        Some(match result.ok()? {
             Ok(record) => {
                 let lyrics = record.as_ref().and_then(Record::lyrics);
                 tracing::debug!(found = lyrics.is_some(), "looked up song lyrics");
@@ -270,7 +340,7 @@ impl Worker {
                 tracing::debug!(error = %err, "failed to look up song lyrics");
                 (LyricsStatus::Failed, None)
             }
-        }
+        })
     }
 
     fn client(&mut self) -> reqwest::Result<reqwest::Client> {
@@ -331,9 +401,15 @@ fn found(lyrics: Option<Lyrics>) -> (LyricsStatus, Option<Lyrics>) {
 
 /// The record for `query`'s song: from the exact lookup if it can be used
 /// and finds it, else from a search. `Ok(None)` if LRCLIB has none.
-async fn request(client: &reqwest::Client, query: &Query) -> anyhow::Result<Option<Record>> {
+async fn request(
+    client: &reqwest::Client,
+    query: &Query,
+    job: &AbortHandle,
+    base: &str,
+) -> anyhow::Result<Option<Record>> {
     if let Some(params) = query.get_params() {
-        let url = Url::parse_with_params(&format!("{LRCLIB}/get"), &params)?;
+        let url = Url::parse_with_params(&format!("{base}/get"), &params)?;
+        ensure_allowed(job)?;
         let response = client.get(url).send().await?;
         if response.status() != reqwest::StatusCode::NOT_FOUND {
             let record: Record = response.error_for_status()?.json().await?;
@@ -344,7 +420,8 @@ async fn request(client: &reqwest::Client, query: &Query) -> anyhow::Result<Opti
             }
         }
     }
-    let url = Url::parse_with_params(&format!("{LRCLIB}/search"), &query.search_params())?;
+    let url = Url::parse_with_params(&format!("{base}/search"), &query.search_params())?;
+    ensure_allowed(job)?;
     let records: Vec<Record> = client
         .get(url)
         .send()
@@ -355,8 +432,97 @@ async fn request(client: &reqwest::Client, query: &Query) -> anyhow::Result<Opti
     Ok(pick(&records, query).cloned())
 }
 
+fn ensure_allowed(job: &AbortHandle) -> anyhow::Result<()> {
+    anyhow::ensure!(!job.is_aborted(), "lyrics disabled");
+    Ok(())
+}
+
 fn now_secs() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use islet_core::media::Track;
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+
+    fn track(title: &str) -> Track {
+        Track {
+            title: title.into(),
+            artist: "Artist".into(),
+            album: "Album".into(),
+        }
+    }
+
+    #[test]
+    fn returning_to_a_while_b_is_loading_republishes_a() {
+        let a = track("A");
+        let mut shown = Some(Shown::ready("a".into(), &a));
+        assert!(!Shown::begin(&mut shown, "a", &a));
+        assert!(Shown::begin(&mut shown, "b", &track("B")));
+        assert!(Shown::begin(&mut shown, "a", &a));
+    }
+
+    #[test]
+    fn a_player_title_edit_needs_an_event_even_on_a_cache_hit() {
+        let a = track("A");
+        let updated = track("A (Official Video)");
+        let key = |track: &Track| Query::new(track, None).expect("query").cache_key();
+        assert_eq!(key(&a), key(&updated));
+        let mut shown = Some(Shown::ready(key(&a), &a));
+        assert!(Shown::begin(&mut shown, &key(&updated), &updated));
+    }
+
+    #[test]
+    fn revoking_access_during_exact_lookup_prevents_fallback() -> anyhow::Result<()> {
+        crate::install_crypto_provider();
+        let server = TcpListener::bind("127.0.0.1:0")?;
+        let base = format!("http://{}", server.local_addr()?);
+        let (job, _) = AbortHandle::new_pair();
+        let cancel = job.clone();
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(4))
+            .build()?;
+        let query = Query::new(&track("A"), Some(90_000)).expect("query");
+        let responder = thread::spawn(move || -> anyhow::Result<()> {
+            let (mut stream, _) = server.accept()?;
+            let mut lines = BufReader::new(&stream).lines();
+            assert!(lines.next().expect("request")?.starts_with("GET /get?"));
+            for line in lines {
+                if line?.is_empty() {
+                    break;
+                }
+            }
+            cancel.abort();
+            stream.write_all(
+                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            )?;
+            Ok(())
+        });
+        // Exercise the guard even when the HTTP future itself isn't dropped.
+        let result = tauri::async_runtime::block_on(request(&client, &query, &job, &base));
+        responder.join().expect("server")?;
+        assert_eq!(
+            result.expect_err("cancelled").to_string(),
+            "lyrics disabled"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn disclosure_lists_the_fields_of_an_exact_lookup() {
+        let settings = include_str!("../../../ui/settings.html");
+        let hint = settings
+            .lines()
+            .find(|line| line.contains("lrclib.net"))
+            .expect("lyrics hint");
+        for field in ["title", "artist", "album", "duration"] {
+            assert!(hint.contains(field), "{field}");
+        }
+    }
 }
