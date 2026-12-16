@@ -47,7 +47,7 @@ struct Memory {
 /// Reads what the launcher remembers. If that fails, the launcher starts
 /// afresh and does not save.
 pub fn start(app: &AppHandle) {
-    let store = match app.path().app_config_dir() {
+    let store = match crate::folders::config(app) {
         Ok(dir) => LauncherMemoryStore::new(dir.join(MEMORY_FILE)),
         Err(err) => {
             tracing::warn!(error = %err, "no config folder: the launcher will not remember apps");

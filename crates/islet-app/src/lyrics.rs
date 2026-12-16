@@ -115,7 +115,7 @@ impl LyricsState {
 
 /// Starts the worker. Lyrics stay off if it cannot start.
 pub fn start(app: &AppHandle, enabled: bool) {
-    let Ok(dir) = app.path().app_cache_dir() else {
+    let Ok(dir) = crate::folders::cache(app) else {
         tracing::warn!("no cache folder: song lyrics are off");
         return;
     };

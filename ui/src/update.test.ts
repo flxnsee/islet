@@ -8,9 +8,10 @@ import {
   settingsLine,
 } from "./update";
 
-const payload = (state: UpdateState, revision = 0): UpdatePayload => ({
+const payload = (state: UpdateState, revision = 0, portable = false): UpdatePayload => ({
   revision,
   current: "0.2.0",
+  portable,
   state,
 });
 
@@ -24,29 +25,32 @@ describe("applyUpdatePayload", () => {
 
 describe("islandButton", () => {
   it("stays quiet unless there is something to install", () => {
-    expect(islandButton({ kind: "unknown" })).toBeNull();
-    expect(islandButton({ kind: "checking" })).toBeNull();
-    expect(islandButton({ kind: "upToDate" })).toBeNull();
-    expect(islandButton({ kind: "failed", version: null, error: "offline" })).toBeNull();
+    expect(islandButton(payload({ kind: "unknown" }))).toBeNull();
+    expect(islandButton(payload({ kind: "checking" }))).toBeNull();
+    expect(islandButton(payload({ kind: "upToDate" }))).toBeNull();
+    expect(islandButton(payload({ kind: "failed", version: null, error: "offline" }))).toBeNull();
   });
 
   it("offers the newer version and follows the download", () => {
-    expect(islandButton({ kind: "available", version: "0.3.0" })).toEqual({
+    expect(islandButton(payload({ kind: "available", version: "0.3.0" }))).toEqual({
       label: "Update to 0.3.0",
       busy: false,
       command: "install",
     });
-    expect(islandButton({ kind: "downloading", version: "0.3.0", percent: 42 })).toMatchObject({
-      label: "Downloading 42%",
-      busy: true,
-    });
-    expect(islandButton({ kind: "downloading", version: "0.3.0", percent: null })?.label).toBe(
-      "Downloading…",
-    );
-    expect(islandButton({ kind: "failed", version: "0.3.0", error: "lost" })).toMatchObject({
+    const downloading = (percent: number | null): UpdatePayload =>
+      payload({ kind: "downloading", version: "0.3.0", percent });
+    expect(islandButton(downloading(42))).toMatchObject({ label: "Downloading 42%", busy: true });
+    expect(islandButton(downloading(null))?.label).toBe("Downloading…");
+    expect(islandButton(payload({ kind: "failed", version: "0.3.0", error: "lost" }))).toMatchObject({
       busy: false,
       command: "install",
     });
+  });
+
+  it("offers a download in a portable copy", () => {
+    expect(islandButton(payload({ kind: "available", version: "0.3.0" }, 0, true))?.label).toBe(
+      "Download 0.3.0",
+    );
   });
 });
 
@@ -72,5 +76,12 @@ describe("settingsLine", () => {
     expect(
       settingsLine(payload({ kind: "failed", version: null, error: "offline" })).button.command,
     ).toBe("check");
+  });
+
+  it("downloads by hand in a portable copy", () => {
+    expect(settingsLine(payload({ kind: "available", version: "0.3.0" }, 0, true))).toEqual({
+      text: "Islet 0.3.0 is out",
+      button: { label: "Download", busy: false, command: "install" },
+    });
   });
 });

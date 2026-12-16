@@ -12,6 +12,10 @@
 //! user asks, since it needs an administrator and Islet quits for it. The
 //! installer starts Islet again once it is done.
 //!
+//! A portable copy is not installed, and the installer would put a second
+//! copy in Program Files. It looks for updates all the same, but getting
+//! one opens the release page, where the new `.zip` is.
+//!
 //! A UI calls `update_state` once when it loads, and hears of every change
 //! as the `update-changed` event.
 
@@ -52,6 +56,8 @@ pub struct UpdatePayload {
     revision: u64,
     /// The version running now.
     current: &'static str,
+    /// Whether this copy is portable, so an update is downloaded by hand.
+    portable: bool,
     state: UpdateState,
 }
 
@@ -82,6 +88,7 @@ impl Inner {
         UpdatePayload {
             revision: self.revision,
             current: env!("CARGO_PKG_VERSION"),
+            portable: crate::folders::portable().is_some(),
             state: self.state.clone(),
         }
     }
@@ -230,7 +237,8 @@ fn updater(app: &AppHandle) -> Result<Updater, String> {
 }
 
 /// Downloads the newer version and starts its installer, which quits
-/// Islet. Looks for one first if no check found one yet.
+/// Islet. Looks for one first if no check found one yet. A portable copy
+/// opens the release page instead.
 async fn install(app: &AppHandle) -> Result<(), String> {
     let updates = app.state::<Updates>();
     let found = {
@@ -250,6 +258,10 @@ async fn install(app: &AppHandle) -> Result<(), String> {
     };
 
     let version = update.version.clone();
+    if crate::folders::portable().is_some() {
+        tracing::info!(version, "portable: opening the release page of the update");
+        return crate::whats_new::open_release_notes(&version);
+    }
     tracing::info!(version, "downloading the update");
     set(
         app,

@@ -102,7 +102,7 @@ impl Apps {
 /// Starts following running apps. If that fails, the island keeps
 /// working without them.
 pub fn start(app: &AppHandle) {
-    let store = match app.path().app_config_dir() {
+    let store = match crate::folders::config(app) {
         Ok(dir) => Some(PinStore::new(dir.join(PINS_FILE))),
         Err(err) => {
             tracing::warn!(error = %err, "no config folder: pinned apps will not be saved");

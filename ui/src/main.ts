@@ -278,7 +278,7 @@ if (
     needsQuickSettings: () => !quick.reachable,
     onSettings: openSettings,
     onQuit: quitIsland,
-    update: () => islandButton(update.state),
+    update: () => islandButton(update),
     onUpdate: () => runUpdate("install"),
   });
   const lyricsPanel = new LyricsPanel({
@@ -674,7 +674,12 @@ if (
   // island in a normal browser. Removed from production builds.
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
     document.body.classList.add("is-demo");
-    update = { revision: 0, current: "0.2.0", state: { kind: "available", version: "0.3.0" } };
+    update = {
+      revision: 0,
+      current: "0.2.0",
+      portable: false,
+      state: { kind: "available", version: "0.3.0" },
+    };
     // T pretends a window went under the island, or left it, P that a
     // notification came, and U that Islet was just updated.
     window.addEventListener("keydown", (event) => {
