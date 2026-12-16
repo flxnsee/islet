@@ -147,6 +147,20 @@ buttons download it right away, and runs again after each release.
 5. Transport buttons call `media_command`, which runs on the same worker
    thread through the documented `TryTogglePlayPauseAsync` and skip calls.
 
+## How lyrics follow playback
+
+Lyrics are off by default. When enabled, the worker checks its local
+cache first. An exact request to LRCLIB includes title, artist, album and
+duration. A fallback search sends the title and artist. Turning the setting
+off cancels the active request and prevents the fallback. The cache key
+normalizes the metadata, while the UI receives the exact title and artist
+from the player, including any changes to their spelling.
+
+The media timeline reports playback speed in thousandths. Both position
+prediction and the timer for the next line use that speed. Only lines
+within the track duration schedule a wake-up. The last line can scroll for
+the remaining playback time.
+
 ## How the battery popup works
 
 1. `islet-windows` subscribes to the `PowerManager` charge, battery status
@@ -400,8 +414,9 @@ buttons download it right away, and runs again after each release.
    the apps worker thread in `apps_watch.rs` with `IEnumShellItems`.
    `islet-core`'s `launcher::catalog` drops help files, web links and
    uninstallers, keeps each app once and sorts by name. The worker
-   remembers each app's Apps folder id, so starting it (`launch` in
-   `apps_command`) and drawing its icon (`app_icon`) work as for a pin.
+   remembers each app's Apps folder id. The launcher asks the worker to
+   start it with `launcher_launch` and waits for the shell to accept the
+   request before counting a launch. Icons come from `app_icon`.
 3. Searching happens in the UI on every keystroke, with no round trip:
    whole name first, then the start of the name, the start of any word,
    initials, anywhere in the name, and letters in order from the start of
@@ -433,12 +448,15 @@ buttons download it right away, and runs again after each release.
 7. Before you type, the launcher shows its pinned apps in a grid, as
    Start does, then up to five of the apps started from it most under
    "Most used", then every app under "All apps". A search puts the more
-   used first among equally good matches. Each start counts one with
-   `launcher_remember`, and a count weighs half as much for every 30 days
-   since the app was last started, so new habits win over old ones.
+   used first among equally good matches. Each launch loses half its
+   weight every 30 days. When `launcher_remember` adds a launch, it applies
+   that decay to the previous score first. Older files use the saved
+   count as their initial score.
    Pins and counts live in `launcher.json` in the config folder,
    separate from the pins in the line. A pin on each row pins or unpins
-   the app, and pinned apps are dragged into a new order.
+   the app, and pinned apps are dragged into a new order. Missing apps
+   keep their slots until explicitly unpinned. The UI sends edits in
+   order and preserves the selected app when history arrives late.
 
 ## How the island gets out of the way
 
@@ -476,6 +494,9 @@ taskbar does.
 
 With `island.dock` on, the island keeps a strip along the top of its
 monitor that Windows leaves free, as the taskbar does at its edge.
+If Explorer is unavailable at startup, Islet listens for
+`TaskbarCreated` and retries registration. Until the shell accepts
+the strip, the island follows the usual auto-hide setting.
 
 1. Once the island window is an appbar (see "How fullscreen awareness
    works"), `islet-app`'s `dock.rs` asks the shell where a strip 64 logical
