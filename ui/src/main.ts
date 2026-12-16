@@ -111,6 +111,7 @@ const row = byId("apps");
 const drop = byId("drop");
 const tip = byId("tip");
 const clockButton = byId("clock");
+const bellButton = byId("bell");
 const trayButton = byId("tray");
 const langButton = byId("lang");
 const statusButton = byId("status");
@@ -128,6 +129,7 @@ if (
   drop &&
   tip &&
   clockButton &&
+  bellButton &&
   trayButton &&
   langButton &&
   statusButton &&
@@ -256,19 +258,14 @@ if (
     onMenu: () => startMenu.open(),
   });
   const quick = new QuickView(statusButton, dropdown, calls);
-  const notifications = new NotificationsView(
-    calls,
-    (tool) => {
-      dropdown.close();
-      calls.openTool(tool).catch(logFailure("open_tool"));
-    },
-    () => dropdown.close(),
-  );
+  const notifications = new NotificationsView(bellButton, dropdown, calls, (tool) => {
+    dropdown.close();
+    calls.openTool(tool).catch(logFailure("open_tool"));
+  });
   let update = NO_UPDATE;
   const clock = new ClockView(clockButton, {
     dropdown,
     onTimerCommand: (command) => onTimerCommand(command),
-    notifications,
     onQuickSettings: (anchor) => quick.toggle(anchor),
     needsQuickSettings: () => !quick.reachable,
     onSettings: openSettings,
@@ -570,6 +567,7 @@ if (
     battery.setShown(next.show.battery);
     statusView.setShown(next.show.status);
     tray.setShown(next.show.hiddenIcons, next.show.language);
+    notifications.setShown(next.show.notifications);
     const item = popup.kind === null ? undefined : POPUPS[popup.kind];
     if (item !== undefined && !next.show[item]) {
       popup.dismiss();
@@ -639,6 +637,7 @@ if (
     console.error("failed to watch for updates", err);
   });
   watchPeeks((notification) => {
+    notifications.markNew();
     if (shows("notifications")) {
       peekId = notification.id;
       popup.show("peek", peekFace(notification), "sky", PEEK_DURATION);

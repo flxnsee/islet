@@ -118,11 +118,10 @@ export function startIsland(options: IslandOptions): Island {
     onMenu: () => startMenu.open(),
   });
   const quick = new QuickView(get("#status"), dropdown, calls);
-  const notifications = new NotificationsView(calls, () => onlyInTheApp(), () => dropdown.close());
+  new NotificationsView(get("#bell"), dropdown, calls, () => onlyInTheApp());
   new ClockView(get("#clock"), {
     dropdown,
     onTimerCommand: (command) => timerCommand(command),
-    notifications,
     onQuickSettings: (anchor) => quick.toggle(anchor),
     needsQuickSettings: () => !quick.reachable,
     onSettings: () => onlyInTheApp(),
