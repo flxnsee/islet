@@ -44,7 +44,7 @@ boring layer, and `islet-app` wires the two together.
 
 | File | Role |
 |---|---|
-| `ui/index.html` | The line (`#line`) with its app row, slots for the media, timer and popup capsules and the clock, plus the dropdown and tooltip. |
+| `ui/index.html` | The line (`#line`) with its app row, slots for the media, timer and popup capsules, the bell and the clock, plus the dropdown and tooltip. |
 | `ui/src/style.css` | The look: pastel tints, the line, notches, capsules and dropdowns, with colours and easings as CSS custom properties so themes can override them. Follows the system's light or dark mode. |
 | `ui/src/spring.ts` | A small damped-spring simulation with fixed substeps, `SOFT` and `POP` presets, and `springEasing`, which turns a spring into a CSS `linear()` easing. |
 | `ui/src/motion.ts` | Shared motion: easings published as CSS properties, keyed rows whose items spring in and out (`reconcile`), slots that swap content while springing to the new width (`morph`), rolling digits, icon swaps, and a frame loop that only runs while something moves. Honors `prefers-reduced-motion`. |
@@ -54,9 +54,9 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/popup.ts` | The popup slot: a tinted capsule that springs in for a few seconds; a new one crossfades over the last, the same one updates in place. |
 | `ui/src/icons.ts` | The island's own stroke icons, plus the volume, battery and network glyphs. |
 | `ui/src/hitArea.ts` | Reports the line, an open dropdown and the tooltip, each with room for its shadow, to Rust at most once per frame. Does nothing outside Tauri, so the UI also runs in a normal browser. |
-| `ui/src/clock.ts` | The clock at the end of the line, redrawn on the minute; its dropdown shows the date, a calendar to leaf through, quick timers, the notifications, a gear for the settings window, and Quit. |
+| `ui/src/clock.ts` | The clock at the end of the line, redrawn on the minute; its dropdown shows the date, a calendar to leaf through, quick timers, a gear for the settings window, and Quit. |
 | `ui/src/calendar.ts` | The weeks of a month, Monday first, with today marked, and the names of the weekdays and the month. |
-| `ui/src/notificationsView.ts` | The notifications in the clock's dropdown, read every few seconds while they show, with dismiss, Clear all, and a way to ask for access. |
+| `ui/src/notificationsView.ts` | The bell before the clock and its panel of notifications, read every few seconds while it is open, with dismiss, Clear all, and a way to ask for access. A peek marks the bell with a dot until the panel opens. |
 | `ui/src/system.ts` | Every call the panels make to Rust, in one object the demo can replace, and the tray's icons merged by revision. |
 | `ui/src/systemDemo.ts` | Development only: stands in for Windows behind the panels in `?demo`: tray icons, radios, networks, notifications, languages and recent files. |
 | `ui/src/trayView.ts` | The chevron and the language button before the clock: the grid of tray icons, whose clicks go to their apps, and the list of input languages. |
@@ -200,8 +200,9 @@ buttons download it right away, and runs again after each release.
 4. `islet-app`'s `status.rs` keeps the latest network and sound, gives
    each change a revision and emits `status-changed`; the UI also asks
    `status_state` once when it loads.
-5. The clock's dropdown shows the date, a month calendar, the quick timers
-   and the notifications. The status button opens quick settings. Nothing
+5. The clock's dropdown shows the date, a month calendar and the quick
+   timers. The bell before it opens the notifications, and the status
+   button opens quick settings. Nothing
    opens Windows' own flyouts; see "How the taskbar's panels work".
 
 ## How fullscreen awareness works

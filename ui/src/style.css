@@ -667,9 +667,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .clock.open { background: var(--surface-2); }
 .time { font-size: 13.5px; font-weight: 600; }
 
-/* The hidden icons and the input language, before the clock. */
+/* The hidden icons, the input language and the notifications, before
+   the clock. */
 .tray,
-.lang {
+.lang,
+.bell {
   flex: none;
   display: grid;
   place-items: center;
@@ -681,13 +683,33 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 .tray { width: 30px; margin-left: 6px; }
 .lang { padding: 0 9px; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; }
+.bell { position: relative; width: 30px; }
 .tray[hidden],
-.lang[hidden] { display: none; }
+.lang[hidden],
+.bell[hidden] { display: none; }
 .tray ~ .clock { margin-left: 0; }
 .tray[hidden] + .lang,
-.tray[hidden] + .lang[hidden] + .clock { margin-left: 6px; }
+.tray[hidden] + .lang[hidden] + .bell,
+.tray[hidden] + .lang[hidden] + .bell[hidden] + .clock { margin-left: 6px; }
 .tray:hover,
-.lang:hover { background: var(--surface-2); }
+.lang:hover,
+.bell:hover,
+.bell.open { background: var(--surface-2); }
+.bell .i { width: 15px; height: 15px; transform-origin: 50% 15%; transition: transform var(--pop-ms) var(--pop); }
+.bell:hover .i { transform: rotate(-10deg); }
+.bell:active .i { transform: scale(0.86); transition-duration: 0.12s; }
+/* A notification came while the panel was closed. */
+.bell.has-new::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4f95d6;
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
 .tray .i { width: 15px; height: 15px; transition: transform var(--pop-ms) var(--pop); }
 .tray:hover .i { transform: translateY(-1.5px); }
 .tray:active .i { transform: scale(0.86); transition-duration: 0.12s; }
@@ -936,7 +958,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .actions .update:disabled { cursor: default; filter: none; opacity: 0.75; }
 
 /* Panels with rows keep one width, whatever is in them. */
-.drop:has(> .toggles, > .slide, > .networks, > .cal) { width: 300px; }
+.drop:has(> .toggles, > .slide, > .networks, > .cal, > .notes-head) { width: 300px; }
 .drop:has(> .power) { width: 240px; }
 
 .drop .empty { padding: 4px 10px 10px; color: var(--ink-2); white-space: normal; }
@@ -1096,8 +1118,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* A column, so the list takes what room is left and only it scrolls. */
 .drop.on:has(> .notes) { display: flex; flex-direction: column; overflow: hidden; }
 .drop:has(> .notes) > :not(.notes) { flex: none; }
-.presets + .cap-row { margin-top: 6px; }
-.notes { min-height: 0; max-height: 168px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+.notes { min-height: 0; max-height: 360px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
 .note {
   position: relative;
   display: grid;

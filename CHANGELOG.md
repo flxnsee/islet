@@ -31,6 +31,10 @@ project uses [Semantic Versioning](https://semver.org/).
   something changes, and rest otherwise, and while the island is tucked
   away. They kept the island drawing every frame, about a quarter of a CPU
   core; resting, it uses under 1%.
+- Notifications have a panel of their own, opened by a bell before the
+  clock, instead of sharing the clock's. A dot on the bell says a new one
+  came since you last looked. The Notifications switch in the settings
+  shows or hides the bell along with the peeks.
 - The chevron of the hidden icons turns over to point down while they are
   open, and turns back up as they close.
 - The island uses a shorter window when its panels are closed. Closing a

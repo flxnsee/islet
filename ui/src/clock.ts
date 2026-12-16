@@ -3,7 +3,6 @@ import { button, element } from "./dom";
 import type { Dropdown } from "./dropdown";
 import { icon } from "./icons";
 import { roll } from "./motion";
-import type { NotificationsView } from "./notificationsView";
 import { COUNTDOWN_PRESETS, type TimerCommand } from "./timer";
 import type { UpdateButton } from "./update";
 
@@ -61,7 +60,6 @@ export interface ClockOptions {
   dropdown: Dropdown;
   /** Called when a quick timer is picked. */
   onTimerCommand: (command: TimerCommand) => void;
-  notifications: NotificationsView;
   /** Opens the quick settings under `anchor`. */
   onQuickSettings: (anchor: HTMLElement) => void;
   /** Whether the quick settings need a way in here, with no marks in the line. */
@@ -78,8 +76,7 @@ export interface ClockOptions {
 
 /**
  * The end of the line: the time. A click opens the calendar, quick
- * timers, the notifications, and the way to Islet's own settings and to
- * quit.
+ * timers, and the way to Islet's own settings and to quit.
  *
  * The time is redrawn once a minute, on the minute, and only the digits
  * that change roll over.
@@ -99,7 +96,6 @@ export class ClockView {
     this.dropdown = options.dropdown;
     this.options = options;
     opener.addEventListener("click", () => this.toggle());
-    options.notifications.onChange = () => this.refresh();
     // Waking from sleep can skip the scheduled update.
     document.addEventListener("visibilitychange", () => this.update());
     this.update();
@@ -111,7 +107,7 @@ export class ClockView {
     roll(this.time, timeFormat.format(now));
     const date = `${weekdayFormat.format(now)}, ${dateFormat.format(now)}`;
     this.button.dataset.tip = date;
-    this.button.setAttribute("aria-label", `${timeFormat.format(now)}, ${date}. Calendar and notifications`);
+    this.button.setAttribute("aria-label", `${timeFormat.format(now)}, ${date}. Calendar`);
     const next = 60_000 - (now.getTime() % 60_000) + MINUTE_SLACK;
     this.tick = setTimeout(() => this.update(), next);
     this.refresh();
@@ -129,7 +125,6 @@ export class ClockView {
       dateFormat.format(new Date()),
       this.month,
       this.options.needsQuickSettings(),
-      this.options.notifications.signature(),
       this.options.update(),
     ]);
   }
@@ -140,16 +135,10 @@ export class ClockView {
       return;
     }
     this.month = monthOf(new Date());
-    const notifications = this.options.notifications;
-    this.dropdown.open(CLOCK, this.button, this.signature(), (el) => this.fill(el), {
-      onClose: () => notifications.stop(),
-    });
-    notifications.start();
+    this.dropdown.open(CLOCK, this.button, this.signature(), (el) => this.fill(el));
   }
 
   private fill(el: HTMLElement): void {
-    // A redraw keeps the notifications where they were scrolled to.
-    const scrolled = this.options.notifications.scrolled;
     const now = new Date();
     const date = element("div", "date", el);
     const text = element("div", "", date);
@@ -171,8 +160,6 @@ export class ClockView {
         this.dropdown.close();
       });
     }
-
-    this.options.notifications.fill(el, scrolled);
 
     const update = this.options.update();
     if (update !== null) {

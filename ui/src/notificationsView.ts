@@ -1,4 +1,5 @@
 import { button, element } from "./dom";
+import type { Dropdown } from "./dropdown";
 import { icon } from "./icons";
 import {
   type Notification,
@@ -14,17 +15,20 @@ import {
  */
 const READ_INTERVAL = 5000;
 
+/** The dropdown key of the notifications. */
+const NOTES = "notes";
+
 /**
- * The notifications waiting in Windows' notification center, in the
- * clock's dropdown. A click opens the app one came from, and each can be
- * dismissed, or all of them at once. They are read only while they show.
+ * The bell before the clock and its panel: the notifications waiting in
+ * Windows' notification center. A click opens the app one came from, and
+ * each can be dismissed, or all of them at once. They are read only while
+ * the panel is open; a dot on the bell says a new one came since.
  */
 export class NotificationsView {
-  /** Called when there is something else to show. */
-  onChange: () => void = () => {};
+  private readonly opener: HTMLElement;
+  private readonly dropdown: Dropdown;
   private readonly calls: SystemCalls;
   private readonly onTool: (tool: SystemTool) => void;
-  private readonly onOpened: () => void;
   private payload: NotificationsPayload | null = null;
   private list: HTMLElement | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -33,27 +37,71 @@ export class NotificationsView {
   private reading = 0;
 
   /**
+   * @param opener the bell button.
    * @param onTool opens Windows' own settings.
-   * @param onOpened called when a notification is opened.
    */
-  constructor(calls: SystemCalls, onTool: (tool: SystemTool) => void, onOpened: () => void) {
+  constructor(
+    opener: HTMLElement,
+    dropdown: Dropdown,
+    calls: SystemCalls,
+    onTool: (tool: SystemTool) => void,
+  ) {
+    this.opener = opener;
+    this.dropdown = dropdown;
     this.calls = calls;
     this.onTool = onTool;
-    this.onOpened = onOpened;
+    opener.innerHTML = icon("bell");
+    opener.dataset.tip = "Notifications";
+    this.setNew(false);
+    opener.addEventListener("click", () => this.toggle());
   }
 
-  /** How far the list is scrolled. */
-  get scrolled(): number {
-    return this.list?.scrollTop ?? 0;
+  /** Whether the bell shows. */
+  setShown(shown: boolean): void {
+    this.opener.hidden = !shown;
+    if (!shown && this.dropdown.key === NOTES) {
+      this.dropdown.close();
+    }
+  }
+
+  /** Marks the bell: a notification came while the panel was closed. */
+  markNew(): void {
+    if (this.dropdown.key !== NOTES) {
+      this.setNew(true);
+    }
+  }
+
+  private setNew(fresh: boolean): void {
+    this.opener.classList.toggle("has-new", fresh);
+    this.opener.setAttribute("aria-label", fresh ? "Notifications, new ones came" : "Notifications");
+  }
+
+  private toggle(): void {
+    if (this.dropdown.key === NOTES) {
+      this.dropdown.close();
+      return;
+    }
+    this.setNew(false);
+    this.dropdown.open(NOTES, this.opener, this.signature(), (el) => this.fill(el), {
+      onClose: () => this.stop(),
+    });
+    this.start();
+  }
+
+  /** Redraws the open panel if what it shows changed. */
+  private refresh(): void {
+    if (this.dropdown.key === NOTES) {
+      this.dropdown.refresh(this.signature(), (el) => this.fill(el));
+    }
   }
 
   /** Reads the notifications, again and again until {@link stop}. */
-  start(): void {
+  private start(): void {
     this.showing = true;
     this.read(false);
   }
 
-  stop(): void {
+  private stop(): void {
     this.showing = false;
     this.reading++;
     this.payload = null;
@@ -70,7 +118,7 @@ export class NotificationsView {
       .then((payload) => {
         if (reading === this.reading) {
           this.payload = payload;
-          this.onChange();
+          this.refresh();
         }
       })
       .catch(logFailure("notifications_state"))
@@ -82,19 +130,20 @@ export class NotificationsView {
   }
 
   /** Describes what {@link fill} would show. */
-  signature(): string {
+  private signature(): string {
     return JSON.stringify(this.payload);
   }
 
-  /** Adds the notifications to `el`, with the list scrolled to `scrolled`. */
-  fill(el: HTMLElement, scrolled: number): void {
+  /** Fills the panel. A redraw keeps the list where it was scrolled to. */
+  private fill(el: HTMLElement): void {
+    const scrolled = this.list?.scrollTop ?? 0;
     this.list = null;
+    const head = element("div", "cap-row notes-head", el);
+    element("span", "", head).textContent = "Notifications";
     const payload = this.payload;
     if (payload === null) {
       return;
     }
-    const head = element("div", "cap-row", el);
-    element("span", "", head).textContent = "Notifications";
     const action = (text: string, onClick: () => void): void => {
       const entry = button("", head);
       entry.textContent = text;
@@ -147,7 +196,7 @@ export class NotificationsView {
     });
     note.addEventListener("click", () => {
       this.calls.openNotification(notification.id).catch(logFailure("open_notification"));
-      this.onOpened();
+      this.dropdown.close();
     });
   }
 
@@ -156,7 +205,7 @@ export class NotificationsView {
     if (this.payload !== null) {
       const list = id === null ? [] : this.payload.list.filter((entry) => entry.id !== id);
       this.payload = { ...this.payload, list };
-      this.onChange();
+      this.refresh();
     }
     // A reading on its way would bring the dismissed ones back.
     this.reading += 1;
