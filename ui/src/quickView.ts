@@ -5,6 +5,7 @@ import { batteryIcon, icon, networkIcon, volumeIcon } from "./icons";
 import type { Level } from "./level";
 import {
   LatestOnly,
+  SliderFeedback,
   type TileLook,
   batteryTile,
   canJoin,
@@ -37,9 +38,6 @@ const NETWORKS = "networks";
 
 /** Listing networks also starts a search, which takes about this long. */
 const SEARCH_DURATION = 3500;
-
-/** How long a slider ignores readings after it was let go, which lag behind. */
-const SLIDER_SETTLE = 600;
 
 const NO_QUICK: QuickState = { wifi: null, bluetooth: null, brightness: null };
 
@@ -318,36 +316,30 @@ export class QuickView {
     input.max = "100";
     input.setAttribute("aria-label", label);
     const number = element("span", "num", root);
-    let heldUntil = 0;
     const show = (percent: number): void => {
       input.style.setProperty("--at", `${percent}%`);
       number.textContent = String(percent);
     };
+    const feedback = new SliderFeedback((value) => {
+      const percent = Math.round(value);
+      input.value = String(percent);
+      show(percent);
+    });
     input.addEventListener("input", () => {
-      heldUntil = performance.now() + SLIDER_SETTLE;
+      feedback.edited();
       const percent = Number(input.value);
       show(percent);
       onInput(percent);
     });
-    input.addEventListener("pointerdown", () => {
-      heldUntil = Number.POSITIVE_INFINITY;
-    });
-    const release = (): void => {
-      heldUntil = performance.now() + SLIDER_SETTLE;
-    };
+    input.addEventListener("pointerdown", () => feedback.hold());
+    const release = (): void => feedback.release();
     input.addEventListener("pointerup", release);
     input.addEventListener("pointercancel", release);
     input.addEventListener("lostpointercapture", release);
     return {
       button: opener,
       input,
-      set: (value) => {
-        if (performance.now() >= heldUntil) {
-          const percent = Math.round(value);
-          input.value = String(percent);
-          show(percent);
-        }
-      },
+      set: (value) => feedback.read(value),
     };
   }
 
