@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   LatestOnly,
+  SliderFeedback,
   batteryTile,
   canJoin,
   isAirplane,
@@ -98,4 +99,29 @@ describe("LatestOnly", () => {
     await new Promise((resolve) => setTimeout(resolve));
     expect(sent).toEqual([1, 3]);
   });
+});
+
+it("replays only the latest device reading after dragging or keyboard input", () => {
+  vi.useFakeTimers();
+  try {
+    const show = vi.fn();
+    const feedback = new SliderFeedback(show);
+    feedback.hold();
+    feedback.edited();
+    feedback.read(70);
+    vi.advanceTimersByTime(1000);
+    expect(show).not.toHaveBeenCalled();
+    feedback.release();
+    feedback.read(45);
+    vi.advanceTimersByTime(600);
+    expect(show.mock.calls).toEqual([[45]]);
+    feedback.edited();
+    feedback.read(20);
+    feedback.edited();
+    feedback.read(0);
+    vi.advanceTimersByTime(600);
+    expect(show.mock.calls).toEqual([[45], [0]]);
+  } finally {
+    vi.useRealTimers();
+  }
 });

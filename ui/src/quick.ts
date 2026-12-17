@@ -107,3 +107,43 @@ export class LatestOnly<T> {
       });
   }
 }
+
+/** Defer device feedback during a drag and replay the last reading once it settles. */
+export class SliderFeedback {
+  private held = false;
+  private timer?: ReturnType<typeof setTimeout>;
+  private pending?: number;
+
+  constructor(private readonly show: (value: number) => void) {}
+
+  hold(): void {
+    this.held = true;
+    clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+
+  edited(): void {
+    this.pending = undefined;
+    if (!this.held) this.settle();
+  }
+
+  release(): void {
+    if (!this.held) return;
+    this.held = false;
+    this.settle();
+  }
+
+  read(value: number): void {
+    if (this.held || this.timer !== undefined) this.pending = value;
+    else this.show(value);
+  }
+
+  private settle(): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      if (this.pending !== undefined) this.show(this.pending);
+      this.pending = undefined;
+    }, 600);
+  }
+}

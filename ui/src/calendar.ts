@@ -38,19 +38,23 @@ export function monthDays(month: Month, today: Date): Day[] {
   });
 }
 
-const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short" });
-
 /** Short names of the weekdays, Monday first. */
-export function weekdayNames(): string[] {
-  // 1 January 2024 was a Monday.
-  return Array.from({ length: 7 }, (_, i) =>
-    weekdayFormat.format(new Date(2024, 0, 1 + i)).slice(0, 2),
-  );
+export function weekdayNames(locale?: string): string[] {
+  const names = (weekday: "short" | "narrow"): string[] => {
+    const format = new Intl.DateTimeFormat(locale, { weekday });
+    // 1 January 2024 was a Monday.
+    return Array.from({ length: 7 }, (_, i) => format.format(new Date(2024, 0, 1 + i)));
+  };
+  const narrow = names("narrow");
+  return new Set(narrow).size === 7 ? narrow : names("short");
 }
 
-const titleFormat = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
-
 /** The month's name and year. */
-export function monthTitle(month: Month): string {
+export function monthTitle(month: Month, locale?: string): string {
+  const titleFormat = new Intl.DateTimeFormat(locale, {
+    calendar: "gregory",
+    month: "long",
+    year: "numeric",
+  });
   return titleFormat.format(new Date(month.year, month.month, 1));
 }

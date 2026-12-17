@@ -86,7 +86,13 @@ pub fn refresh(app: &AppHandle) {
 /// class, so `SHAppBarMessage` reaches the taskbar through it. Put the
 /// taskbar back before this, while that still works.
 pub fn end(app: &AppHandle) {
-    *lock(&app.state::<TrayIcons>().host) = None;
+    let state = app.state::<TrayIcons>();
+    let mut host = lock(&state.host);
+    if host.is_some() {
+        // Stop callbacks before invalidating the snapshot, even if restart fails.
+        *host = None;
+        send(app, state.record(Vec::new()));
+    }
 }
 
 fn send(app: &AppHandle, payload: TrayPayload) {
