@@ -6,6 +6,8 @@
 //! `islet_windows::tray_host`), [`TrayMessage::parse`] reads them, and
 //! [`TrayIcons`] keeps the icons the UI shows.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use serde::{Deserialize, Serialize};
 
 /// The message's first four bytes, which tell it from anything else.
@@ -252,7 +254,6 @@ pub struct Outcome {
 #[derive(Debug, Default)]
 pub struct TrayIcons {
     entries: Vec<Entry>,
-    last_id: u64,
 }
 
 impl TrayIcons {
@@ -323,9 +324,10 @@ impl TrayIcons {
     }
 
     fn push(&mut self, message: &TrayMessage) -> usize {
-        self.last_id += 1;
+        // A delayed click from a previous host must never address a new icon.
+        static NEXT_ID: AtomicU64 = AtomicU64::new(1);
         self.entries.push(Entry {
-            id: self.last_id,
+            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             window: message.window,
             number: message.number,
             guid: message.guid,
@@ -520,7 +522,9 @@ mod tests {
         icons.apply(&message, image(), false);
         assert_eq!(icons.shown().len(), 1);
         assert_eq!(
-            icons.click(1, TrayClick::Left, 0, 0).map(|c| c.window),
+            icons
+                .click(icons.shown()[0].id, TrayClick::Left, 0, 0)
+                .map(|c| c.window),
             Some(10)
         );
     }
@@ -548,10 +552,21 @@ mod tests {
     }
 
     #[test]
+    fn a_restarted_host_rejects_clicks_from_the_previous_host() {
+        let mut first = TrayIcons::default();
+        first.apply(&add(9, 3), image(), false);
+        let old = first.shown()[0].id;
+        let mut next = TrayIcons::default();
+        next.apply(&add(10, 3), image(), false);
+        assert_eq!(next.click(old, TrayClick::Left, 0, 0), None);
+    }
+
+    #[test]
     fn clicks_follow_the_version() {
         let mut icons = TrayIcons::default();
         icons.apply(&add(9, 3), image(), false);
-        let old = icons.click(1, TrayClick::Right, 100, 20).expect("click");
+        let id = icons.shown()[0].id;
+        let old = icons.click(id, TrayClick::Right, 100, 20).expect("click");
         assert_eq!((old.window, old.message), (9, 0x8001));
         assert_eq!(
             old.params,
@@ -561,11 +576,11 @@ mod tests {
         let mut message = add(9, 3);
         message.action = TrayAction::SetVersion(4);
         icons.apply(&message, None, false);
-        let new = icons.click(1, TrayClick::Left, -100, 20).expect("click");
+        let new = icons.click(id, TrayClick::Left, -100, 20).expect("click");
         let at = pack(-100, 20);
         assert_eq!(new.params.last(), Some(&(at, NIN_SELECT | 3 << 16)));
         assert_eq!(at, 0x0014_FF9C);
-        assert_eq!(icons.click(2, TrayClick::Left, 0, 0), None);
+        assert_eq!(icons.click(id + 1, TrayClick::Left, 0, 0), None);
     }
 
     #[test]
@@ -579,6 +594,6 @@ mod tests {
         put(&mut data, 20, 3);
         let query = PlaceQuery::parse(&data).expect("query");
         assert!(query.far);
-        assert_eq!(icons.find(&query), Some(1));
+        assert_eq!(icons.find(&query), Some(icons.shown()[0].id));
     }
 }

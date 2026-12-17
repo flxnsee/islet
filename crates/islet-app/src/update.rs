@@ -44,6 +44,9 @@ const EVERY: Duration = Duration::from_secs(5 * 60);
 
 /// A stalled manifest request must not block later checks.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(15);
+/// Allow slow transfers, but release the retry button if progress stops.
+const READ_TIMEOUT: Duration = Duration::from_secs(30);
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 
 /// What the UI receives about updates.
 #[derive(Debug, Clone, Serialize)]
@@ -191,6 +194,11 @@ async fn check(app: &AppHandle, asked: bool) {
 /// after confirming the published version independently.
 async fn find_update(app: &AppHandle) -> Result<Option<Update>, String> {
     match updater(app)?.check().await {
+        Ok(Some(mut update)) => {
+            // The plugin does not copy the manifest timeout to the download.
+            update.timeout = Some(DOWNLOAD_TIMEOUT);
+            Ok(Some(update))
+        }
         Err(tauri_plugin_updater::Error::ReleaseNotFound) => {
             confirm_current(&app.package_info().version)
                 .await
@@ -236,6 +244,7 @@ fn updater(app: &AppHandle) -> Result<Updater, String> {
     let handle = app.clone();
     app.updater_builder()
         .timeout(CHECK_TIMEOUT)
+        .configure_client(|client| client.read_timeout(READ_TIMEOUT))
         .on_before_exit(move || {
             // Islet quits for the installer without a `RunEvent::Exit`, so
             // undo what it changed in Windows here, as on any way out.

@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Stalled update downloads time out so you can try again.
+- Restarting the tray clears old icons and ignores clicks from the previous tray.
+
 ## [0.5.2] - 2026-12-16
 
 ![Islet patch update](docs/releases/patch.webp)
