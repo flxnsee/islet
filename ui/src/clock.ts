@@ -15,10 +15,13 @@ const MINUTE_SLACK = 50;
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "long" });
 const dateFormat = new Intl.DateTimeFormat(undefined, {
+  calendar: "gregory",
   day: "numeric",
   month: "long",
   year: "numeric",
 });
+
+const dayNumber = new Intl.NumberFormat();
 
 /** A timer the clock's dropdown can start. */
 interface Preset {
@@ -196,7 +199,7 @@ export class ClockView {
     }
     for (const { day, inside, today } of monthDays(this.month, now)) {
       const cell = element("span", today ? "now" : inside ? "" : "out", grid);
-      cell.textContent = String(day);
+      cell.textContent = dayNumber.format(day);
       if (today) {
         cell.dataset.tint = "lilac";
         cell.setAttribute("aria-current", "date");

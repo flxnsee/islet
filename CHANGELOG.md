@@ -11,6 +11,7 @@ project uses [Semantic Versioning](https://semver.org/).
 - Stalled update downloads time out so you can try again.
 - Restarting the tray clears old icons and ignores clicks from the previous tray.
 - Volume and brightness reflect the latest reading after the sliders settle.
+- The calendar uses distinct weekday labels and matching Gregorian dates.
 
 ## [0.5.2] - 2026-12-16
 

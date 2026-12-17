@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { monthDays, stepMonth, weekdayNames } from "./calendar";
+import { monthDays, monthTitle, stepMonth, weekdayNames } from "./calendar";
 
 const december = { year: 2026, month: 11 };
 
@@ -38,7 +38,14 @@ describe("stepMonth", () => {
 });
 
 describe("weekdayNames", () => {
-  it("names seven days", () => {
-    expect(new Set(weekdayNames()).size).toBe(7);
+  it.each(["en-US", "vi-VN", "ar-EG", "fa-IR"])("distinguishes every day in %s", (locale) => {
+    expect(new Set(weekdayNames(locale)).size).toBe(7);
   });
+});
+
+it("keeps the localized heading on the same calendar as the grid", () => {
+  expect(monthTitle(december, "fa-IR")).toBe(
+    new Intl.DateTimeFormat("fa-IR-u-ca-gregory", { month: "long", year: "numeric" })
+      .format(new Date(2026, 11, 1)),
+  );
 });
