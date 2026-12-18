@@ -8,6 +8,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Delayed app menus and keyboard layout lists no longer replace a newer
+  panel. Hiding the language button closes its list.
 - Retry a failed app lookup or launch without losing the search. Escape
   also closes the launcher after tabbing away from the search field.
 - Use the wheel or arrows to reach apps that do not fit. The row scrolls
