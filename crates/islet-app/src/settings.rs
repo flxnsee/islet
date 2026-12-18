@@ -162,7 +162,11 @@ fn take_effect(app: &AppHandle, before: &Settings, after: &Settings) {
     if before.show.hidden_icons != after.show.hidden_icons {
         crate::tray_icons::refresh(app);
     }
-    if before.island.place != after.island.place || before.island.dock != after.island.dock {
+    if before.island.place != after.island.place
+        || before.island.edge != after.island.edge
+        || before.island.dock != after.island.dock
+        || before.taskbar != after.taskbar
+    {
         crate::window::schedule_place(app);
     }
     if before.island.hide_in_fullscreen != after.island.hide_in_fullscreen {

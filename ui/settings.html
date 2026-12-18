@@ -17,7 +17,14 @@
             <button id="close" class="round" type="button" aria-label="Close" data-icon="close"></button>
           </div>
 
-          <div id="screen" class="screen" role="radiogroup" aria-label="Where the island sits">
+          <div class="placement">
+            <h2 id="edge-label">Screen edge</h2>
+            <div id="edge" role="radiogroup" aria-labelledby="edge-label">
+              <button type="button" role="radio" data-value="top">Top</button>
+              <button type="button" role="radio" data-value="bottom">Bottom</button>
+            </div>
+          </div>
+          <div id="screen" class="screen" role="radiogroup" aria-label="Horizontal alignment">
             <div class="mini-dock" aria-hidden="true"></div>
             <button class="spot" type="button" role="radio" data-value="left" aria-label="Left"></button>
             <button class="spot" type="button" role="radio" data-value="center" aria-label="Center"></button>
@@ -57,11 +64,11 @@
             <span class="sw"></span>
           </button>
           <button id="dock" class="opt" type="button" role="switch">
-            <span class="t">Dock at the top<small>Windows stop below the island, as they do at the taskbar</small></span>
+            <span class="t">Dock the island<small>Reserve space so maximized windows stop at the island</small></span>
             <span class="sw"></span>
           </button>
           <button id="slide-away" class="opt" type="button" role="switch">
-            <span class="t">Slide away from windows<small>Point at the top edge to bring it back</small></span>
+            <span class="t">Slide away from windows<small id="slide-hint">Point at the top edge to bring it back</small></span>
             <span class="sw"></span>
           </button>
           <button id="fullscreen" class="opt" type="button" role="switch">

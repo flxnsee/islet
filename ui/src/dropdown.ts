@@ -1,4 +1,4 @@
-import { layoutRect } from "./hitArea";
+import { atBottom, layoutRect } from "./hitArea";
 import { OUT, animate } from "./motion";
 
 /** Space between the line and a dropdown. */
@@ -37,7 +37,7 @@ export interface DropdownOptions {
 }
 
 /**
- * A small panel that opens under an item of the line, such as an app's
+ * A small panel that opens from an item of the line, such as an app's
  * windows, the quick settings, or the calendar. One is open at a time.
  *
  * It grows out of the item that opened it, its rows follow one after
@@ -64,7 +64,7 @@ export class Dropdown {
 
   /**
    * @param el the dropdown element.
-   * @param line the line it opens under.
+   * @param line the line it opens from.
    * @param onChange called when it opens, changes size or closes.
    */
   constructor(el: HTMLElement, line: HTMLElement, onChange: () => void) {
@@ -132,7 +132,7 @@ export class Dropdown {
   }
 
   /**
-   * Opens under `anchor`, filled by `fill`, replacing whatever was open.
+   * Opens from `anchor`, filled by `fill`, replacing whatever was open.
    * `signature` describes the content, so {@link refresh} can skip
    * rebuilding it when nothing changed.
    */
@@ -163,15 +163,16 @@ export class Dropdown {
     this.el.classList.add("on");
     this.place();
 
+    const enter = atBottom() ? "translateY(6px)" : "translateY(-6px)";
     animate(this.el, [
-      { opacity: 0, transform: "translateY(-6px) scale(0.93)", filter: "blur(4px)" },
+      { opacity: 0, transform: `${enter} scale(0.93)`, filter: "blur(4px)" },
       { opacity: 1, transform: "none", filter: "blur(0)" },
     ]);
     [...this.el.children].forEach((child, i) => {
       animate(
         child,
         [
-          { opacity: 0, transform: "translateY(-6px)" },
+          { opacity: 0, transform: enter },
           { opacity: 1, transform: "none" },
         ],
         { delay: 50 + i * 35, fill: "backwards" },
@@ -227,7 +228,7 @@ export class Dropdown {
       this.el,
       [
         { opacity: 1, transform: "none" },
-        { opacity: 0, transform: "translateY(-4px) scale(0.97)" },
+        { opacity: 0, transform: `translateY(${atBottom() ? 4 : -4}px) scale(0.97)` },
       ],
       { ...OUT, duration: 150, fill: "forwards" },
     );
@@ -249,7 +250,7 @@ export class Dropdown {
   }
 
   /**
-   * Keeps an open dropdown under its item while the line moves, such as
+   * Keeps an open dropdown aligned with its item while the line moves, such as
    * when the line shrinks back after growing, so it never hangs where the
    * item used to be.
    */
@@ -288,7 +289,7 @@ export class Dropdown {
   }
 
   /**
-   * Centres the dropdown under its anchor, inside the window. The line may
+   * Centres the dropdown on its anchor, inside the window. The line may
    * still be tucked away or on its way back, as when the shortcut opens the
    * launcher, so what counts is where the line comes to rest.
    */
@@ -303,7 +304,12 @@ export class Dropdown {
     const centre = rect.left + rect.width / 2;
     const left = Math.min(Math.max(centre - width / 2, EDGE), innerWidth - width - EDGE);
     this.el.style.left = `${Math.round(left)}px`;
-    this.el.style.top = `${Math.round(line.y + line.height + GAP)}px`;
-    this.el.style.transformOrigin = `${Math.round(centre - left)}px -12px`;
+    const bottom = atBottom();
+    const depth = bottom ? innerHeight - line.y : line.y + line.height;
+    const inset = `${Math.round(depth + GAP)}px`;
+    this.el.style.top = bottom ? "auto" : inset;
+    this.el.style.bottom = bottom ? inset : "auto";
+    const origin = bottom ? "calc(100% + 12px)" : "-12px";
+    this.el.style.transformOrigin = `${Math.round(centre - left)}px ${origin}`;
   }
 }

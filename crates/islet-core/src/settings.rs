@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::file;
-use crate::layout::Place;
+use crate::layout::{Edge, Place};
 
 /// Version of the settings file this build writes.
 const FILE_VERSION: u32 = 1;
@@ -84,12 +84,13 @@ impl Default for ThemeSettings {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct IslandSettings {
-    /// Where along the top edge of the screen it sits.
+    pub edge: Edge,
+    /// Horizontal alignment along that edge.
     pub place: Place,
-    /// Whether it sits in a strip along the top that Windows keeps free,
-    /// so maximized windows stop below it. It never slides away then.
+    /// Whether it sits in a strip that Windows keeps free,
+    /// so maximized windows stop at it. It never slides away then.
     pub dock: bool,
-    /// Whether it slides up when the window in front reaches under it.
+    /// Whether it slides away when the window in front reaches under it.
     pub slide_away: bool,
     /// Whether it hides while a fullscreen app is in front.
     pub hide_in_fullscreen: bool,
@@ -98,6 +99,7 @@ pub struct IslandSettings {
 impl Default for IslandSettings {
     fn default() -> Self {
         Self {
+            edge: Edge::default(),
             place: Place::default(),
             dock: false,
             slide_away: true,
@@ -209,7 +211,9 @@ pub enum SettingsChange {
     Theme { id: Option<String>, auto: bool },
     /// Where the island sits.
     Place { place: Place },
-    /// Whether it docks at the top of the screen.
+    /// The screen edge, independent of horizontal alignment.
+    Edge { edge: Edge },
+    /// Whether it docks at the chosen edge.
     Dock { on: bool },
     /// Whether it slides away from windows.
     SlideAway { on: bool },
@@ -231,6 +235,7 @@ impl Settings {
         match change {
             SettingsChange::TakeOver { on } => self.taskbar.take_over = on,
             SettingsChange::Theme { id, auto } => self.theme = ThemeSettings { id, auto },
+            SettingsChange::Edge { edge } => self.island.edge = edge,
             SettingsChange::Place { place } => self.island.place = place,
             SettingsChange::Dock { on } => self.island.dock = on,
             SettingsChange::SlideAway { on } => self.island.slide_away = on,
@@ -412,6 +417,7 @@ mod tests {
         assert!(!Settings::default().island.dock);
         // Files from before the setting existed keep the island floating.
         let old = Settings::from_json(r#"{ "island": { "place": "left" } }"#).expect("old");
+        assert_eq!(old.island.edge, Edge::Top);
         assert!(!old.island.dock);
         let on = Settings::from_json(r#"{ "island": { "dock": true } }"#).expect("on");
         assert!(on.island.dock);
@@ -464,6 +470,7 @@ mod tests {
                 "taskbar": { "takeOver": true },
                 "theme": { "id": null, "auto": true },
                 "island": {
+                    "edge": "top",
                     "place": "center",
                     "dock": false,
                     "slideAway": true,
@@ -497,6 +504,7 @@ mod tests {
         for json in [
             r#"{ "type": "takeOver", "on": false }"#,
             r#"{ "type": "theme", "id": "winter", "auto": false }"#,
+            r#"{ "type": "edge", "edge": "bottom" }"#,
             r#"{ "type": "place", "place": "right" }"#,
             r#"{ "type": "dock", "on": true }"#,
             r#"{ "type": "slideAway", "on": false }"#,
@@ -508,12 +516,17 @@ mod tests {
         ] {
             settings.apply(change(json));
         }
+        assert_eq!(
+            Settings::from_json(&settings.to_json().unwrap()).unwrap(),
+            settings
+        );
         assert!(!settings.taskbar.take_over);
         assert_eq!(settings.theme.id.as_deref(), Some("winter"));
         assert!(!settings.theme.auto);
         assert_eq!(
             settings.island,
             IslandSettings {
+                edge: Edge::Bottom,
                 place: Place::Right,
                 dock: true,
                 slide_away: false,

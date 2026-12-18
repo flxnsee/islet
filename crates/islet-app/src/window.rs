@@ -4,16 +4,12 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context as _, anyhow};
-use islet_core::dock;
 use islet_core::fullscreen::Visibility;
-use islet_core::layout::{self, LogicalSize, Point, Rect, Size};
+use islet_core::layout::{self, Edge, LogicalSize, Point, Rect, Size};
 use islet_windows::display::DisplayChange;
 use islet_windows::region::OwnWindow;
 use tauri::utils::config::WindowConfig;
-use tauri::{
-    AppHandle, Manager as _, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow,
-    WebviewWindowBuilder,
-};
+use tauri::{AppHandle, Manager as _, Monitor, WebviewWindow, WebviewWindowBuilder};
 
 use crate::settings::Config;
 
@@ -22,22 +18,14 @@ use crate::settings::Config;
 /// the web view's files in its own folder.
 pub const ISLAND_LABEL: &str = "island";
 
-/// Gap between the top edge of the monitor and the island window, in
-/// logical pixels. The window touches the edge, so the sliver the island
-/// tucks away to can be reached by pushing the pointer up. The gap above
-/// the line is drawn in CSS instead.
-const TOP_MARGIN: f64 = 0.0;
-
-/// How far down the line reaches, in logical pixels: `.host` sits 10 px
-/// down and `.line` is 44 px tall in `style.css`. A window in front that
-/// reaches above this covers the island.
-const LINE_BOTTOM: f64 = 54.0;
+/// The host's 10 px inset and the line's 44 px height in style.css.
+const LINE_DEPTH: f64 = 54.0;
 
 /// Whether the island was shown through Tauri, so Tauri knows it is
 /// visible (see [`sync_shown`]).
 static SHOWN_BY_TAURI: AtomicBool = AtomicBool::new(false);
 
-/// Places the island at the top of the primary monitor, shows it, and
+/// Places the island on the primary monitor, shows it, and
 /// keeps it there when monitors, resolutions or DPI scales change. Hides it
 /// while a fullscreen app is in front of that monitor.
 ///
@@ -197,7 +185,7 @@ fn settle(app: &AppHandle) {
 }
 
 /// Sizes the island for the primary monitor's scale and puts it at its
-/// place along the top, in its strip if it docks, which this docks or
+/// place along the selected edge, in its strip if it docks, which this docks or
 /// gives back first. Does nothing if it is already there, so repeated
 /// display events cost nothing.
 ///
@@ -207,22 +195,32 @@ fn settle(app: &AppHandle) {
 fn place(window: &WebviewWindow) -> anyhow::Result<()> {
     let monitor = target_monitor(window)?;
     let scale = monitor.scale_factor();
-    let area = monitor_rect(&monitor);
-    let below = crate::dock::follow(window.app_handle(), own_window(window)?, area, scale);
+    let mut area = monitor_rect(&monitor);
+    let island = window.state::<Config>().settings().island;
+    let strip = crate::dock::follow(
+        window.app_handle(),
+        own_window(window)?,
+        area,
+        scale,
+        &island,
+    );
+    // Keep horizontal alignment relative to the monitor, even when a
+    // taskbar or another appbar changes the available vertical space.
+    if let Some(strip) = strip {
+        area.origin.y = strip.origin.y;
+        area.size.height = strip.size.height;
+    } else if island.edge == Edge::Bottom {
+        // Read again after releasing our own reservation.
+        let current = target_monitor(window)?;
+        let work = current.work_area();
+        area.origin.y = work.position.y;
+        area.size.height = work.size.height;
+    }
     let mut logical = island_size(window)?;
     logical.height = window
         .state::<crate::hit_area::LastHitArea>()
         .height(logical.height);
-    let frame = dock::lowered(
-        layout::island_frame(
-            area,
-            scale,
-            logical,
-            window.state::<Config>().settings().island.place,
-            TOP_MARGIN,
-        ),
-        below,
-    );
+    let frame = layout::island_frame(area, scale, logical, island.place, island.edge, 0.0);
 
     let size = window
         .outer_size()
@@ -253,17 +251,12 @@ fn place(window: &WebviewWindow) -> anyhow::Result<()> {
         height = frame.size.height,
         "placing island"
     );
-    window
-        .set_size(PhysicalSize::new(frame.size.width, frame.size.height))
-        .context("failed to resize the island window")?;
-    window
-        .set_position(PhysicalPosition::new(frame.origin.x, frame.origin.y))
-        .context("failed to move the island window")
+    own_window(window)?
+        .set_frame(frame)
+        .context("failed to place the island window")
 }
 
-/// The part of the screen the island's line can take up, in physical
-/// pixels: the window's columns, from the top of its monitor down to the
-/// bottom of the line.
+/// The part of the screen the line can take up, in physical pixels.
 fn zone(window: &WebviewWindow) -> anyhow::Result<Rect> {
     let monitor = target_monitor(window)?;
     let position = window
@@ -284,9 +277,9 @@ fn zone(window: &WebviewWindow) -> anyhow::Result<Rect> {
     };
     Ok(islet_core::cover::island_zone(
         frame,
-        monitor_rect(&monitor),
+        window.state::<Config>().settings().island.edge,
         monitor.scale_factor(),
-        LINE_BOTTOM,
+        LINE_DEPTH,
     ))
 }
 

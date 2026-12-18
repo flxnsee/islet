@@ -68,6 +68,18 @@ h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; }
 
 /* ---------- Place: a small picture of the screen ---------- */
 
+.placement { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.placement h2 { margin: 0; }
+#edge { display: flex; padding: 3px; border-radius: 12px; background: var(--surface-2); }
+#edge button { width: 72px; height: 26px; border-radius: 9px; color: var(--ink-soft); }
+#edge button:hover { color: var(--ink); }
+#edge button[aria-checked="true"] {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 1px 4px var(--shade);
+  font-weight: 600;
+}
+
 .screen {
   position: relative;
   height: 92px;
@@ -112,7 +124,13 @@ h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; }
 .screen[data-place="left"] .screen-island { left: 16.67%; }
 .screen[data-place="right"] .screen-island { left: 83.33%; }
 
-/* A docked island has a strip of its own along the top. */
+/* Leave room for the native taskbar when it stays visible. */
+.screen[data-edge="bottom"] { --bar: 13px; }
+.screen[data-edge="bottom"].is-taken-over { --bar: 0px; }
+.screen[data-edge="bottom"] .spot::before,
+.screen[data-edge="bottom"] .screen-island { top: auto; bottom: calc(9px + var(--bar)); }
+
+/* A docked island has a strip of its own. */
 .mini-dock {
   position: absolute;
   inset: 0 0 auto;
@@ -124,6 +142,8 @@ h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; }
   transition: transform var(--soft-ms) var(--soft);
 }
 
+.screen[data-edge="bottom"] .mini-dock { inset: auto 0 var(--bar); }
+.screen[data-edge="bottom"]:not(.is-docked) .mini-dock { transform: translateY(50px); }
 .screen.is-docked .mini-dock { transform: none; }
 
 /* The Windows taskbar slides out of the picture while Islet hides it. */

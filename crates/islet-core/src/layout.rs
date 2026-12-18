@@ -33,7 +33,30 @@ pub struct LogicalSize {
     pub height: f64,
 }
 
-/// Where along the top edge of the screen the island sits.
+/// The monitor edge the island stays attached to as its height changes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Edge {
+    #[default]
+    Top,
+    Bottom,
+}
+
+impl Edge {
+    /// Resize a rectangle in physical pixels, keeping the chosen edge fixed.
+    #[must_use]
+    pub fn anchored(self, mut rect: Rect, height: u32) -> Rect {
+        if self == Self::Bottom {
+            rect.origin.y = clamp_to_i32(
+                i64::from(rect.origin.y) + i64::from(rect.size.height) - i64::from(height),
+            );
+        }
+        rect.size.height = height;
+        rect
+    }
+}
+
+/// Horizontal alignment along the chosen edge.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Place {
@@ -44,8 +67,7 @@ pub enum Place {
 }
 
 /// Returns the physical-pixel frame for a window of `logical` size at
-/// `place` along the top of `monitor`, `top_margin` logical pixels below
-/// its top edge, for the monitor's `scale_factor`.
+/// `place` along the selected edge, inset by `margin` logical pixels.
 ///
 /// The logical size is the same on every monitor, so the island looks the
 /// same at 100%, 150% and 200% scaling and only its pixel count changes.
@@ -55,13 +77,16 @@ pub fn island_frame(
     scale_factor: f64,
     logical: LogicalSize,
     place: Place,
-    top_margin: f64,
+    edge: Edge,
+    margin: f64,
 ) -> Rect {
     let size = Size {
         width: to_physical(logical.width, scale_factor),
         height: to_physical(logical.height, scale_factor),
     };
-    let origin = top_edge(monitor, size, place, to_physical(top_margin, scale_factor));
+    let inset = to_physical(margin, scale_factor);
+    let band = edge.anchored(monitor, size.height.saturating_add(inset));
+    let origin = top_edge(band, size, place, if edge == Edge::Top { inset } else { 0 });
     Rect { origin, size }
 }
 
@@ -180,19 +205,40 @@ mod tests {
 
     #[test]
     fn frame_at_100_percent() {
-        let frame = island_frame(rect(0, 0, 1920, 1080), 1.0, ISLAND, Place::Center, 8.0);
+        let frame = island_frame(
+            rect(0, 0, 1920, 1080),
+            1.0,
+            ISLAND,
+            Place::Center,
+            Edge::Top,
+            8.0,
+        );
         assert_eq!(frame, rect(760, 8, 400, 160));
     }
 
     #[test]
     fn frame_at_125_percent() {
-        let frame = island_frame(rect(0, 0, 1920, 1080), 1.25, ISLAND, Place::Center, 8.0);
+        let frame = island_frame(
+            rect(0, 0, 1920, 1080),
+            1.25,
+            ISLAND,
+            Place::Center,
+            Edge::Top,
+            8.0,
+        );
         assert_eq!(frame, rect(710, 10, 500, 200));
     }
 
     #[test]
     fn frame_at_150_percent_on_secondary_monitor() {
-        let frame = island_frame(rect(1920, 0, 2560, 1440), 1.5, ISLAND, Place::Center, 8.0);
+        let frame = island_frame(
+            rect(1920, 0, 2560, 1440),
+            1.5,
+            ISLAND,
+            Place::Center,
+            Edge::Top,
+            8.0,
+        );
         assert_eq!(frame, rect(1920 + 980, 12, 600, 240));
     }
 
@@ -203,15 +249,50 @@ mod tests {
             2.0,
             ISLAND,
             Place::Center,
+            Edge::Top,
             8.0,
         );
         assert_eq!(frame, rect(-2320, -384, 800, 320));
     }
 
     #[test]
+    fn bottom_stays_fixed_across_resizes_on_a_negative_origin_monitor() {
+        let monitor = rect(-2560, -1440, 2560, 1440);
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
+            for place in [Place::Left, Place::Center, Place::Right] {
+                let compact = island_frame(monitor, scale, ISLAND, place, Edge::Bottom, 8.0);
+                let full = island_frame(
+                    monitor,
+                    scale,
+                    LogicalSize {
+                        height: 640.0,
+                        ..ISLAND
+                    },
+                    place,
+                    Edge::Bottom,
+                    8.0,
+                );
+                assert_eq!(Edge::Bottom.anchored(compact, full.size.height), full);
+                assert_eq!(
+                    i64::from(full.origin.y) + i64::from(full.size.height),
+                    -i64::from(to_physical(8.0, scale))
+                );
+                assert_eq!(full.origin.x, top_edge(monitor, full.size, place, 0).x);
+            }
+        }
+    }
+
+    #[test]
     fn frame_keeps_logical_size_on_every_scale() {
         for scale in [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0] {
-            let frame = island_frame(rect(0, 0, 7680, 4320), scale, ISLAND, Place::Center, 8.0);
+            let frame = island_frame(
+                rect(0, 0, 7680, 4320),
+                scale,
+                ISLAND,
+                Place::Center,
+                Edge::Top,
+                8.0,
+            );
             assert_eq!(f64::from(frame.size.width), ISLAND.width * scale);
             assert_eq!(f64::from(frame.size.height), ISLAND.height * scale);
         }

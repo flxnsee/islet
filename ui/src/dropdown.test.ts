@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { edgeShape } from "./hitArea";
 import type { Dropdown, DropdownOptions } from "./dropdown";
 
 /** As much of an element as the dropdown looks at. */
@@ -43,6 +44,7 @@ beforeEach(() => {
   vi.stubGlobal("HTMLElement", FakeElement);
   vi.stubGlobal("Node", FakeElement);
   vi.stubGlobal("document", {
+    documentElement: { dataset: {} },
     addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
   });
   vi.stubGlobal(
@@ -73,6 +75,28 @@ async function openedAt(shift: number): Promise<string | undefined> {
 }
 
 describe("Dropdown", () => {
+  it("reports a full panel before the compact surface grows", () => {
+    const panel = { x: 100, y: -518, width: 300, height: 578, radius: 20 };
+    const compact = edgeShape(panel, true, 112);
+    expect(compact.y).toBe(52);
+    expect(edgeShape({ ...panel, y: 10 }, true, 640)).toEqual(compact);
+    expect(edgeShape(panel, false, 640)).toEqual(panel);
+  });
+
+  it("opens upward at the same inset before and after the native window grows", async () => {
+    const { Dropdown } = await import("./dropdown");
+    document.documentElement.dataset.edge = "bottom";
+    for (const height of [112, 640]) {
+      vi.stubGlobal("innerHeight", height);
+      const line = new FakeElement({ offsetTop: height - 54, offsetHeight: 44, shift: 51 });
+      const el = new FakeElement({ offsetWidth: 240 });
+      new Dropdown(html(el), html(line), () => {}).open("launcher", html(line), "", () => {});
+      expect(el.style.top).toBe("auto");
+      expect(el.style.bottom).toBe("62px");
+      expect(el.style.transformOrigin).toContain("100%");
+    }
+  });
+
   it("opens below the line", async () => {
     expect(await openedAt(0)).toBe("62px");
   });

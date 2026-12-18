@@ -1,5 +1,5 @@
 //! Auto-hide: tells the UI when the window in front reaches under the
-//! island, so the line tucks away to a sliver at the top edge, and when it
+//! island, so the line tucks away to a sliver at the selected edge, and when it
 //! leaves. Other windows are never moved or resized.
 //!
 //! Changes reach the UI as the `island-covered` event. The UI also calls

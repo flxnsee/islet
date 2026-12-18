@@ -22,6 +22,7 @@ describe("applyChange", () => {
     const changes: SettingsChange[] = [
       { type: "takeOver", on: false },
       { type: "theme", id: "winter", auto: false },
+      { type: "edge", edge: "bottom" },
       { type: "place", place: "right" },
       { type: "dock", on: true },
       { type: "slideAway", on: false },
@@ -34,7 +35,7 @@ describe("applyChange", () => {
     expect(changed).toEqual({
       taskbar: { takeOver: false },
       theme: { id: "winter", auto: false },
-      island: { place: "right", dock: true, slideAway: false, hideInFullscreen: false },
+      island: { edge: "bottom", place: "right", dock: true, slideAway: false, hideInFullscreen: false },
       show: DEFAULT_SETTINGS.show,
       launcher: { shortcut: false },
       updates: { check: false },

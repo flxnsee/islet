@@ -8,6 +8,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Choose **Bottom** under **Screen edge** in Settings to open panels upward,
+  slide down when a window needs the space, or dock along the bottom.
 - Right-click a launcher app and choose **Hide apps** to hide several at
   once. Use **Hidden apps** to restore them, including their launcher pins.
 

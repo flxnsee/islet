@@ -3,8 +3,8 @@ import { listen } from "@tauri-apps/api/event";
 
 /**
  * Auto-hide. While the window in front reaches under the island, such as
- * a maximized browser with its tabs at the top edge, the line slides up
- * and leaves a sliver at the top of the screen. Pushing the pointer up
+ * a maximized browser with its tabs at the top edge, the line slides away
+ * and leaves a sliver at the chosen edge. Moving the pointer
  * onto the sliver brings it back, and it slides away again a moment after
  * the pointer leaves. Other windows are never moved.
  */
@@ -50,12 +50,12 @@ export function shouldTuck(covered: boolean, hovered: boolean, held: boolean): b
 
 /**
  * How tall the line's hit area is while a window covers the island. It
- * starts at the top edge, so the pointer can move from the sliver into the
- * line without leaving the island, and ends at the line's moving bottom
+ * starts at the selected edge, so the pointer can move from the sliver into the
+ * line without leaving the island, and ends at the line's moving inner
  * edge: just below the sliver when tucked, under the shadow when out.
  */
-export function coveredHitHeight(lineBottom: number, tucked: boolean, shadow: number): number {
-  return Math.max(0, lineBottom) + (tucked ? SLIVER_GRACE : shadow);
+export function coveredHitHeight(depth: number, tucked: boolean, shadow: number): number {
+  return Math.max(0, depth) + (tucked ? SLIVER_GRACE : shadow);
 }
 
 /** Calls `onChange` with whether the window in front covers the island. */
@@ -79,7 +79,7 @@ export async function watchCover(onChange: (covered: boolean) => void): Promise<
 }
 
 /**
- * Slides `host` up out of the way and back. `held` says whether something
+ * Slides `host` out of the way and back. `held` says whether something
  * open keeps the island out; call {@link Tuck.refresh} when that changes.
  * `onChange` runs whenever the line starts to slide, so the hit area can
  * follow it.

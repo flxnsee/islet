@@ -3,15 +3,15 @@
 //!
 //! The island window is registered as an appbar with `ABM_NEW` for the
 //! fullscreen notifications (see `fullscreen.rs`). Docking asks the shell
-//! where the strip can go with `ABM_QUERYPOS`, which moves it below any
+//! where the strip can go with `ABM_QUERYPOS`, which moves it inward past any
 //! other appbar at that edge, then reserves it with `ABM_SETPOS`. The
 //! shell takes the strip out of the monitor's work area and tells the
 //! other windows. A strip with no height reserves nothing, which is how
 //! it is given back while the window stays registered.
 
-use islet_core::layout::Rect;
+use islet_core::layout::{Edge, Rect};
 use windows::Win32::Foundation::{HWND, RECT};
-use windows::Win32::UI::Shell::{ABE_TOP, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS};
+use windows::Win32::UI::Shell::{ABE_BOTTOM, ABE_TOP, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS};
 use windows::Win32::UI::WindowsAndMessaging::IsWindow;
 
 use crate::fullscreen::{appbar_data, to_rect};
@@ -19,19 +19,25 @@ use crate::region::OwnWindow;
 use crate::tray_host::appbar_message;
 
 impl OwnWindow {
-    /// Where the shell would put `strip` along the top of its monitor: in
-    /// the same place, or lower if another appbar is docked at the top.
-    /// The strip keeps its height. Only other appbars count, so a strip
-    /// this window already holds does not push it down.
+    /// Ask the shell for the outer boundary, then restore the requested
+    /// thickness inward from that boundary, past any other appbars.
     #[must_use]
-    pub fn dock_place(self, strip: Rect) -> Rect {
+    pub fn dock_place(self, strip: Rect, edge: Edge) -> Rect {
         let mut data = appbar_data(self.0);
-        data.uEdge = ABE_TOP;
+        data.uEdge = match edge {
+            Edge::Top => ABE_TOP,
+            Edge::Bottom => ABE_BOTTOM,
+        };
         data.rc = to_win_rect(strip);
         appbar_message(ABM_QUERYPOS, &mut data);
+        // A taller existing taskbar can make the queried rectangle empty.
+        // In that case to_rect would lose the shell's bottom coordinate.
         let mut place = to_rect(data.rc);
-        place.size.height = strip.size.height;
-        place
+        if edge == Edge::Bottom {
+            place.origin.y = data.rc.bottom;
+            place.size.height = 0;
+        }
+        edge.anchored(place, strip.size.height)
     }
 
     /// Reserves `strip`, from [`Self::dock_place`], for the island. A
@@ -40,8 +46,8 @@ impl OwnWindow {
     /// Does nothing if the window is not a registered appbar, as when
     /// fullscreen apps are not followed.
     #[must_use]
-    pub fn reserve(self, strip: Rect) -> bool {
-        set_place(self.0, strip)
+    pub fn reserve(self, strip: Rect, edge: Edge) -> bool {
+        set_place(self.0, strip, edge)
     }
 
     /// The window's handle as a number, to record which window holds the
@@ -53,20 +59,23 @@ impl OwnWindow {
 }
 
 /// Gives back the strip `window`, the [`OwnWindow::id`] of the island,
-/// holds, by reserving `none`, a strip with no height on its monitor.
+/// holds, by reserving a strip with no height on its monitor.
 ///
 /// Unlike [`OwnWindow::reserve`] this needs no live window, so it can run
 /// from any thread, also while Islet exits or panics. The shell ignores a
 /// window it no longer knows.
-pub fn give_back(window: i64, none: Rect) {
+pub fn give_back(window: i64, strip: Rect, edge: Edge) {
     if let Ok(raw) = isize::try_from(window) {
-        set_place(HWND(raw as *mut _), none);
+        set_place(HWND(raw as *mut _), edge.anchored(strip, 0), edge);
     }
 }
 
-fn set_place(hwnd: HWND, strip: Rect) -> bool {
+fn set_place(hwnd: HWND, strip: Rect, edge: Edge) -> bool {
     let mut data = appbar_data(hwnd);
-    data.uEdge = ABE_TOP;
+    data.uEdge = match edge {
+        Edge::Top => ABE_TOP,
+        Edge::Bottom => ABE_BOTTOM,
+    };
     data.rc = to_win_rect(strip);
     appbar_message(ABM_SETPOS, &mut data) != 0
 }

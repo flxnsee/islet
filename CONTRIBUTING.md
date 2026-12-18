@@ -68,6 +68,7 @@ the native taskbar back. Set `RUST_LOG=debug` for more detailed logs.
 - **UI only:** `npm run dev` serves the UI at <http://localhost:1420>. Open it
   in any browser to see and click the island. Changes reload instantly. Add
   `?demo` to the URL for stand-in apps and a fake media session, then press
+  `e` to switch edges, `t` to simulate a covering window, or
   `c`, `f`, `l` or `k` to try the battery popups. The other keys are in
   [docs/architecture.md](docs/architecture.md#the-ui).
 - **Core logic:** `cargo test -p islet-core` builds and tests the
