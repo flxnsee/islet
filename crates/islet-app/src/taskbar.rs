@@ -46,6 +46,8 @@ struct Control {
     /// The `taskbar.takeOver` setting.
     take_over: bool,
     active: Option<Takeover>,
+    /// The installer may still fail to start. A real exit always wins.
+    paused: bool,
     /// Set once Islet is on its way out, so a takeover that was still
     /// starting does not begin after the taskbar was put back.
     ended: bool,
@@ -55,6 +57,7 @@ static CONTROL: Mutex<Control> = Mutex::new(Control {
     store: None,
     take_over: false,
     active: None,
+    paused: false,
     ended: false,
 });
 
@@ -125,13 +128,26 @@ pub fn end() {
     end_with(&mut lock());
 }
 
+/// Give the taskbar back while Windows starts the installer.
+pub fn pause() {
+    let mut control = lock();
+    control.paused = true;
+    release(&mut control);
+}
+
+/// Follow the latest setting again if the installer could not start.
+pub fn resume(app: &AppHandle) {
+    lock().paused = false;
+    refresh(app);
+}
+
 fn lock() -> std::sync::MutexGuard<'static, Control> {
     CONTROL.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Makes the startup decision, unless a takeover is already in progress.
 fn begin(control: &mut Control) {
-    if control.active.is_some() || control.ended {
+    if control.active.is_some() || control.ended || control.paused {
         return;
     }
     let Some(store) = control.store.clone() else {
@@ -351,6 +367,7 @@ mod tests {
             store: None,
             take_over: false,
             active: None,
+            paused: false,
             ended: false,
         });
         let setting = AtomicBool::new(true);

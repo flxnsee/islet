@@ -14,6 +14,15 @@ use crate::settings::Config;
 /// What the icon is known as.
 const ICON_ID: &str = "islet";
 
+/// Hide the icon without destroying it in case the installer fails to start.
+pub fn hide(app: &AppHandle) {
+    if let Some(icon) = app.tray_by_id(ICON_ID)
+        && let Err(err) = icon.set_visible(false)
+    {
+        tracing::warn!(error = %err, "failed to hide the tray icon");
+    }
+}
+
 /// Shows or hides the icon, as the settings say. May be called from any
 /// thread.
 pub fn refresh(app: &AppHandle) {

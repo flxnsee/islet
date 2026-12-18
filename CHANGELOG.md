@@ -8,6 +8,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- If Windows cannot start the update installer, the island stays open
+  and offers a retry. Asking for the update from two windows at once
+  starts just one download.
 - Stalled update downloads time out so you can try again.
 - Restarting the tray clears old icons and ignores clicks from the previous tray.
 - Volume and brightness reflect the latest reading after the sliders settle.

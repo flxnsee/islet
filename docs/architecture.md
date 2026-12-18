@@ -784,9 +784,12 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
    it sooner, the notice waits for the next free slot. The clock and
    settings keep offering the update after the notice closes. Clicking
    **Download** in a portable copy opens the release page. In an installed
-   copy, clicking **Update now** starts the download. Islet verifies the
-   signature, restores the taskbar, removes its tray icons and quits
-   for `msiexec /passive`. Windows
+   copy, clicking **Update now** claims the download under the same lock
+   that guards the update state, so the two windows cannot start it twice.
+   Islet verifies the signature, returns the taskbar and docked strip,
+   and suspends its tray icons. The updater exits the process only after
+   Windows starts `msiexec /passive`. If launch fails, the windows stay
+   open, Islet reapplies the desktop settings and offers a retry. Windows
    asks for an administrator, the installer shows its progress, and its
    `AUTOLAUNCHAPP` step starts the new Islet.
 5. If the user turns down the administrator prompt, nothing is installed
