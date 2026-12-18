@@ -42,22 +42,33 @@ pub fn state() -> QuickState {
     }
 }
 
-fn find_radio(kind: RadioKind) -> windows::core::Result<Option<Radio>> {
+fn radios(kind: RadioKind) -> windows::core::Result<Vec<Radio>> {
     let wanted = match kind {
         RadioKind::Wifi => NativeKind::WiFi,
         RadioKind::Bluetooth => NativeKind::Bluetooth,
     };
+    let mut matching = Vec::new();
     for radio in Radio::GetRadiosAsync()?.join()? {
         if radio.Kind()? == wanted {
-            return Ok(Some(radio));
+            matching.push(radio);
         }
     }
-    Ok(None)
+    Ok(matching)
 }
 
 fn radio_on(kind: RadioKind) -> Option<bool> {
-    match find_radio(kind).and_then(|radio| radio.map(|radio| radio.State()).transpose()) {
-        Ok(state) => state.map(|state| state == RadioState::On),
+    match radios(kind).and_then(|devices| {
+        if devices.is_empty() {
+            return Ok(None);
+        }
+        for device in devices {
+            if device.State()? == RadioState::On {
+                return Ok(Some(true));
+            }
+        }
+        Ok(Some(false))
+    }) {
+        Ok(on) => on,
         Err(err) => {
             tracing::debug!(error = %err, ?kind, "failed to read a radio");
             None
@@ -65,25 +76,34 @@ fn radio_on(kind: RadioKind) -> Option<bool> {
     }
 }
 
-/// Turns a radio on or off.
+/// Switches all available adapters of the requested kind.
 ///
 /// # Errors
 ///
 /// Returns an error if there is no such radio or it does not switch.
 pub fn set_radio(kind: RadioKind, on: bool) -> Result<(), QuickError> {
-    let radio = find_radio(kind)
-        .map_err(QuickError::Radio)?
-        .ok_or(QuickError::Missing)?;
-    let state = if on { RadioState::On } else { RadioState::Off };
-    let access = radio
-        .SetStateAsync(state)
-        .and_then(|switching| switching.join())
-        .map_err(QuickError::Radio)?;
-    if access == RadioAccessStatus::Allowed {
-        Ok(())
-    } else {
-        Err(QuickError::Refused)
+    let devices = radios(kind).map_err(QuickError::Radio)?;
+    if devices.is_empty() {
+        return Err(QuickError::Missing);
     }
+    let state = if on { RadioState::On } else { RadioState::Off };
+    let mut failure = None;
+    for device in devices {
+        match device.State().map_err(QuickError::Radio)? {
+            RadioState::Disabled | RadioState::Unknown => continue,
+            current if current == state => continue,
+            _ => {}
+        }
+        match device
+            .SetStateAsync(state)
+            .and_then(|operation| operation.join())
+        {
+            Ok(RadioAccessStatus::Allowed) => {}
+            Ok(_) => failure = Some(QuickError::Refused),
+            Err(err) => failure = Some(QuickError::Radio(err)),
+        }
+    }
+    failure.map_or(Ok(()), Err)
 }
 
 /// The built-in display's driver, closed when dropped.

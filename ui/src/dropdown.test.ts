@@ -156,3 +156,19 @@ describe("a dropdown that opens once the pointer is elsewhere", () => {
     expect(dropdown.key).toBe("app:mail");
   });
 });
+
+it("invalidates deferred menus on a new request, open or dismissal", async () => {
+  const { Dropdown } = await import("./dropdown");
+  const el = html(new FakeElement());
+  const dropdown = new Dropdown(el, el, () => {});
+  const files = dropdown.deferOpen();
+  const languages = dropdown.deferOpen();
+  expect(files()).toBe(false);
+  expect(languages()).toBe(true);
+  dropdown.open("clock", el, "", () => {});
+  expect(languages()).toBe(false);
+  dropdown.close();
+  const next = dropdown.deferOpen();
+  dropdown.close();
+  expect(next()).toBe(false);
+});

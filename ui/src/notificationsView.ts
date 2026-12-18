@@ -36,6 +36,8 @@ export class NotificationsView {
   /** Only the latest reading counts. */
   private reading = 0;
   private newest: number | null = null;
+  private missing = false;
+  private readFailed = false;
 
   /**
    * @param opener the bell button.
@@ -68,6 +70,7 @@ export class NotificationsView {
   /** Keep the dot until a panel actually displays this notification. */
   markNew(id: number): void {
     this.newest = id;
+    this.missing = false;
     this.setNew(true);
     if (this.showing) this.read(false);
   }
@@ -105,6 +108,7 @@ export class NotificationsView {
     this.showing = false;
     this.reading++;
     this.payload = null;
+    this.readFailed = false;
     this.list = null;
     clearTimeout(this.timer);
   }
@@ -117,15 +121,26 @@ export class NotificationsView {
       .notifications(ask)
       .then((payload) => {
         if (reading === this.reading) {
+          this.readFailed = false;
           this.payload = payload;
           this.refresh();
-          if (payload.access === "allowed" && payload.list.some((note) => note.id === this.newest)) {
-            this.newest = null;
-            this.setNew(false);
+          if (this.newest !== null && payload.access === "allowed") {
+            // A partial list may lag the banner. Confirm absence on the next poll.
+            if (payload.list.length === 0 || this.missing || payload.list.some((n) => n.id === this.newest)) {
+              this.newest = null;
+              this.setNew(false);
+            } else {
+              this.missing = true;
+            }
           }
         }
       })
-      .catch(logFailure("notifications_state"))
+      .catch((err: unknown) => {
+        if (reading !== this.reading) return;
+        this.readFailed = true;
+        this.refresh();
+        logFailure("notifications_state")(err);
+      })
       .finally(() => {
         if (this.showing && reading === this.reading) {
           this.timer = setTimeout(() => this.read(false), READ_INTERVAL);
@@ -135,7 +150,7 @@ export class NotificationsView {
 
   /** Describes what {@link fill} would show. */
   private signature(): string {
-    return JSON.stringify(this.payload);
+    return JSON.stringify([this.payload, this.readFailed]);
   }
 
   /** Fills the panel. A redraw keeps the list where it was scrolled to. */
@@ -145,14 +160,17 @@ export class NotificationsView {
     const head = element("div", "cap-row notes-head", el);
     element("span", "", head).textContent = "Notifications";
     const payload = this.payload;
-    if (payload === null) {
-      return;
-    }
     const action = (text: string, onClick: () => void): void => {
       const entry = button("", head);
       entry.textContent = text;
       entry.addEventListener("click", onClick);
     };
+    if (this.readFailed) {
+      action("Retry", () => this.read(false));
+      element("div", "empty", el).textContent = "Could not read notifications";
+      return;
+    }
+    if (payload === null) return;
     if (payload.access === "unasked") {
       action("Show them here", () => this.read(true));
       return;

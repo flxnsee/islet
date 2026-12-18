@@ -85,6 +85,17 @@ impl Updates {
 }
 
 impl Inner {
+    /// Claim the download before releasing the lock to the other window.
+    fn begin_download(&mut self, version: &str) -> Option<UpdatePayload> {
+        if self.state.busy() {
+            return None;
+        }
+        self.set(UpdateState::Downloading {
+            version: version.to_owned(),
+            percent: None,
+        })
+    }
+
     /// Record the result only if no newer check or download took over.
     fn finish_check(
         &mut self,
@@ -239,19 +250,21 @@ fn check_tag(current: &Version, tag: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The updater, set to put the taskbar back before the installer starts.
+/// Windows can still refuse to launch the installer after this callback.
+/// Keep the windows and their resources alive so they can show the error.
 fn updater(app: &AppHandle) -> Result<Updater, String> {
     let handle = app.clone();
     app.updater_builder()
         .timeout(CHECK_TIMEOUT)
         .configure_client(|client| client.read_timeout(READ_TIMEOUT))
         .on_before_exit(move || {
-            // Islet quits for the installer without a `RunEvent::Exit`, so
-            // undo what it changed in Windows here, as on any way out.
-            tracing::info!("quitting for the installer");
-            crate::taskbar::end();
+            // Success exits without RunEvent::Exit. Return both shell
+            // reservations while the tray host still forwards messages.
+            tracing::info!("starting the installer");
+            crate::taskbar::pause();
+            crate::dock::pause();
             crate::tray_icons::end(&handle);
-            handle.cleanup_before_exit();
+            crate::tray::hide(&handle);
         })
         .build()
         .map_err(|err| err.to_string())
@@ -262,35 +275,34 @@ fn updater(app: &AppHandle) -> Result<Updater, String> {
 /// opens the release page instead.
 async fn install(app: &AppHandle) -> Result<(), String> {
     let updates = app.state::<Updates>();
-    let found = {
-        let inner = updates.lock();
-        if inner.state.busy() {
-            return Ok(());
-        }
-        inner.found.clone()
-    };
-    let update = match found {
-        Some(update) => update,
-        None => {
-            check(app, true).await;
-            let found = updates.lock().found.clone();
-            found.ok_or_else(|| "no newer version to install".to_owned())?
-        }
-    };
-
-    let version = update.version.clone();
-    if crate::folders::portable().is_some() {
-        tracing::info!(version, "portable: opening the release page of the update");
-        return crate::whats_new::open_release_notes(&version);
+    if updates.lock().found.is_none() {
+        check(app, true).await;
     }
+    let (update, payload) = {
+        let mut inner = updates.lock();
+        let Some(update) = inner.found.clone() else {
+            // A check already reported the error or that we're up to date.
+            return Ok(());
+        };
+        if crate::folders::portable().is_some() {
+            if inner.state.busy() {
+                return Ok(());
+            }
+            drop(inner);
+            tracing::info!(
+                version = update.version,
+                "portable: opening the release page of the update"
+            );
+            return crate::whats_new::open_release_notes(&update.version);
+        }
+        let Some(payload) = inner.begin_download(&update.version) else {
+            return Ok(());
+        };
+        (update, payload)
+    };
+    emit(app, Some(payload));
+    let version = update.version.clone();
     tracing::info!(version, "downloading the update");
-    set(
-        app,
-        UpdateState::Downloading {
-            version: version.clone(),
-            percent: None,
-        },
-    );
     let mut done = 0_u64;
     let bytes = update
         .download(
@@ -327,7 +339,13 @@ async fn install(app: &AppHandle) -> Result<(), String> {
         },
     );
     // Only returns if the installer did not start: otherwise Islet quits.
-    update.install(bytes).map_err(|err| fail(err.to_string()))
+    update.install(bytes).map_err(|err| {
+        crate::taskbar::resume(app);
+        crate::dock::resume(app);
+        crate::tray_icons::refresh(app);
+        crate::tray::refresh(app);
+        fail(err.to_string())
+    })
 }
 
 /// Returns where Islet stands with updates.
@@ -351,6 +369,35 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_one_window_can_start_a_download_and_failure_allows_retry() {
+        let updates = Updates::default();
+        let version = "0.6.0";
+        updates.lock().set(UpdateState::Available {
+            version: version.into(),
+        });
+        let start = std::sync::Barrier::new(2);
+        let claim = || {
+            start.wait();
+            updates.lock().begin_download(version).is_some()
+        };
+        thread::scope(|scope| {
+            let other = scope.spawn(claim);
+            assert_ne!(claim(), other.join().expect("second window"));
+        });
+        let mut inner = updates.lock();
+        assert_eq!(inner.revision, 2);
+        inner.set(UpdateState::Installing {
+            version: version.into(),
+        });
+        assert!(inner.begin_download(version).is_none());
+        inner.set(UpdateState::Failed {
+            version: Some(version.into()),
+            error: "installer did not start".into(),
+        });
+        assert!(inner.begin_download(version).is_some());
+    }
 
     #[test]
     fn background_results_cannot_replace_a_manual_check_or_download() {

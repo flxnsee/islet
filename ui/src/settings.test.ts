@@ -85,15 +85,31 @@ describe("SettingsModel", () => {
   it("waits for the last change before it listens again", async () => {
     const first = model.change({ type: "takeOver", on: false });
     const second = model.change({ type: "takeOver", on: true });
+    expect(done).toHaveLength(1);
     model.receive({ revision: 1, settings: off });
     expect(model.current).toEqual(DEFAULT_SETTINGS);
     done[0]?.resolve();
     await first;
+    expect(done).toHaveLength(2);
     expect(model.current).toEqual(DEFAULT_SETTINGS);
     model.receive({ revision: 2, settings: DEFAULT_SETTINGS });
     done[1]?.resolve();
     await second;
     expect(model.current).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it("continues the queue when an earlier save fails", async () => {
+    const first = model.change({ type: "place", place: "left" });
+    const last = model.change({ type: "place", place: "right" });
+    expect(done).toHaveLength(1);
+    done[0].reject(new Error("busy"));
+    await first;
+    expect(model.current.island.place).toBe("right");
+    expect(done).toHaveLength(2);
+    model.receive({ revision: 1, settings: model.current });
+    done[1].resolve();
+    await last;
+    expect(model.current.island.place).toBe("right");
   });
 
   it("goes back when a change fails", async () => {

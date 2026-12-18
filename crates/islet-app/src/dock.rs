@@ -52,6 +52,8 @@ struct Control {
     window: Option<i64>,
     /// The strip the island holds.
     held: Option<Rect>,
+    /// No strip while Windows starts the installer.
+    paused: bool,
     /// Set once Islet is on its way out, so nothing docks again.
     ended: bool,
 }
@@ -60,6 +62,7 @@ static CONTROL: Mutex<Control> = Mutex::new(Control {
     store: None,
     window: None,
     held: None,
+    paused: false,
     ended: false,
 });
 
@@ -129,7 +132,7 @@ pub fn follow(app: &AppHandle, own: OwnWindow, monitor: Rect, scale: f64) -> u32
 fn place_strip(wanted: bool, own: OwnWindow, monitor: Rect, scale: f64) -> u32 {
     let (held, store) = {
         let control = lock();
-        if control.ended || control.window.is_none() {
+        if control.ended || control.paused || control.window.is_none() {
             return 0;
         }
         (control.held, control.store.clone())
@@ -167,8 +170,8 @@ fn place_strip(wanted: bool, own: OwnWindow, monitor: Rect, scale: f64) -> u32 {
         let mut control = lock();
         control.held = Some(place);
         DOCKED.store(true, Ordering::Relaxed);
-        if control.ended {
-            // Islet began to exit meanwhile, on another thread.
+        if control.ended || control.paused {
+            // Islet began to exit or update meanwhile, on another thread.
             release(control);
         }
     }
@@ -194,6 +197,18 @@ pub fn registered_again(app: &AppHandle, window: i64) {
 /// Gives the strip back for good. Safe to call more than once.
 pub fn end() {
     end_with(lock());
+}
+
+/// Give back the strip until the installer takes over or fails to start.
+pub fn pause() {
+    let mut control = lock();
+    control.paused = true;
+    release(control);
+}
+
+pub fn resume(app: &AppHandle) {
+    lock().paused = false;
+    crate::window::schedule_place(app);
 }
 
 fn end_with(mut control: MutexGuard<'_, Control>) {

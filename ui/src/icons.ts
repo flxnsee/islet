@@ -38,8 +38,6 @@ const PATHS = {
   chevronLeft: '<path d="M14.5 7l-5 5 5 5"/>',
   chevronRight: '<path d="M9.5 7l5 5-5 5"/>',
   bluetooth: '<path d="M7 7.5l10 9-5 4v-17l5 4-10 9"/>',
-  plane:
-    '<path d="M12 3.5c1 0 1.5 1 1.5 2.5v4l7 4v2l-7-2v4l2 1.5v1.5l-3.5-1-3.5 1v-1.5l2-1.5v-4l-7 2v-2l7-4V6c0-1.5.5-2.5 1.5-2.5z"/>',
   lock: '<rect x="5.5" y="11" width="13" height="9" rx="2.5"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
   moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
   restart: '<path d="M18.5 8.5A7.5 7.5 0 1 0 19.5 13M19 4.5V9h-4.5"/>',

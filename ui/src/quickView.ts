@@ -9,7 +9,7 @@ import {
   type TileLook,
   batteryTile,
   canJoin,
-  isAirplane,
+  wirelessOff,
   litRadios,
   networkDetail,
   radiosToRestore,
@@ -60,14 +60,14 @@ interface Tile {
 interface Pieces {
   wifi: Tile | null;
   bluetooth: Tile | null;
-  airplane: Tile | null;
+  wireless: Tile | null;
   battery: Tile | null;
   sound: Slide | null;
   brightness: Slide | null;
 }
 
 /**
- * Quick settings under the status marks: Wi-Fi, Bluetooth, airplane mode
+ * Quick settings under the status marks: Wi-Fi, Bluetooth, the combined switch
  * and the battery as tiles, the sound and the screen's brightness as
  * sliders, and the Wi-Fi networks in range.
  *
@@ -82,11 +82,13 @@ export class QuickView {
   private battery: BatteryReading | null = null;
   private quick: QuickState = NO_QUICK;
   private pieces: Pieces | null = null;
-  /** The radios airplane mode turned off. */
+  /** The radios the combined switch turned off. */
   private before: RadioKind[] = [];
   private networks: WifiNetwork[] | null = null;
   private networksFailed = false;
   private joining: string | null = null;
+  private scan = 0;
+  private stateRequest = 0;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private anchor: HTMLElement;
   private readonly volume: LatestOnly<number>;
@@ -153,9 +155,11 @@ export class QuickView {
   }
 
   private load(): void {
+    const request = ++this.stateRequest;
     this.calls
       .quickState()
       .then((quick) => {
+        if (request !== this.stateRequest) return;
         this.quick = quick;
         this.update();
       })
@@ -190,7 +194,7 @@ export class QuickView {
     const pieces: Pieces = {
       wifi: null,
       bluetooth: null,
-      airplane: null,
+      wireless: null,
       battery: null,
       sound: null,
       brightness: null,
@@ -213,8 +217,9 @@ export class QuickView {
         this.setRadio("bluetooth", this.quick.bluetooth !== true),
       );
     }
-    if (wifi !== null || bluetooth !== null) {
-      pieces.airplane = this.tile(tiles, "apricot", () => this.toggleAirplane());
+    if (wifi !== null && bluetooth !== null) {
+      pieces.wireless = this.tile(tiles, "apricot", () => this.toggleWireless());
+      pieces.wireless.root.classList.add("wireless");
     }
     if (this.battery !== null) {
       pieces.battery = this.tile(tiles, "mint", () => this.tool("powerSettings"));
@@ -276,9 +281,12 @@ export class QuickView {
       const on = this.quick.bluetooth === true;
       drawTile(pieces.bluetooth, { title: "Bluetooth", detail: on ? "On" : "Off", on }, icon("bluetooth"));
     }
-    if (pieces.airplane !== null) {
-      const on = isAirplane(this.quick);
-      drawTile(pieces.airplane, { title: "Airplane mode", detail: on ? "On" : "Off", on }, icon("plane"));
+    if (pieces.wireless !== null) {
+      const active = litRadios(this.quick);
+      const detail = active.length === 1
+        ? (active[0] === "wifi" ? "Wi-Fi only" : "Bluetooth only")
+        : (active.length === 2 ? "Both on" : "Both off");
+      drawTile(pieces.wireless, { title: "Wi-Fi + Bluetooth", detail, on: active.length > 0 }, icon("sliders"));
     }
     if (pieces.battery !== null && this.battery !== null) {
       const low = !this.battery.pluggedIn && this.battery.percent <= LOW_PERCENT;
@@ -354,8 +362,8 @@ export class QuickView {
     this.setRadios([kind], on);
   }
 
-  private toggleAirplane(): void {
-    if (isAirplane(this.quick)) {
+  private toggleWireless(): void {
+    if (wirelessOff(this.quick)) {
       this.setRadios(radiosToRestore(this.quick, this.before), true);
     } else {
       this.before = litRadios(this.quick);
@@ -365,6 +373,7 @@ export class QuickView {
 
   /** Shows the radios switched right away, then what really came of it. */
   private setRadios(kinds: RadioKind[], on: boolean): void {
+    ++this.stateRequest;
     for (const kind of kinds) {
       this.quick = { ...this.quick, [kind]: on };
     }
@@ -382,14 +391,18 @@ export class QuickView {
     this.networks = null;
     this.networksFailed = false;
     this.joining = null;
-    this.dropdown.open(NETWORKS, this.anchor, this.networksSignature(), (el) =>
-      this.fillNetworks(el),
-    );
+    this.dropdown.open(NETWORKS, this.anchor, this.networksSignature(), (el) => this.fillNetworks(el), {
+      onClose: () => {
+        ++this.scan;
+        clearTimeout(this.searchTimer);
+      },
+    });
     this.listNetworks(true);
   }
 
   /** Lists the networks in range; with `again`, also once the search is done. */
   private listNetworks(again: boolean): void {
+    const scan = ++this.scan;
     clearTimeout(this.searchTimer);
     if (again) {
       this.searchTimer = setTimeout(() => this.listNetworks(false), SEARCH_DURATION);
@@ -400,14 +413,17 @@ export class QuickView {
     this.calls
       .wifiNetworks()
       .then((networks) => {
+        if (scan !== this.scan) return;
         this.networks = networks;
         this.networksFailed = false;
       })
       .catch((err: unknown) => {
+        if (scan !== this.scan) return;
         this.networksFailed = true;
         logFailure("wifi_networks")(err);
       })
       .finally(() => {
+        if (scan !== this.scan) return;
         if (!again) {
           this.joining = null;
         }
@@ -462,12 +478,16 @@ export class QuickView {
       this.tool("wifiSettings");
       return;
     }
+    clearTimeout(this.searchTimer);
+    const scan = ++this.scan;
     this.joining = network.name;
     this.refreshNetworks();
     this.calls
       .wifiConnect(network.name)
       .catch(logFailure("wifi_connect"))
-      .finally(() => this.listNetworks(true));
+      .finally(() => {
+        if (scan === this.scan) this.listNetworks(true);
+      });
   }
 }
 

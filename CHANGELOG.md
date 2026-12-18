@@ -8,6 +8,20 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The combined Wi-Fi and Bluetooth switch now names the radios it controls
+  and handles multiple adapters. Newer network scans take precedence.
+- Rapid settings changes are saved in the order you made them.
+- The notification dot clears after external dismissals. Failed reads
+  offer a retry and leave the dot intact.
+- Delayed app menus and keyboard layout lists no longer replace a newer
+  panel. Hiding the language button closes its list.
+- Retry a failed app lookup or launch without losing the search. Escape
+  also closes the launcher after tabbing away from the search field.
+- Use the wheel or arrows to reach apps that do not fit. The row scrolls
+  to the active app when switching windows.
+- If Windows cannot start the update installer, the island stays open
+  and offers a retry. Asking for the update from two windows at once
+  starts just one download.
 - Stalled update downloads time out so you can try again.
 - Restarting the tray clears old icons and ignores clicks from the previous tray.
 - Volume and brightness reflect the latest reading after the sliders settle.

@@ -13,8 +13,12 @@
         <canvas id="particles" class="particles" aria-hidden="true"></canvas>
         <button id="start" class="start" type="button"></button>
         <span class="sep start-sep" aria-hidden="true"></span>
-        <div id="apps" class="row" role="group" aria-label="Apps">
-          <span class="glide" data-static aria-hidden="true"></span>
+        <div class="app-strip" role="group" aria-label="Apps">
+          <button class="page-apps" type="button" aria-label="Previous apps" hidden></button>
+          <div id="apps" class="row">
+            <span class="glide" data-static aria-hidden="true"></span>
+          </div>
+          <button class="page-apps" type="button" aria-label="Next apps" hidden></button>
         </div>
         <span id="status-sep" class="sep" aria-hidden="true"></span>
         <div id="media" class="slot"></div>

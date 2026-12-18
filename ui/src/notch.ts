@@ -23,6 +23,10 @@ export function updateNotches(line: HTMLElement): void {
   const layers: string[] = [];
   for (const sep of line.querySelectorAll<HTMLElement>(".sep")) {
     const rect = sep.getBoundingClientRect();
+    if (sep.parentElement?.classList.contains("row")) {
+      const clip = sep.parentElement.getBoundingClientRect();
+      if (rect.left < clip.left || rect.right > clip.right) continue;
+    }
     const width = rect.width * scale;
     if (width < 0.5) {
       continue;

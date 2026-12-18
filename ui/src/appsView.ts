@@ -122,8 +122,6 @@ export class AppsView {
   private hoverTimer: ReturnType<typeof setTimeout> | undefined;
   /** The recent files of the app whose menu is open. */
   private recent: RecentFile[] = [];
-  /** The app whose menu is about to open. */
-  private menuFor: string | null = null;
   /** When the previews last opened, for fading their thumbnails in. */
   private previewsAt = 0;
 
@@ -322,18 +320,12 @@ export class AppsView {
       this.options.dropdown.close();
       return;
     }
-    if (this.menuFor === id) {
-      return;
-    }
     // The recent files go above the actions, so they are there before the
     // menu opens instead of pushing the actions away from the pointer.
-    this.menuFor = id;
+    const current = this.options.dropdown.deferOpen();
     const open = (recent: RecentFile[]): void => {
-      if (this.menuFor !== id) {
-        return;
-      }
-      this.menuFor = null;
       clearTimeout(timer);
+      if (!current() || !anchor.isConnected) return;
       const item = findItem(this.items, id);
       if (item !== undefined) {
         this.recent = recent;

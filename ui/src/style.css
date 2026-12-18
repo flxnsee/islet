@@ -181,6 +181,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   background: radial-gradient(circle, currentColor 0.95px, transparent 1.4px) center top / 2px 5px repeat-y;
 }
 
+.app-strip:has(.is-empty) + .sep,
 .row.is-empty + .sep { display: none; }
 
 /* ---------- Start ---------- */
@@ -207,9 +208,50 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .start:hover .i { transform: scale(1.08); }
 .start.open .i { transform: rotate(45deg) scale(0.92); }
 .start:active .i { transform: scale(0.86); transition-duration: 0.12s; }
+.start-sep:has(+ .app-strip .is-empty),
 .start-sep:has(+ .row.is-empty) { display: none; }
 
 /* ---------- Apps ---------- */
+
+.app-strip {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  flex-shrink: 1000;
+}
+/* Reserve room for navigation during live activities. Truncate popup text
+   only after the app strip has given up its extra room. */
+.app-strip:has(.app) { min-width: 36px; }
+.app-strip:has(.app ~ .app) { min-width: 74px; }
+.app-strip:has(.app ~ .sep ~ .app) { min-width: 90px; }
+.app-strip:has(.app ~ .app ~ .app) { min-width: 118px; }
+.line:has(.app-strip) #popup { flex-shrink: 1; min-width: 0; }
+#popup .seg, #popup .cap, #popup .pop-face { min-width: 0; }
+#popup .cap { flex-shrink: 1; grid-template-columns: minmax(0, 1fr); }
+#popup .pop-face b, #popup .pop-face span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#popup .pop-face.peek b { flex-shrink: 1; }
+
+.app-strip .row {
+  overflow: auto hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.page-apps:not([hidden]) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 32px;
+  border-radius: 10px;
+}
+.page-apps:hover { background: var(--surface-2); }
+.page-apps:disabled { opacity: 0.35; }
+.page-apps .i { width: 16px; height: 16px; }
 
 .row {
   position: relative;
@@ -1028,6 +1070,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .toggle .text { flex: 1; min-width: 0; font-size: 11px; }
 .toggle .text > * { display: block; overflow: hidden; text-overflow: ellipsis; }
 .toggle b { font-size: 12.5px; font-weight: 600; }
+.toggle.wireless b { font-size: 11px; }
 .toggle .more { display: grid; place-items: center; width: 26px; height: 26px; margin-right: -5px; border-radius: 50%; }
 .toggle .more:hover { background: color-mix(in oklab, currentColor 12%, transparent); }
 .toggle .more .i { width: 14px; height: 14px; }
@@ -1239,6 +1282,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .results .li.is-selected { background: var(--surface-2); }
 .results .li.is-selected .t { font-weight: 600; }
 .results .empty { padding: 10px; color: var(--ink-2); white-space: normal; }
+.results .retry { text-decoration: underline; color: var(--ink); }
+.launch-error { padding: 4px 10px; white-space: normal; overflow-wrap: anywhere; }
 .results .li .x { margin-left: auto; }
 .results .li.is-selected .x { opacity: 1; }
 /* The heads over the most used apps and over all the others. */

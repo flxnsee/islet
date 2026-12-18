@@ -55,6 +55,8 @@ export class Dropdown {
   private options: DropdownOptions = {};
   private leaveTimer: ReturnType<typeof setTimeout> | undefined;
   private touched = 0;
+  private intent = 0;
+
   /** Whether a press that began in the dropdown is still held. */
   private pressed = false;
   /** Whether the pointer is outside the island. */
@@ -108,6 +110,12 @@ export class Dropdown {
     new ResizeObserver(() => onChange()).observe(el);
   }
 
+  /** A deferred menu is valid only until the next request, open or dismissal. */
+  deferOpen(): () => boolean {
+    const request = ++this.intent;
+    return () => request === this.intent;
+  }
+
   /** What is open, as the key it was opened with, or `null`. */
   get key(): string | null {
     return this.current;
@@ -136,6 +144,7 @@ export class Dropdown {
     options: DropdownOptions = {},
   ): void {
     clearTimeout(this.leaveTimer);
+    this.intent++;
     // Opening counts as a touch: the click that opened it can make another
     // window come to the front a moment later, such as the launcher giving
     // the keyboard back.
@@ -204,6 +213,7 @@ export class Dropdown {
   }
 
   close(): void {
+    this.intent++;
     clearTimeout(this.leaveTimer);
     if (this.current === null) {
       return;

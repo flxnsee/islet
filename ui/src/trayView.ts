@@ -29,6 +29,7 @@ export class TrayView {
   private language: InputLanguage | null = null;
   private choices: InputChoice[] = [];
   private langShown = true;
+  private languageRequest = 0;
 
   /**
    * @param tray the chevron button.
@@ -64,7 +65,9 @@ export class TrayView {
   setLanguage(language: InputLanguage | null): void {
     this.language = language;
     this.lang.hidden = language === null || !this.langShown;
-    if (language === null) {
+    if (language === null || !this.langShown) {
+      this.languageRequest++;
+      if (this.dropdown.key === LANGUAGES) this.dropdown.close();
       return;
     }
     roll(this.code, language.code);
@@ -165,9 +168,12 @@ export class TrayView {
       this.dropdown.close();
       return;
     }
+    const current = this.dropdown.deferOpen();
+    const request = ++this.languageRequest;
     this.calls
       .languages()
       .then((choices) => {
+        if (!current() || request !== this.languageRequest || this.lang.hidden) return;
         this.choices = choices;
         this.dropdown.open(LANGUAGES, this.lang, JSON.stringify(choices), (el) =>
           this.fillLanguages(el),

@@ -30,8 +30,8 @@ function panel() {
   const view = new NotificationsView(
     opener as unknown as HTMLElement, dropdown as unknown as Dropdown, calls, () => {},
   );
-  const reply = async (index: number, id: number) => {
-    replies[index]({ access: "allowed", list: [{ id, appName: "Test", title: "", text: "", image: null }] });
+  const reply = async (index: number, id: number | null) => {
+    replies[index]({ access: "allowed", list: id === null ? [] : [{ id, appName: "Test", title: "", text: "", image: null }] });
     await Promise.resolve();
   };
   return { view, click, marked: () => marked, reply, refreshed: dropdown.refresh };
@@ -52,6 +52,28 @@ describe("notification indicator", () => {
     click();
     await reply(2, 2);
     expect(refreshed).toHaveBeenCalledOnce();
+    expect(marked()).toBe(false);
+    click();
+  });
+
+  it("clears the dot when an external dismissal empties the inbox", async () => {
+    const { view, click, marked, reply } = panel();
+    view.markNew(42);
+    click();
+    await reply(0, null);
+    expect(marked()).toBe(false);
+    click();
+  });
+
+  it("clears an externally removed item after confirming a partial list", async () => {
+    const { view, click, marked, reply } = panel();
+    view.markNew(2);
+    click();
+    await reply(0, 1);
+    expect(marked()).toBe(true);
+    click();
+    click();
+    await reply(1, 1);
     expect(marked()).toBe(false);
     click();
   });
