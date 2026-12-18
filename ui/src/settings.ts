@@ -121,6 +121,7 @@ export class SettingsModel {
   private saved: SettingsPayload = { revision: -1, settings: DEFAULT_SETTINGS };
   private shown = DEFAULT_SETTINGS;
   private pending = 0;
+  private writing: Promise<void> | null = null;
 
   constructor(
     private readonly send: (change: SettingsChange) => Promise<void>,
@@ -147,13 +148,20 @@ export class SettingsModel {
   async change(change: SettingsChange): Promise<void> {
     this.pending += 1;
     this.show(applyChange(this.shown, change));
-    let failed = false;
-    try {
+    // Start the first write immediately and serialize later clicks, even after errors.
+    const previous = this.writing;
+    const write = async (): Promise<void> => {
+      if (previous) await previous;
       await this.send(change);
-    } catch (err: unknown) {
+    };
+    let failed = false;
+    const current = write().catch((err: unknown) => {
       failed = true;
       console.error("failed to change the settings", err);
-    }
+    });
+    this.writing = current;
+    await current;
+    if (this.writing === current) this.writing = null;
     this.pending -= 1;
     if (this.pending === 0 && (failed || this.saved.revision >= 0)) {
       this.show(this.saved.settings);

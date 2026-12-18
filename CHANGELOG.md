@@ -8,6 +8,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Rapid settings changes are saved in the order you made them.
 - The notification dot clears after external dismissals. Failed reads
   offer a retry and leave the dot intact.
 - Delayed app menus and keyboard layout lists no longer replace a newer
