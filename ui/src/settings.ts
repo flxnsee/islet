@@ -1,7 +1,8 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-/** Where along the top edge of the screen the island sits. */
+/** Vertical placement and horizontal alignment of the island. */
+export type Edge = "top" | "bottom";
 export type Place = "left" | "center" | "right";
 
 /** One of the things the line can show besides the apps and the clock. */
@@ -27,8 +28,9 @@ export interface Settings {
   taskbar: { takeOver: boolean };
   theme: ThemeSettings;
   island: {
+    edge: Edge;
     place: Place;
-    /** Whether it sits in a strip along the top that windows stop below. */
+    /** Whether it sits in a strip Windows keeps free. */
     dock: boolean;
     slideAway: boolean;
     hideInFullscreen: boolean;
@@ -46,6 +48,7 @@ export interface Settings {
 export type SettingsChange =
   | { type: "takeOver"; on: boolean }
   | { type: "theme"; id: string | null; auto: boolean }
+  | { type: "edge"; edge: Edge }
   | { type: "place"; place: Place }
   | { type: "dock"; on: boolean }
   | { type: "slideAway"; on: boolean }
@@ -64,7 +67,7 @@ export interface SettingsPayload {
 export const DEFAULT_SETTINGS: Settings = {
   taskbar: { takeOver: true },
   theme: { id: null, auto: true },
-  island: { place: "center", dock: false, slideAway: true, hideInFullscreen: true },
+  island: { edge: "top", place: "center", dock: false, slideAway: true, hideInFullscreen: true },
   show: {
     media: true,
     battery: true,
@@ -87,6 +90,8 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, taskbar: { takeOver: change.on } };
     case "theme":
       return { ...settings, theme: { id: change.id, auto: change.auto } };
+    case "edge":
+      return { ...settings, island: { ...settings.island, edge: change.edge } };
     case "place":
       return { ...settings, island: { ...settings.island, place: change.place } };
     case "dock":

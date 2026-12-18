@@ -129,6 +129,8 @@ const screenIsland = byId("screen-island");
 const themesBox = byId("themes");
 const addTheme = byId("add-theme");
 const themeView = new ThemeView();
+const edgeBox = byId("edge");
+const edgeRadios = radioGroup(edgeBox);
 const placeRadios = radioGroup(screenBox);
 const themeRadios = radioGroup(themesBox);
 
@@ -149,6 +151,13 @@ function change(next: SettingsChange): void {
 }
 
 /* ---------- Place ---------- */
+
+for (const option of edgeBox.querySelectorAll("button")) {
+  option.addEventListener("click", () => {
+    const edge = option.dataset.value;
+    if (edge === "top" || edge === "bottom") change({ type: "edge", edge });
+  });
+}
 
 for (const spot of screenBox.querySelectorAll<HTMLElement>(".spot")) {
   spot.addEventListener("click", () => {
@@ -321,6 +330,9 @@ updateButton.addEventListener("click", () => {
 
 function render(settings: Settings): void {
   const { taskbar, theme, island, show } = settings;
+  screenBox.dataset.edge = island.edge;
+  edgeRadios.select(island.edge);
+  byId("slide-hint").textContent = `Point at the ${island.edge} edge to bring it back`;
   screenBox.dataset.place = island.place;
   placeRadios.select(island.place);
   screenBox.classList.toggle("is-taken-over", taskbar.takeOver);

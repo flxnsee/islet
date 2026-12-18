@@ -10,6 +10,7 @@
 //! Remove the native frame styles as well as suppressing non-client paint.
 //! Windows can also draw the caption when the title or icon changes.
 
+use islet_core::layout::Rect;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -34,6 +35,27 @@ pub enum FrameError {
 const SUBCLASS_ID: usize = 0x4953_4C46;
 
 impl OwnWindow {
+    /// Move and resize together so an expanding bottom panel never pushes
+    /// its window off screen, even for one intermediate resize message.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if Windows cannot change the frame.
+    pub fn set_frame(self, frame: Rect) -> windows::core::Result<()> {
+        // SAFETY: this is our live top-level window. Keep focus and z-order.
+        unsafe {
+            SetWindowPos(
+                self.0,
+                None,
+                frame.origin.x,
+                frame.origin.y,
+                i32::try_from(frame.size.width).unwrap_or(i32::MAX),
+                i32::try_from(frame.size.height).unwrap_or(i32::MAX),
+                SWP_NOACTIVATE | SWP_NOZORDER,
+            )
+        }
+    }
+
     /// Stops Windows from painting a title bar or frame into the window,
     /// until it is destroyed. Calling it again changes nothing.
     ///
@@ -129,6 +151,49 @@ mod tests {
         CreateWindowExW, DestroyWindow, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE, WS_SYSMENU,
     };
     use windows::core::w;
+
+    #[test]
+    fn expanding_and_closing_a_panel_keeps_the_native_bottom_fixed() {
+        use islet_core::layout::{Edge, Point, Size};
+        use windows::Win32::Foundation::RECT;
+        use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
+
+        let compact = Rect {
+            origin: Point { x: 40, y: 608 },
+            size: Size {
+                width: 400,
+                height: 112,
+            },
+        };
+        // SAFETY: this thread owns the hidden window throughout the test.
+        unsafe {
+            let hwnd = CreateWindowExW(
+                WS_EX_NOACTIVATE,
+                w!("STATIC"),
+                None,
+                WS_POPUP,
+                0,
+                0,
+                1,
+                1,
+                None,
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+            let own = OwnWindow(hwnd);
+            let mut bounds = RECT::default();
+            for height in [112, 640, 112] {
+                own.set_frame(Edge::Bottom.anchored(compact, height))
+                    .unwrap();
+                GetWindowRect(hwnd, &raw mut bounds).unwrap();
+                assert_eq!((bounds.left, bounds.right, bounds.bottom), (40, 440, 720));
+                assert_eq!(bounds.bottom - bounds.top, i32::try_from(height).unwrap());
+            }
+            DestroyWindow(hwnd).unwrap();
+        }
+    }
 
     #[test]
     fn hidden_window_stays_frameless_when_styles_are_reapplied() {

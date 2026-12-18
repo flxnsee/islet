@@ -4,26 +4,16 @@
 //!
 //! The island never moves other windows. It only gets out of their way,
 //! the way an auto-hiding taskbar does, and comes back when the pointer
-//! reaches the top edge or the window leaves.
+//! reaches the chosen edge or the window leaves.
 
 use crate::fullscreen::Foreground;
-use crate::layout::{Point, Rect, Size, to_physical};
+use crate::layout::{Edge, Rect, to_physical};
 
-/// Returns the zone the island's line can take up: the island window's
-/// columns, from the top of `monitor` down to `line_bottom` logical
-/// pixels, for the monitor's `scale_factor`.
+/// Only the line and its gap count, even when an open panel makes the
+/// overlay taller. The window already accounts for any reserved taskbar.
 #[must_use]
-pub fn island_zone(window: Rect, monitor: Rect, scale_factor: f64, line_bottom: f64) -> Rect {
-    Rect {
-        origin: Point {
-            x: window.origin.x,
-            y: monitor.origin.y,
-        },
-        size: Size {
-            width: window.size.width,
-            height: to_physical(line_bottom, scale_factor),
-        },
-    }
+pub fn island_zone(window: Rect, edge: Edge, scale_factor: f64, depth: f64) -> Rect {
+    edge.anchored(window, to_physical(depth, scale_factor))
 }
 
 /// Whether two rectangles share any area. Touching edges do not count.
@@ -56,6 +46,7 @@ fn edges(rect: Rect) -> (i64, i64, i64, i64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::layout::{Point, Size};
 
     fn rect(x: i32, y: i32, width: u32, height: u32) -> Rect {
         Rect {
@@ -75,19 +66,22 @@ mod tests {
 
     #[test]
     fn zone_spans_the_window_columns_from_the_monitor_top() {
-        let zone = island_zone(rect(360, 0, 1200, 300), rect(0, 0, 1920, 1080), 1.0, 54.0);
+        let zone = island_zone(rect(360, 0, 1200, 300), Edge::Top, 1.0, 54.0);
         assert_eq!(zone, ZONE);
     }
 
     #[test]
     fn zone_scales_and_follows_the_monitor() {
-        let zone = island_zone(
-            rect(-1700, -400, 1800, 450),
-            rect(-2560, -400, 2560, 1440),
-            1.5,
-            54.0,
-        );
+        let zone = island_zone(rect(-1700, -400, 1800, 450), Edge::Top, 1.5, 54.0);
         assert_eq!(zone, rect(-1700, -400, 1800, 81));
+    }
+
+    #[test]
+    fn bottom_zone_tracks_the_line_and_excludes_the_panel() {
+        let zone = island_zone(rect(-1700, -1000, 1800, 960), Edge::Bottom, 1.5, 54.0);
+        assert_eq!(zone, rect(-1700, -121, 1800, 81));
+        assert!(!overlaps(zone, rect(-1600, -321, 500, 200)));
+        assert!(overlaps(zone, rect(-1600, -321, 500, 201)));
     }
 
     #[test]

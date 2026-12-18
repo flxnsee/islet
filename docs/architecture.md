@@ -8,7 +8,7 @@ something. The planned architecture and the theme format draft are in
 
 Islet is a [Tauri 2](https://tauri.app/) app: a Rust process owns a single
 transparent, always-on-top window, and a web UI inside that window draws the
-island: one soft line at the top of the screen. The two talk through Tauri
+island: one soft line at the selected screen edge. The two talk through Tauri
 commands.
 
 ```
@@ -469,9 +469,9 @@ top edge, the island tucks itself away instead, the way an auto-hiding
 taskbar does.
 
 1. `islet-app` works out the island's zone with `islet-core`'s
-   `cover::island_zone`: the island window's columns, from the top of its
-   monitor down to the bottom of the line (54 logical pixels). It updates
-   the zone when displays or scales change.
+   `cover::island_zone`. The zone spans the window's width and reaches
+   54 logical pixels inward from the chosen edge, even with a panel open.
+   It follows changes to the screen edge, monitor, scale and work area.
 2. `islet-windows`' `CoverWatcher` runs on a thread of its own. It
    subscribes to foreground changes and minimizing for every app, and to
    moves and resizes for the process in front only, with `SetWinEventHook`
@@ -483,20 +483,22 @@ taskbar does.
    The desktop, the taskbar, windows on other monitors and Islet's own
    launcher never do. Only changes are reported.
 4. `islet-app` sends each change as `island-covered`. The UI's `Tuck`
-   slides the line up until only its bottom 3 pixels show at the top edge,
+   slides the line out until only 3 pixels show at the chosen edge,
    unless the pointer is on the island or a dropdown or popup is open.
 5. Resting the pointer on the sliver for a moment brings the line back,
    and it slides away again shortly after the pointer leaves. A quick trip
    to a browser tab under the sliver does not bring it out.
-6. While covered, the line's hit area starts at the top edge and follows
+6. While covered, the line's hit area starts at the chosen edge and follows
    the line frame by frame as it slides, so only a strip about 6 pixels
-   tall takes clicks while it is tucked away. For that, the window touches
-   the top edge and the gap above the line is drawn in CSS.
+   tall takes clicks while it is tucked away. CSS draws the gap between
+   the window edge and the line. A floating bottom island follows the
+   bottom of the work area to leave a visible Windows taskbar accessible.
 
 ## How docking works
 
-With `island.dock` on, the island keeps a strip along the top of its
-monitor that Windows leaves free, as the taskbar does at its edge.
+With `island.dock` on, Windows keeps a strip free along `island.edge`.
+The default is `top`. Choosing `bottom` keeps the same horizontal
+alignment (`island.place`) and reserves space from the bottom up.
 If Explorer is unavailable at startup, Islet listens for
 `TaskbarCreated` and retries registration. Until the shell accepts
 the strip, the island follows the usual auto-hide setting.
@@ -504,11 +506,10 @@ the strip, the island follows the usual auto-hide setting.
 1. Once the island window is an appbar (see "How fullscreen awareness
    works"), `islet-app`'s `dock.rs` asks the shell where a strip 64 logical
    pixels tall and as wide as the monitor can go, with `ABM_QUERYPOS`. The
-   shell moves it below any other appbar at the top, such as a taskbar
-   there, and does not count a strip the island already holds. The island
-   reserves it with `ABM_SETPOS`, and the shell takes it out of the
-   monitor's work area, so maximized windows stop below it. The window
-   moves down with the strip if the shell put it lower.
+   shell moves it inward past other appbars and ignores any strip the
+   island already holds. Islet restores the thickness from the returned
+   top or bottom boundary and reserves it with `ABM_SETPOS`. Both calls
+   use the selected edge, as does releasing the reservation.
    While Islet registers, positions or removes its appbar, it briefly
    puts its invisible tray window behind Explorer's taskbar. Otherwise
    `SHAppBarMessage` finds Islet's own tray first, and Explorer can
@@ -883,20 +884,25 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
 
 The window keeps its full width so the line can grow without moving its
 anchors. At rest it is 112 logical pixels tall, enough for the line and
-its tooltips. A panel extending below that grows the window to the full
+its tooltips. A panel extending past that grows the window to the full
 640 pixels in `tauri.conf.json`. The desktop UI measures panels against
-that full height even before the window grows. The browser demo uses its
+that full height, capped at the available screen height, before the window
+grows. The browser demo uses its
 viewport height. Only what is drawn should catch the mouse:
 
-1. On startup, `window::show_island` places the window at the top center of
-   the primary monitor and clears its region, so the whole window lets clicks
+1. On startup, `window::show_island` uses the saved position on the
+   primary monitor and clears the region, so the whole window lets clicks
    through while the UI loads.
 2. Whenever the line, a dropdown or the tooltip appears, moves or changes
    size, `trackHitArea` calls the `set_hit_area` command with their
-   bounds in CSS pixels, each with a few pixels of room for its shadow,
-   since the region also clips what is drawn.
-3. `islet-core` converts each to a rounded rectangle in physical pixels,
-   using the window's DPI scale.
+   bounds in CSS pixels, with room for shadows. The UI measures vertical
+   distances inward from the selected edge so a panel can report its
+   full size before the native window grows. At the bottom, short alerts
+   sit above the line, moving inline while a panel uses that space.
+3. `islet-core` converts each to a rounded rectangle in physical pixels
+   using the window's DPI scale. For the bottom edge, the app mirrors
+   the clipped rectangles within the new height. A single `SetWindowPos`
+   call moves and resizes the window while keeping its outer edge fixed.
 4. `islet-windows` joins them into one region with `CombineRgn` and applies
    it with `SetWindowRgn`. Windows only delivers
    mouse input inside the region, so clicks elsewhere reach the apps below.
@@ -906,7 +912,7 @@ viewport height. Only what is drawn should catch the mouse:
    transparent pixels. `frame.rs` subclasses the window and passes those
    non-client messages on in their no-paint form.
 5. When monitors, resolutions or DPI scales change, `display.rs` reports it,
-   the window moves back to the top center, and the region is rebuilt for
+   the window returns to its saved position, and the region is rebuilt for
    the new scale.
 
 ## Adding a live activity

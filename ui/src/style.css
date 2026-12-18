@@ -93,7 +93,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
    outline, notches included. */
 .host {
   position: fixed;
-  /* The window touches the top of the screen; the line sits 10px below. */
+  /* Leave 10px between the line and the selected edge. */
   inset: 10px 0 auto;
   display: flex;
   justify-content: center;
@@ -105,9 +105,20 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 [data-place="left"] .host { justify-content: flex-start; padding-left: 12px; }
 [data-place="right"] .host { justify-content: flex-end; padding-right: 12px; }
 
-/* A window is under the island: only the line's bottom 3px peek out at
-   the top edge until the pointer comes for it. */
+/* Leave a 3px sliver at the selected edge for pointer reveal. */
 .host.tucked { transform: translateY(-51px); }
+[data-edge="bottom"] .host { inset: auto 0 10px; --arrival: 12px; }
+[data-edge="bottom"] .host.tucked { transform: translateY(51px); }
+
+/* A short alert fits above the line even on the compact surface. */
+.host > #popup {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  height: 32px;
+  max-width: calc(100vw - 24px);
+  border-radius: 16px;
+}
+.host > #popup .cap { margin-left: 0; }
 
 /* A running animation keeps WebView2 drawing 60 frames a second, about a
    quarter of a CPU core while music plays; a paused one draws nothing. So

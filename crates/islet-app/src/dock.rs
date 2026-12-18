@@ -1,5 +1,5 @@
 //! Docked mode: with `island.dock` on, the island sits in a strip along
-//! the top of its monitor that Windows keeps free, so maximized windows
+//! the selected edge that Windows keeps free, so maximized windows
 //! stop at its edge the way they stop at the taskbar. The island never
 //! slides away then, since nothing can reach under it but a window
 //! dragged there.
@@ -23,7 +23,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 
 use islet_core::dock::{self, DockStore};
-use islet_core::layout::Rect;
+use islet_core::layout::{Edge, Rect};
+use islet_core::settings::IslandSettings;
 use islet_windows::dock as native;
 use islet_windows::region::OwnWindow;
 use tauri::{AppHandle, Manager as _};
@@ -51,7 +52,7 @@ struct Control {
     /// The island window, once it is a registered appbar.
     window: Option<i64>,
     /// The strip the island holds.
-    held: Option<Rect>,
+    held: Option<(Rect, Edge)>,
     /// No strip while Windows starts the installer.
     paused: bool,
     /// Set once Islet is on its way out, so nothing docks again.
@@ -118,32 +119,37 @@ fn give_back_left_behind(store: &DockStore, own: i64) {
 }
 
 /// Docks the island on `monitor`, at its `scale`, or gives the strip back,
-/// as the setting says. Returns how far below the top of the monitor the
-/// island goes to sit in its strip, in physical pixels.
+/// returning the strip the shell granted, if any.
 ///
 /// Must be called on the main thread, which owns the island window.
-pub fn follow(app: &AppHandle, own: OwnWindow, monitor: Rect, scale: f64) -> u32 {
-    let wanted = app.state::<Config>().settings().island.dock;
-    let offset = place_strip(wanted, own, monitor, scale);
+pub fn follow(
+    app: &AppHandle,
+    own: OwnWindow,
+    monitor: Rect,
+    scale: f64,
+    island: &IslandSettings,
+) -> Option<Rect> {
+    let strip = place_strip(island, own, monitor, scale);
     crate::cover::set_docked(app, DOCKED.load(Ordering::Relaxed));
-    offset
+    strip
 }
 
-fn place_strip(wanted: bool, own: OwnWindow, monitor: Rect, scale: f64) -> u32 {
+fn place_strip(island: &IslandSettings, own: OwnWindow, monitor: Rect, scale: f64) -> Option<Rect> {
     let (held, store) = {
         let control = lock();
         if control.ended || control.paused || control.window.is_none() {
-            return 0;
+            return None;
         }
         (control.held, control.store.clone())
     };
-    if !wanted {
+    if !island.dock {
         release(lock());
-        return 0;
+        return None;
     }
-    let place = own.dock_place(dock::strip(monitor, scale, THICKNESS));
+    let edge = island.edge;
+    let place = own.dock_place(dock::strip(monitor, scale, THICKNESS, edge), edge);
     let forgotten = FORGOTTEN.swap(false, Ordering::Relaxed);
-    if held != Some(place) || forgotten {
+    if held != Some((place, edge)) || forgotten {
         if held.is_none()
             && let Some(store) = &store
             && let Err(err) = store.save(own.id())
@@ -151,14 +157,14 @@ fn place_strip(wanted: bool, own: OwnWindow, monitor: Rect, scale: f64) -> u32 {
             // Windows still gives the strip back once the window is gone.
             tracing::warn!(error = %err, "failed to record the docked window");
         }
-        if !own.reserve(place) {
+        if !own.reserve(place, edge) {
             tracing::warn!("the shell refused to reserve the dock");
             if held.is_some() {
                 release(lock());
             } else if let Some(store) = &store {
                 clear(store);
             }
-            return 0;
+            return None;
         }
         tracing::info!(
             x = place.origin.x,
@@ -168,20 +174,22 @@ fn place_strip(wanted: bool, own: OwnWindow, monitor: Rect, scale: f64) -> u32 {
             "docked the island"
         );
         let mut control = lock();
-        control.held = Some(place);
+        control.held = Some((place, edge));
         DOCKED.store(true, Ordering::Relaxed);
         if control.ended || control.paused {
             // Islet began to exit or update meanwhile, on another thread.
             release(control);
         }
     }
-    dock::offset(monitor, place)
+    Some(place)
 }
 
 /// Checks the strip again after another appbar moved. Called inside the
 /// window procedure.
 pub fn others_moved(app: &AppHandle) {
-    if DOCKED.load(Ordering::Relaxed) {
+    if DOCKED.load(Ordering::Relaxed)
+        || app.state::<Config>().settings().island.edge == Edge::Bottom
+    {
         crate::window::queue_place(app);
     }
 }
@@ -219,7 +227,7 @@ fn end_with(mut control: MutexGuard<'_, Control>) {
 /// Gives the strip back, if the island holds one. The lock is let go
 /// first.
 fn release(mut control: MutexGuard<'_, Control>) {
-    let Some(held) = control.held.take() else {
+    let Some((held, edge)) = control.held.take() else {
         return;
     };
     DOCKED.store(false, Ordering::Relaxed);
@@ -227,7 +235,7 @@ fn release(mut control: MutexGuard<'_, Control>) {
     let store = control.store.clone();
     drop(control);
     if let Some(window) = window {
-        native::give_back(window, dock::none(held));
+        native::give_back(window, held, edge);
     }
     tracing::info!("gave the strip back");
     if let Some(store) = &store {

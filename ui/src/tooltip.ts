@@ -1,3 +1,5 @@
+import { atBottom } from "./hitArea";
+
 /** How long the pointer rests on an item before its tooltip shows. */
 const SHOW_DELAY = 450;
 
@@ -36,6 +38,7 @@ export class Tooltip {
   private readonly area: HTMLElement;
   private readonly tip: HTMLElement;
   private readonly onChange: () => void;
+  private readonly blocked: () => boolean;
   private target: HTMLElement | null = null;
   private showing = false;
   /** Where the bubble rests once it stops moving. */
@@ -50,7 +53,8 @@ export class Tooltip {
    * @param tip the bubble element.
    * @param onChange called when the bubble shows, moves or hides.
    */
-  constructor(area: HTMLElement, tip: HTMLElement, onChange: () => void) {
+  constructor(area: HTMLElement, tip: HTMLElement, onChange: () => void, blocked = () => false) {
+    this.blocked = blocked;
     this.area = area;
     this.tip = tip;
     this.onChange = onChange;
@@ -139,7 +143,7 @@ export class Tooltip {
   private show(target: HTMLElement, glide: boolean): void {
     const text = target.dataset.tip ?? "";
     // An item with its dropdown open already shows what the tip would say.
-    if (text === "" || target.closest(".open") !== null) {
+    if (this.blocked() || text === "" || target.closest(".open") !== null) {
       this.hide();
       return;
     }
@@ -153,7 +157,7 @@ export class Tooltip {
     const x = Math.round(
       Math.min(Math.max(rect.left + rect.width / 2 - width / 2, 4), innerWidth - width - 4),
     );
-    const y = Math.round(line.bottom + GAP);
+    const y = Math.round(atBottom() ? line.top - GAP - this.tip.offsetHeight : line.bottom + GAP);
     // The first bubble appears in place; later ones glide there.
     this.tip.style.transition = glide ? "" : "opacity 0.16s ease";
     this.tip.style.transform = `translate(${x}px, ${y}px)`;

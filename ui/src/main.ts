@@ -20,7 +20,7 @@ import {
 import { BatteryView } from "./batteryView";
 import { ClockView } from "./clock";
 import { Dropdown } from "./dropdown";
-import { type HitShape, layoutRect, trackHitArea, withMargin } from "./hitArea";
+import { type HitShape, atBottom, edgeShape, layoutRect, trackHitArea, withMargin } from "./hitArea";
 import { quitIsland } from "./island";
 import {
   type InstalledApp,
@@ -178,22 +178,21 @@ if (
   // it, an open dropdown and the tooltip, each with room for its shadow.
   // The window draws nothing else, so whatever is left out is not seen.
   const lineShape = (el: HTMLElement): HitShape => {
-    const shape = withMargin(layoutRect(el), LINE_RADIUS, LINE_MARGIN);
+    const bottom = atBottom();
+    const shape = edgeShape(withMargin(layoutRect(el), LINE_RADIUS, LINE_MARGIN), bottom, innerHeight);
     if (!tuck.covered) {
-      // Sliding back from the edge: the area reaches up to the line until
-      // it is home, so none of it is cut off on the way.
-      const lift = host.offsetTop - host.getBoundingClientRect().top;
+      // Keep the region over the moving line until it reaches home.
+      const lift = (host.offsetTop - host.getBoundingClientRect().top) * (bottom ? -1 : 1);
       if (lift <= 0.5) {
         return shape;
       }
       const top = Math.max(0, shape.y - lift);
       return { ...shape, y: top, height: shape.y + shape.height - top };
     }
-    // A window is under the island: the line's area reaches up to the top
-    // edge and follows the line as it slides, so only a thin strip at the
-    // edge takes the pointer while it is tucked away.
-    const bottom = line.getBoundingClientRect().bottom;
-    const height = coveredHitHeight(bottom, tuck.tucked, LINE_MARGIN.bottom);
+    // Include the gap so the pointer can follow the sliver inward.
+    const bounds = line.getBoundingClientRect();
+    const depth = bottom ? innerHeight - bounds.top : bounds.bottom;
+    const height = coveredHitHeight(depth, tuck.tucked, bottom ? LINE_MARGIN.top : LINE_MARGIN.bottom);
     return { ...shape, y: 0, height, radius: Math.min(shape.radius, height / 2) };
   };
   // The lyrics beside the line, where the page has room for them.
@@ -208,6 +207,13 @@ if (
           () => lyricsPanel.update(lyricsPanelState()),
           () => lyricsPanel.toggle(lyricPill, lyricsPanelState()),
         );
+  // A detached popup sits above the bottom line. While a panel occupies
+  // that space, use the regular inline slot so both stay interactive.
+  const placePopup = (): void => {
+    const above = atBottom() && dropdown.element === null;
+    if (above && popupSlot.parentElement !== host) host.append(popupSlot);
+    if (!above && popupSlot.parentElement !== line) line.insertBefore(popupSlot, trayButton);
+  };
   const shapes = (): HitShape[] => {
     const list = [lineShape(line)];
     // The lyrics sit in the same row, and slide away with the line.
@@ -215,13 +221,17 @@ if (
     if (lyricBox !== null) {
       list.push(lineShape(lyricBox));
     }
+    if (popupSlot.parentElement === host && popupSlot.offsetWidth > 0) {
+      const box = popupSlot.getBoundingClientRect();
+      list.push(edgeShape(withMargin(box, 16, LINE_MARGIN), true, innerHeight));
+    }
     const open = dropdown.element;
     if (open !== null) {
-      list.push(withMargin(layoutRect(open), DROP_RADIUS, DROP_MARGIN));
+      list.push(edgeShape(withMargin(layoutRect(open), DROP_RADIUS, DROP_MARGIN), atBottom(), innerHeight));
     }
     const tipBox = tooltip.bounds;
     if (tipBox !== null) {
-      list.push({ ...tipBox, radius: TIP_RADIUS });
+      list.push(edgeShape({ ...tipBox, radius: TIP_RADIUS }, atBottom(), innerHeight));
     }
     return list;
   };
@@ -229,6 +239,7 @@ if (
   // Live window thumbnails sit on the frames of the open previews.
   const refreshPreviews = trackPreviews(() => apps.previewRequests());
   const dropdown = new Dropdown(drop, line, () => {
+    placePopup();
     tuck.refresh();
     rest.wake();
     refreshHitArea();
@@ -236,7 +247,15 @@ if (
     // The item a dropdown opened from does not need its tooltip.
     tooltip.refresh();
   });
-  const tooltip = new Tooltip(line, tip, refreshHitArea);
+  const tooltip = new Tooltip(line, tip, refreshHitArea, () =>
+    popupSlot.parentElement === host && popupSlot.offsetWidth > 0,
+  );
+  window.addEventListener("resize", () => {
+    if (atBottom()) {
+      tooltip.hide();
+      refreshPreviews();
+    }
+  });
 
   // Notches, the hit area and the thumbnails follow the line while
   // anything in it moves.
@@ -252,6 +271,7 @@ if (
   // their width, so do that in the frame loop, outside observer delivery.
   const lineResize = new ResizeObserver(() => kick(0));
   lineResize.observe(line);
+  lineResize.observe(popupSlot);
   if (lyricPill !== null) lineResize.observe(lyricPill);
 
   const icons = new IconCache((app) => loadIcon(app));
@@ -355,6 +375,10 @@ if (
     () => {
       tuck.refresh();
       rest.wake();
+      if (popupSlot.parentElement === host) {
+        tooltip.hide();
+        refreshHitArea();
+      }
       cancelAnimationFrame(noticeFrame);
       if (popup.kind === "updateOut") {
         noticeFrame = requestAnimationFrame(() => notices.displayed());
@@ -545,7 +569,7 @@ if (
     animate(
       line,
       [
-        { opacity: 0, transform: "translateY(-12px) scale(0.9)", filter: "blur(6px)" },
+        { opacity: 0, transform: "translateY(var(--arrival, -12px)) scale(0.9)", filter: "blur(6px)" },
         { opacity: 1, transform: "none", filter: "blur(0)" },
       ],
       { delay: 60, fill: "backwards" },
@@ -589,9 +613,12 @@ if (
   const applySettings = (next: Settings): void => {
     const themeChanged = JSON.stringify(next.theme) !== JSON.stringify(settings.theme);
     settings = next;
-    if (place !== next.island.place) {
+    if (place !== next.island.place || document.documentElement.dataset.edge !== next.island.edge) {
+      document.documentElement.dataset.edge = next.island.edge;
+      tooltip.hide();
       document.documentElement.dataset.place = next.island.place;
       dropdown.close();
+      placePopup();
       // It arrives at its new place the way it first did.
       if (place !== undefined) {
         arrive();
@@ -729,12 +756,16 @@ if (
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
     document.body.classList.add("is-demo");
     let release = 0;
-    // T pretends a window went under the island, or left it, P that a
+    // E switches edges. T pretends a window went under the island, or left it, P that a
     // notification came, U that Islet was just updated, and O that a new
     // version is out (Shift+O for a portable copy).
     window.addEventListener("keydown", (event) => {
       if (event.target instanceof HTMLInputElement) {
         return;
+      }
+      if (event.key === "e") {
+        const edge = settings.island.edge === "bottom" ? "top" : "bottom";
+        applySettings({ ...settings, island: { ...settings.island, edge } });
       }
       if (event.key === "t") {
         tuck.setCovered(!tuck.covered);

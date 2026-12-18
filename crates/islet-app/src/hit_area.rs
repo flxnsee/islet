@@ -8,12 +8,11 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use anyhow::{Context as _, anyhow};
+use anyhow::Context as _;
 use islet_core::hit_area::{HitArea, LogicalRect};
-use islet_core::layout::{Size, to_physical};
-use islet_windows::region::OwnWindow;
+use islet_core::layout::{Edge, Point, Rect, Size, to_physical};
 use serde::Deserialize;
-use tauri::{Manager as _, PhysicalSize, State, WebviewWindow};
+use tauri::{Manager as _, State, WebviewWindow};
 
 /// Enough for the line, the lyrics beside it and a one-line tooltip.
 /// Keep the full width so opening a panel never moves its anchor.
@@ -30,8 +29,8 @@ fn surface_height(requests: &[HitAreaRequest], full: f64) -> f64 {
     }
 }
 
-/// One shape's bounds as reported by the UI, in CSS pixels relative to the
-/// viewport.
+/// The UI measures y inward from the chosen edge so an open panel can
+/// request the full surface while the viewport is still compact.
 #[derive(Debug, Clone, Copy, Deserialize)]
 pub struct HitAreaRequest {
     x: f64,
@@ -39,6 +38,30 @@ pub struct HitAreaRequest {
     width: f64,
     height: f64,
     radius: f64,
+}
+
+impl HitAreaRequest {
+    fn physical(self, edge: Edge, scale: f64, size: Size) -> anyhow::Result<Option<HitArea>> {
+        let bounds = LogicalRect {
+            x: self.x,
+            y: self.y,
+            width: self.width,
+            height: self.height,
+        };
+        let Some(mut area) =
+            HitArea::from_logical(bounds, self.radius, scale, size).context("invalid hit area")?
+        else {
+            return Ok(None);
+        };
+        if edge == Edge::Bottom {
+            // Mirror after clipping and rounding to physical pixels.
+            let y = i64::from(size.height)
+                - i64::from(area.rect.size.height)
+                - i64::from(area.rect.origin.y);
+            area.rect.origin.y = i32::try_from(y).context("hit area outside the window")?;
+        }
+        Ok(Some(area))
+    }
 }
 
 /// The shapes the UI reported last.
@@ -104,6 +127,7 @@ pub fn reapply(window: &WebviewWindow) -> anyhow::Result<()> {
 }
 
 fn apply(window: &WebviewWindow, requests: &[HitAreaRequest]) -> anyhow::Result<()> {
+    let own = crate::window::own_window(window)?;
     let mut areas = Vec::with_capacity(requests.len());
     if !requests.is_empty() {
         let scale = window
@@ -118,9 +142,23 @@ fn apply(window: &WebviewWindow, requests: &[HitAreaRequest]) -> anyhow::Result<
             surface_height(requests, crate::window::island_size(window)?.height),
             scale,
         );
+        let edge = window
+            .state::<crate::settings::Config>()
+            .settings()
+            .island
+            .edge;
         if size.height != height {
-            window
-                .set_size(PhysicalSize::new(size.width, height))
+            let pos = window
+                .outer_position()
+                .context("failed to read island position")?;
+            let frame = Rect {
+                origin: Point { x: pos.x, y: pos.y },
+                size: Size {
+                    width: size.width,
+                    height: size.height,
+                },
+            };
+            own.set_frame(edge.anchored(frame, height))
                 .context("failed to fit the island to its content")?;
         }
         let size = Size {
@@ -128,27 +166,12 @@ fn apply(window: &WebviewWindow, requests: &[HitAreaRequest]) -> anyhow::Result<
             height,
         };
         for req in requests {
-            let bounds = LogicalRect {
-                x: req.x,
-                y: req.y,
-                width: req.width,
-                height: req.height,
-            };
-            // Shapes entirely outside the window are simply left out.
-            if let Some(area) = HitArea::from_logical(bounds, req.radius, scale, size)
-                .context("invalid hit area")?
-            {
+            if let Some(area) = req.physical(edge, scale, size)? {
                 areas.push(area);
             }
         }
     }
 
-    let hwnd = window
-        .hwnd()
-        .map_err(|err| anyhow!("failed to get the island window handle: {err}"))?;
-    // SAFETY: the handle comes from a live Tauri window of this process, and
-    // it is only used for the duration of this call.
-    let own = unsafe { OwnWindow::from_raw(hwnd.0) };
     own.set_region(&areas)
         .context("failed to apply the window region")?;
 
@@ -159,6 +182,45 @@ fn apply(window: &WebviewWindow, requests: &[HitAreaRequest]) -> anyhow::Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bottom_regions_follow_the_resized_surface_at_fractional_scale() {
+        let sliver = HitAreaRequest {
+            x: 12.0,
+            y: 0.0,
+            width: 200.0,
+            height: 6.0,
+            radius: 3.0,
+        };
+        let panel = HitAreaRequest {
+            y: 52.0,
+            height: 581.0,
+            ..sliver
+        };
+        for height in [140, 800] {
+            let size = Size {
+                width: 1500,
+                height,
+            };
+            let hit = sliver
+                .physical(Edge::Bottom, 1.25, size)
+                .unwrap()
+                .unwrap()
+                .rect;
+            assert_eq!(hit.size.height, 8);
+            assert_eq!(hit.origin.y, i32::try_from(height).unwrap() - 8);
+            let hit = panel
+                .physical(Edge::Bottom, 1.25, size)
+                .unwrap()
+                .unwrap()
+                .rect;
+            assert_eq!(hit.origin.y, if height == 140 { 0 } else { 8 });
+            assert_eq!(
+                hit.origin.y + i32::try_from(hit.size.height).unwrap(),
+                i32::try_from(height).unwrap() - 65
+            );
+        }
+    }
 
     #[test]
     fn only_a_panel_needs_the_tall_surface() {

@@ -1,4 +1,4 @@
-//! Docked mode: the island as a fixed strip along the top of the screen
+//! Docked mode: the island as a fixed strip along a screen edge
 //! that Windows keeps free, so maximized windows stop at its edge the way
 //! they stop at the taskbar.
 //!
@@ -15,58 +15,15 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::file;
-use crate::layout::{Point, Rect, Size, to_physical};
+use crate::layout::{Edge, Rect, to_physical};
 
 /// Version of the record file this build writes.
 const FILE_VERSION: u32 = 1;
 
-/// The strip to reserve along the top of `monitor`: its full width, and
-/// `thickness` logical pixels tall for the monitor's `scale_factor`.
+/// A full-width strip on the selected edge, scaled for this monitor.
 #[must_use]
-pub fn strip(monitor: Rect, scale_factor: f64, thickness: f64) -> Rect {
-    Rect {
-        origin: monitor.origin,
-        size: Size {
-            width: monitor.size.width,
-            height: to_physical(thickness, scale_factor),
-        },
-    }
-}
-
-/// A strip with no height at the top of `monitor`, which reserves nothing.
-#[must_use]
-pub fn none(monitor: Rect) -> Rect {
-    Rect {
-        origin: monitor.origin,
-        size: Size {
-            width: monitor.size.width,
-            height: 0,
-        },
-    }
-}
-
-/// How far below the top of `monitor` the island goes, in physical
-/// pixels, to sit in the strip Windows `granted`. Windows puts the strip
-/// below anything already docked at that edge, such as a taskbar at the
-/// top.
-#[must_use]
-pub fn offset(monitor: Rect, granted: Rect) -> u32 {
-    let below = i64::from(granted.origin.y) - i64::from(monitor.origin.y);
-    let room = i64::from(monitor.size.height);
-    u32::try_from(below.clamp(0, room)).unwrap_or(0)
-}
-
-/// `rect` moved down by `by` physical pixels.
-#[must_use]
-pub fn lowered(rect: Rect, by: u32) -> Rect {
-    let y = i64::from(rect.origin.y) + i64::from(by);
-    Rect {
-        origin: Point {
-            x: rect.origin.x,
-            y: i32::try_from(y).unwrap_or(i32::MAX),
-        },
-        size: rect.size,
-    }
+pub fn strip(monitor: Rect, scale_factor: f64, thickness: f64, edge: Edge) -> Rect {
+    edge.anchored(monitor, to_physical(thickness, scale_factor))
 }
 
 /// The window an earlier run left docked, if it is not `own`, the window
@@ -155,6 +112,7 @@ mod tests {
     use std::fs;
 
     use super::*;
+    use crate::layout::{Point, Size};
 
     fn rect(x: i32, y: i32, width: u32, height: u32) -> Rect {
         Rect {
@@ -185,26 +143,22 @@ mod tests {
     #[test]
     fn strip_spans_the_monitor_top_at_its_scale() {
         let monitor = rect(-1920, -200, 1920, 1080);
-        assert_eq!(strip(monitor, 1.0, 64.0), rect(-1920, -200, 1920, 64));
-        assert_eq!(strip(monitor, 1.5, 64.0), rect(-1920, -200, 1920, 96));
-        assert_eq!(none(monitor), rect(-1920, -200, 1920, 0));
+        assert_eq!(
+            strip(monitor, 1.0, 64.0, Edge::Top),
+            rect(-1920, -200, 1920, 64)
+        );
+        assert_eq!(
+            strip(monitor, 1.5, 64.0, Edge::Top),
+            rect(-1920, -200, 1920, 96)
+        );
     }
 
     #[test]
-    fn offset_follows_the_granted_strip() {
-        let monitor = rect(0, -200, 1920, 1080);
-        assert_eq!(offset(monitor, rect(0, -200, 1920, 64)), 0);
-        // Below a taskbar at the top.
-        assert_eq!(offset(monitor, rect(0, -152, 1920, 64)), 48);
-        // Never above the monitor, nor below it.
-        assert_eq!(offset(monitor, rect(0, -400, 1920, 64)), 0);
-        assert_eq!(offset(monitor, rect(0, 5000, 1920, 64)), 1080);
-    }
-
-    #[test]
-    fn lowers_a_frame() {
-        assert_eq!(lowered(rect(10, -20, 5, 6), 48), rect(10, 28, 5, 6));
-        assert_eq!(lowered(rect(0, i32::MAX - 1, 5, 6), 48).origin.y, i32::MAX);
+    fn bottom_strip_releases_at_its_outer_edge() {
+        let monitor = rect(-1920, -200, 1920, 1080);
+        let bottom = strip(monitor, 1.5, 64.0, Edge::Bottom);
+        assert_eq!(bottom, rect(-1920, 784, 1920, 96));
+        assert_eq!(Edge::Bottom.anchored(bottom, 0), rect(-1920, 880, 1920, 0));
     }
 
     #[test]

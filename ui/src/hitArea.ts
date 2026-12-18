@@ -9,6 +9,17 @@ export interface HitShape {
   radius: number;
 }
 
+/** The same edge the host is anchored to in CSS. */
+export function atBottom(): boolean {
+  return document.documentElement.dataset.edge === "bottom";
+}
+
+/** Distance inward from the selected edge. This stays constant when
+ * the native window grows from compact to full height around a panel. */
+export function edgeShape(shape: HitShape, bottom: boolean, viewport: number): HitShape {
+  return bottom ? { ...shape, y: viewport - shape.y - shape.height } : shape;
+}
+
 /** Extra room around a shape, so its shadow is drawn and not clipped. */
 export interface Margin {
   x: number;
@@ -61,7 +72,13 @@ export function trackHitArea(measure: () => HitShape[]): () => void {
 
   // Measure a panel against the full height in tauri.conf.json even
   // before its first hit area expands the compact native window.
-  document.documentElement.style.setProperty("--island-height", "640px");
+  // A high DPI display can be shorter than 640 CSS pixels. Keep the
+  // top of an upward-opening launcher (including search) reachable.
+  const fitPanels = (): void => {
+    const height = Math.min(640, window.screen.availHeight || 640);
+    document.documentElement.style.setProperty("--island-height", `${height}px`);
+  };
+  fitPanels();
 
   let last = "";
   let frame = 0;
@@ -86,7 +103,10 @@ export function trackHitArea(measure: () => HitShape[]): () => void {
     }
   };
 
-  window.addEventListener("resize", schedule);
+  window.addEventListener("resize", () => {
+    fitPanels();
+    schedule();
+  });
   schedule();
   return schedule;
 }

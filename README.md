@@ -20,7 +20,7 @@ Free and open source, for Windows 10 and 11
 ## Your taskbar could be this small
 
 Islet moves your apps, music, timers, clock and quick settings into one soft
-line at the top of the screen. The Windows taskbar slides out of the way.
+line at the top or bottom of the screen. The Windows taskbar slides out of the way.
 
 | Before | With Islet |
 |:---:|:---:|
@@ -63,11 +63,14 @@ start using your camera or microphone pop up the same way.
 |:---:|:---:|
 | <img src="docs/screenshots/clock.webp" width="400" alt="The clock's dropdown: the date, a calendar of the month, and buttons to start a timer, a Pomodoro or a stopwatch."> | <img src="docs/screenshots/quick-settings.webp" width="400" alt="Quick settings: tiles for Wi-Fi, Bluetooth, airplane mode and the battery, and sliders for volume and brightness."> |
 
-When a window needs the top of the screen, the island slides out of its way.
-Point at the top edge to bring it back. It hides for fullscreen apps and games.
-If you would rather have it stay put, dock it at the top in the settings:
-it keeps a strip of its own, and maximized windows stop below it, as they
-do at the taskbar.
+Choose **Top** or **Bottom** under **Screen edge** in Settings. Click the
+preview to align the island on the left, in the center or on the right.
+At the bottom, panels open upward.
+
+When a window reaches the island, it slides out of the way. Point at the
+visible sliver to bring it back. Turn on **Dock the island** to reserve a
+strip at that edge so maximized windows stop there. The island still hides
+for fullscreen apps and games.
 
 <img src="docs/screenshots/slide-away.webp" width="100%" alt="Screen recording of a window being maximized: the island slides off the top of the screen, then comes back while the pointer is at the top edge.">
 
@@ -146,8 +149,9 @@ It hides while a fullscreen app or game is in front on its monitor, and leaves
 <summary><b>Does it work with several monitors?</b></summary>
 <br>
 
-The island sits on your primary monitor, at the left, center or right of its top
-edge. It follows when you change monitors, resolution or scale.
+The island follows your primary monitor when you change displays, resolution
+or scale. It starts at the top center. You can choose either edge and change
+the horizontal alignment in Settings.
 </details>
 
 <details>
