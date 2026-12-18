@@ -8,6 +8,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Retry a failed app lookup or launch without losing the search. Escape
+  also closes the launcher after tabbing away from the search field.
 - Use the wheel or arrows to reach apps that do not fit. The row scrolls
   to the active app when switching windows.
 - If Windows cannot start the update installer, the island stays open

@@ -86,6 +86,9 @@ export class LauncherView {
   private readonly options: LauncherOptions;
   private apps: InstalledApp[] = [];
   private loaded = false;
+  private loadFailed = false;
+  private launching = false;
+  private feedback: HTMLElement | null = null;
   private opening = 0;
   private memoryQueue = Promise.resolve();
   private memoryRequest = 0;
@@ -114,6 +117,13 @@ export class LauncherView {
     button.setAttribute("aria-haspopup", "dialog");
     button.innerHTML = icon("start");
     button.addEventListener("click", () => this.toggle());
+    // Tab can move focus from search to the list or an action.
+    window.addEventListener("keydown", (event) => {
+      if (this.isOpen && event.key === "Escape" && !event.isComposing && !event.defaultPrevented) {
+        event.preventDefault();
+        this.options.dropdown.close();
+      }
+    });
     // Another window took the keyboard, from a click outside the island.
     window.addEventListener("blur", () => {
       if (this.isOpen) {
@@ -146,6 +156,8 @@ export class LauncherView {
     }
     const opening = ++this.opening;
     this.handedOff = false;
+    this.launching = false;
+    this.loadFailed = false;
     // Enter starts the first app, not whichever was selected last time.
     this.selected = 0;
     this.choseResult = false;
@@ -158,6 +170,15 @@ export class LauncherView {
       .catch((err: unknown) => console.error("launcher_focus failed", err))
       .finally(() => this.input?.focus());
     this.input?.focus();
+    this.loadApps(opening);
+    this.syncMemory();
+  }
+
+  private loadApps(opening: number): void {
+    if (this.loadFailed) {
+      this.loadFailed = false;
+      this.redraw();
+    }
     this.options
       .loadApps()
       .then((apps) => {
@@ -165,11 +186,16 @@ export class LauncherView {
         this.apps = apps;
         this.loaded = true;
       })
-      .catch((err: unknown) => console.error("launcher_apps failed", err))
+      .catch((err: unknown) => {
+        if (opening !== this.opening) return;
+        this.loadFailed = true;
+        this.loaded = false;
+        this.apps = [];
+        console.error("launcher_apps failed", err);
+      })
       .finally(() => {
         if (opening === this.opening) this.redraw();
       });
-    this.syncMemory();
   }
 
   /** Keep writes in click order. A late snapshot must not undo newer optimistic changes. */
@@ -205,6 +231,7 @@ export class LauncherView {
     this.observer?.disconnect();
     this.observer = null;
     this.input = null;
+    this.feedback = null;
     this.pinned = null;
     this.list = null;
     this.results = [];
@@ -249,6 +276,9 @@ export class LauncherView {
     this.observer = new ResizeObserver(() => this.drawRows());
     this.observer.observe(list);
 
+    this.feedback = element("div", "launch-error", el);
+    this.feedback.setAttribute("role", "alert");
+    this.feedback.hidden = true;
     const actions = element("div", "actions", el);
     const start = element("button", "", actions);
     start.type = "button";
@@ -260,7 +290,10 @@ export class LauncherView {
 
   /** Runs the search in the box and redraws the results. */
   private search(fromTyping: boolean): void {
-    if (fromTyping) this.choseResult = false;
+    if (fromTyping) {
+      this.choseResult = false;
+      if (this.feedback) this.feedback.hidden = true;
+    }
     const chosen = this.choseResult ? this.results[this.selected]?.id : undefined;
     const wasMostUsed = this.selected < this.mostUsed;
     const query = this.input?.value ?? "";
@@ -479,11 +512,21 @@ export class LauncherView {
     if (this.results.length === 0) {
       this.showIcons();
       const empty = element("div", "empty", list);
-      empty.textContent = !this.loaded
-        ? "Finding your apps…"
-        : query.trim() === ""
-          ? "No apps found"
-          : `No apps match “${query.trim()}”`;
+      if (this.loadFailed) {
+        empty.textContent = "Could not load apps. ";
+        const retry = button("retry", empty);
+        retry.textContent = "Try again";
+        retry.addEventListener("click", () => {
+          this.input?.focus();
+          this.loadApps(this.opening);
+        });
+      } else {
+        empty.textContent = !this.loaded
+          ? "Finding your apps…"
+          : query.trim() === ""
+            ? "No apps found"
+            : `No apps match “${query.trim()}”`;
+      }
       this.input?.removeAttribute("aria-activedescendant");
       return;
     }
@@ -627,10 +670,25 @@ export class LauncherView {
   }
 
   private launch(app: InstalledApp): void {
-    this.handedOff = true;
+    if (this.launching) return;
+    this.launching = true;
+    const opening = this.opening;
     this.options.onLaunch(app.id)
-      .then(() => this.syncMemory({ type: "launched", app: app.id }))
-      .catch((err: unknown) => console.error("launcher_launch failed", err));
-    this.options.dropdown.close();
+      .then(() => {
+        this.syncMemory({ type: "launched", app: app.id });
+        if (opening !== this.opening || !this.isOpen) return;
+        this.handedOff = true;
+        this.options.dropdown.close();
+      })
+      .catch((err: unknown) => {
+        console.error("launcher_launch failed", err);
+        if (opening !== this.opening || !this.isOpen) return;
+        this.launching = false;
+        if (this.feedback) {
+          this.feedback.textContent = "Could not open " + app.name + ". Try again.";
+          this.feedback.hidden = false;
+        }
+        this.input?.focus({ preventScroll: true });
+      });
   }
 }

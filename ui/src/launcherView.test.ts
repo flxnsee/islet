@@ -111,7 +111,7 @@ function results(dropdown: FakeDropdown): FakeElement {
 
 beforeEach(() => {
   vi.stubGlobal("document", { createElement: () => new FakeElement(), hasFocus: () => true });
-  vi.stubGlobal("window", { addEventListener: () => {} });
+  vi.stubGlobal("window", new EventTarget());
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -273,6 +273,7 @@ async function openLauncher(
   pins: string[] = [],
   launch = async () => {},
   beforeSave = async () => {},
+  loadApps = async () => ["one", "two"].map((id) => ({ id, name: id })),
 ) {
   const { LauncherView } = await import("./launcherView");
   const { applyPins } = await import("./launcher");
@@ -281,7 +282,7 @@ async function openLauncher(
   const view = new LauncherView(new FakeElement() as unknown as HTMLElement, {
     dropdown: dropdown as unknown as Dropdown,
     icons: new IconCache(async () => null),
-    loadApps: async () => ["one", "two"].map((id) => ({ id, name: id })),
+    loadApps,
     loadMemory: async () => ({ pins, used: [] }),
     remember: async (command) => {
       saved.push(command);
@@ -297,7 +298,7 @@ async function openLauncher(
   await settle();
   const tiles = () => dropdown.el.children[1].children[1]?.children ?? [];
   const pin = (index: number) => results(dropdown).querySelectorAll()[index].querySelector(".x")?.fire("click");
-  return { input: dropdown.el.children[0].children[0], tiles, pin, saved };
+  return { dropdown, input: dropdown.el.children[0].children[0], tiles, pin, saved };
 }
 
 it("returns focus to the search field after pinning or unpinning", async () => {
@@ -341,11 +342,17 @@ it("lets the user free a pin slot even when all 24 apps are unavailable", async 
 it("does not count an unsuccessful launch", async () => {
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
   try {
-    const { input, saved } = await openLauncher([], async () => { throw new Error("removed"); });
+    const { input, saved, dropdown } = await openLauncher([], async () => { throw new Error("removed"); });
+    input.value = "one";
+    input.fire("input");
     input.fire("keydown", { key: "Enter" });
     await settle();
     expect(saved).toHaveLength(0);
     expect(error).toHaveBeenCalledOnce();
+    expect(input.value).toBe("one");
+    expect(input.focused).toBe(true);
+    expect(dropdown.el.querySelector(".launch-error")?.hidden).toBe(false);
+    expect(dropdown.key).not.toBeNull();
   } finally {
     error.mockRestore();
   }
@@ -364,4 +371,30 @@ it("orders pin writes and ignores a late snapshot during a second edit", async (
   await settle();
   expect(saved).toHaveLength(2);
   expect(tiles().map((el) => el.dataset.app)).toEqual(["one", "two"]);
+});
+
+it("can retry a failed catalogue read without reopening the launcher", async () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const load = vi.fn().mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce([{ id: "one", name: "One" }]);
+    const { dropdown } = await openLauncher([], undefined, undefined, load);
+    const list = results(dropdown);
+    expect(list.querySelector(".empty")?.textContent).toContain("Could not load");
+    list.querySelector(".empty")?.querySelector(".retry")?.fire("click");
+    await settle();
+    expect(list.querySelectorAll()[0]?.dataset.app).toBe("one");
+  } finally {
+    error.mockRestore();
+  }
+});
+
+it("closes on Escape outside search, except during composition", async () => {
+  const { dropdown } = await openLauncher();
+  const escape = (isComposing: boolean) =>
+    window.dispatchEvent(Object.assign(new Event("keydown"), { key: "Escape", isComposing }));
+  escape(true);
+  expect(dropdown.key).not.toBeNull();
+  escape(false);
+  expect(dropdown.key).toBeNull();
 });
