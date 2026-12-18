@@ -18,6 +18,16 @@ images, fonts or other files.
   <img src="themes/spring-light.png" width="719" alt="Spring with pink petals and two daisies in bloom beside the clock while music plays.">
 </picture>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="themes/halloween-dark.png">
+  <img src="themes/halloween-light.png" width="719" alt="Halloween with bats, rising embers and a glowing carved pumpkin beside the clock while music plays.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="themes/winter-dark.png">
+  <img src="themes/winter-light.png" width="719" alt="Winter with falling snow, a candy cane beside the clock and fairy lights while music plays.">
+</picture>
+
 They come with Islet, from the [`themes`](../themes) folder of the repo,
 which is a good place to start from for your own. A theme of your own with
 the same id replaces a built-in one; if yours cannot be read, the built-in
