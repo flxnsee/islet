@@ -8,6 +8,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Use the wheel or arrows to reach apps that do not fit. The row scrolls
+  to the active app when switching windows.
 - If Windows cannot start the update installer, the island stays open
   and offers a retry. Asking for the update from two windows at once
   starts just one download.

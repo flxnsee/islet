@@ -9,6 +9,7 @@ import {
   sendAppsCommand,
   watchApps,
 } from "./apps";
+import { installAppScroll } from "./appScroll";
 import { AppsView } from "./appsView";
 import {
   type BatteryAlert,
@@ -254,6 +255,7 @@ if (
   if (lyricPill !== null) lineResize.observe(lyricPill);
 
   const icons = new IconCache((app) => loadIcon(app));
+  installAppScroll(row, follow);
   const apps = new AppsView(row, {
     onCommand: (command) => onAppsCommand(command),
     icons,
