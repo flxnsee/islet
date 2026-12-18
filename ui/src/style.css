@@ -1279,6 +1279,33 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   height: var(--row-height);
   scroll-margin: 2px;
 }
+.hide-apps {
+  position: absolute;
+  z-index: 1;
+  width: 110px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--drop-shadow), inset 0 0 0 1px var(--surface-2);
+  color: var(--ink);
+}
+.hide-apps:hover { color: var(--accent); }
+.app-check {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--ink-3);
+}
+.app-check:not(:empty), .actions .apply-visibility:enabled {
+  background: var(--tb);
+  color: var(--ti);
+  box-shadow: none;
+  font-weight: 600;
+}
+.apply-visibility:disabled { opacity: 0.5; }
 .results .li.is-selected { background: var(--surface-2); }
 .results .li.is-selected .t { font-weight: 600; }
 .results .empty { padding: 10px; color: var(--ink-2); white-space: normal; }

@@ -19,10 +19,12 @@ export interface LauncherMemory {
   pins: string[];
   /** The apps started from the launcher, the most used first. */
   used: string[];
+  hidden: string[];
 }
 
 /** A change to what the launcher remembers. */
 export type LauncherMemoryCommand =
+  | { type: "setHidden"; apps: string[]; hidden: boolean }
   | { type: "launched"; app: string }
   | { type: "pin"; app: string; index?: number }
   | { type: "unpin"; app: string }
@@ -173,6 +175,7 @@ export function appsByIds(apps: readonly InstalledApp[], ids: readonly string[])
  */
 export function applyPins(pins: readonly string[], command: LauncherMemoryCommand): string[] {
   const list = [...pins];
+  if (command.type === "setHidden") return list;
   const from = list.indexOf(command.app);
   switch (command.type) {
     case "pin":
@@ -191,6 +194,16 @@ export function applyPins(pins: readonly string[], command: LauncherMemoryComman
     case "launched":
       return list;
   }
+}
+
+/** Apply a batch without dropping IDs missing from the current catalogue. */
+export function applyHidden(current: string[], apps: string[], hidden: boolean): string[] {
+  const ids = new Set(current);
+  for (const id of apps) {
+    if (hidden) ids.add(id);
+    else ids.delete(id);
+  }
+  return [...ids];
 }
 
 /** The selection after moving it by `delta` among `count` results, wrapping around. */
@@ -231,11 +244,11 @@ export function launcherKey({
 }
 
 /** What the launcher remembers outside Tauri, for `?demo` and the website. */
-const pageMemory = { pins: [] as string[], counts: new Map<string, number>() };
+const pageMemory = { hidden: [] as string[], pins: [] as string[], counts: new Map<string, number>() };
 
 function pageMemoryPayload(): LauncherMemory {
   const used = [...pageMemory.counts].sort((a, b) => b[1] - a[1]).map(([id]) => id);
-  return { pins: [...pageMemory.pins], used };
+  return { pins: [...pageMemory.pins], used, hidden: [...pageMemory.hidden] };
 }
 
 /** Asks Rust what the launcher remembers. Outside Tauri, the page keeps it until it reloads. */
@@ -249,7 +262,9 @@ export function loadLauncherMemory(): Promise<LauncherMemory> {
 /** Tells Rust to count a start or change the pins, and returns what it remembers now. */
 export function rememberInLauncher(command: LauncherMemoryCommand): Promise<LauncherMemory> {
   if (!isTauri()) {
-    if (command.type === "launched") {
+    if (command.type === "setHidden") {
+      pageMemory.hidden = applyHidden(pageMemory.hidden, command.apps, command.hidden);
+    } else if (command.type === "launched") {
       pageMemory.counts.set(command.app, (pageMemory.counts.get(command.app) ?? 0) + 1);
     } else {
       pageMemory.pins = applyPins(pageMemory.pins, command);

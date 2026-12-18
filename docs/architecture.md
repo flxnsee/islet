@@ -452,11 +452,14 @@ the remaining playback time.
    weight every 30 days. When `launcher_remember` adds a launch, it applies
    that decay to the previous score first. Older files use the saved
    count as their initial score.
-   Pins and counts live in `launcher.json` in the config folder,
+   Hidden app IDs, pins and counts live in `launcher.json` in the config folder,
    separate from the pins in the line. A pin on each row pins or unpins
    the app, and pinned apps are dragged into a new order. Missing apps
    keep their slots until explicitly unpinned. The UI sends edits in
    order and preserves the selected app when history arrives late.
+   The launcher filters hidden IDs before ranking results and drawing pins.
+   Hiding keeps the pin slot and launch history intact. Running windows
+   and pins on the line are independent of this filter.
 
 ## How the island gets out of the way
 

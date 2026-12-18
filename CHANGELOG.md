@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Right-click a launcher app and choose **Hide apps** to hide several at
+  once. Use **Hidden apps** to restore them, including their launcher pins.
+
 ### Fixed
 
 - The combined Wi-Fi and Bluetooth switch now names the radios it controls
