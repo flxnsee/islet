@@ -8,6 +8,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The notification dot clears after external dismissals. Failed reads
+  offer a retry and leave the dot intact.
 - Delayed app menus and keyboard layout lists no longer replace a newer
   panel. Hiding the language button closes its list.
 - Retry a failed app lookup or launch without losing the search. Escape

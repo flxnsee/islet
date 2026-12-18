@@ -71,7 +71,9 @@ fn peek(app: &AppHandle) {
         return;
     }
     thread::sleep(SETTLE);
-    let payload = read(app, access);
+    let Ok(payload) = read(app, access) else {
+        return;
+    };
     let now = islet_core::notifications::windows_time(SystemTime::now());
     let state = app.state::<Notifications>();
     let found = {
@@ -96,14 +98,14 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn read(app: &AppHandle, access: NotificationAccess) -> NotificationsPayload {
+fn read(app: &AppHandle, access: NotificationAccess) -> Result<NotificationsPayload, String> {
     let state = app.state::<Notifications>();
     let mut list = Vec::new();
     if access == NotificationAccess::Allowed {
-        list = notifications::list().unwrap_or_else(|err| {
+        list = notifications::list().map_err(|err| {
             tracing::warn!(error = %err, "failed to read notifications");
-            Vec::new()
-        });
+            err.to_string()
+        })?;
         let mut icons = lock(&state.icons);
         icons.retain(|id, _| list.iter().any(|note| note.app_id.as_ref() == Some(id)));
         with_com(|| {
@@ -123,14 +125,14 @@ fn read(app: &AppHandle, access: NotificationAccess) -> NotificationsPayload {
         .iter()
         .filter_map(|note| note.app_id.as_ref().map(|id| (note.id, id.clone())))
         .collect();
-    NotificationsPayload { access, list }
+    Ok(NotificationsPayload { access, list })
 }
 
 /// Returns the notifications. With `ask`, first asks the user to let
 /// Islet read them. Runs off the main thread, since the user may take
 /// their time.
 #[tauri::command(async)]
-pub fn notifications_state(app: AppHandle, ask: bool) -> NotificationsPayload {
+pub fn notifications_state(app: AppHandle, ask: bool) -> Result<NotificationsPayload, String> {
     let access = if ask {
         notifications::ask()
     } else {
