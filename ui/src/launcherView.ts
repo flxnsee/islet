@@ -10,6 +10,7 @@ import {
   MOST_USED,
   MAX_LAUNCHER_PINS,
   applyPins,
+  applyHidden,
   appsByIds,
   launcherKey,
   moveSelection,
@@ -26,9 +27,9 @@ export interface LauncherOptions {
   icons: IconCache;
   /** Reads the installed apps, sorted by name. */
   loadApps: () => Promise<InstalledApp[]>;
-  /** Reads the pinned apps and the apps used most. */
+  /** Reads pins, usage and hidden apps. */
   loadMemory: () => Promise<LauncherMemory>;
-  /** Counts a start or changes the pins, and answers with what is remembered now. */
+  /** Saves an edit and returns the updated launcher state. */
   remember: (command: LauncherMemoryCommand) => Promise<LauncherMemory>;
   /** Starts an app. */
   onLaunch: (app: string) => Promise<void>;
@@ -92,7 +93,13 @@ export class LauncherView {
   private opening = 0;
   private memoryQueue = Promise.resolve();
   private memoryRequest = 0;
-  private memory: LauncherMemory = { pins: [], used: [] };
+  private memory: LauncherMemory = { pins: [], used: [], hidden: [] };
+  private memoryReady = false;
+  private mode: "browse" | "hide" | "restore" = "browse";
+  private readonly checked = new Set<string>();
+  private actions: HTMLElement | null = null;
+  private confirm: HTMLButtonElement | null = null;
+  private menu: HTMLButtonElement | null = null;
   private results: InstalledApp[] = [];
   /** How many of the results are the most used, listed under their own head. */
   private mostUsed = 0;
@@ -121,7 +128,7 @@ export class LauncherView {
     window.addEventListener("keydown", (event) => {
       if (this.isOpen && event.key === "Escape" && !event.isComposing && !event.defaultPrevented) {
         event.preventDefault();
-        this.options.dropdown.close();
+        this.escape();
       }
     });
     // Another window took the keyboard, from a click outside the island.
@@ -209,12 +216,15 @@ export class LauncherView {
         if (request === this.memoryRequest) this.setMemory(memory);
       } catch (err) {
         console.error("launcher memory failed", err);
-        if (command !== undefined && request === this.memoryRequest) this.syncMemory();
+        if (request !== this.memoryRequest) return;
+        if (command !== undefined) this.syncMemory();
+        else this.setMemory(this.memory);
       }
     });
   }
 
   private setMemory(memory: LauncherMemory): void {
+    this.memoryReady = true;
     this.memory = memory;
     this.redraw();
   }
@@ -230,6 +240,11 @@ export class LauncherView {
     this.endDrag(false);
     this.observer?.disconnect();
     this.observer = null;
+    this.dismissMenu();
+    this.actions = null;
+    this.confirm = null;
+    this.mode = "browse";
+    this.checked.clear();
     this.input = null;
     this.feedback = null;
     this.pinned = null;
@@ -279,13 +294,106 @@ export class LauncherView {
     this.feedback = element("div", "launch-error", el);
     this.feedback.setAttribute("role", "alert");
     this.feedback.hidden = true;
-    const actions = element("div", "actions", el);
-    const start = element("button", "", actions);
-    start.type = "button";
-    start.innerHTML = `${icon("power")}<span>Power and tools</span>`;
-    start.addEventListener("click", () => this.options.onMenu());
-
+    this.actions = element("div", "actions", el);
+    this.renderActions();
     this.search(false);
+  }
+
+  private renderActions(): void {
+    const actions = this.actions;
+    if (!actions) return;
+    actions.replaceChildren();
+    this.confirm = null;
+    if (this.mode === "browse") {
+      const start = button("", actions);
+      start.innerHTML = `${icon("power")}<span>Power and tools</span>`;
+      start.addEventListener("click", () => this.options.onMenu());
+      const hidden = button("hidden-apps", actions);
+      hidden.textContent = "Hidden apps";
+      hidden.addEventListener("click", () => this.setMode("restore"));
+      return;
+    }
+    const cancel = button("cancel", actions);
+    cancel.textContent = "Cancel";
+    cancel.addEventListener("click", () => this.setMode("browse"));
+    this.confirm = button("apply-visibility", actions);
+    this.confirm.dataset.tint = "lilac";
+    this.confirm.addEventListener("click", () => {
+      if (!this.checked.size) return;
+      const apps = [...this.checked];
+      const hidden = this.mode === "hide";
+      this.memory.hidden = applyHidden(this.memory.hidden, apps, hidden);
+      this.setMode("browse");
+      this.syncMemory({ type: "setHidden", apps, hidden });
+    });
+    this.updateCount();
+  }
+
+  private updateCount(): void {
+    if (!this.confirm) return;
+    const action = this.mode === "hide" ? "Hide" : "Restore";
+    this.confirm.textContent = `${action} (${this.checked.size})`;
+    this.confirm.disabled = this.checked.size === 0;
+  }
+
+  private setMode(mode: LauncherView["mode"], app?: string): void {
+    if (!this.input || !this.list) return;
+    this.dismissMenu();
+    this.mode = mode;
+    this.checked.clear();
+    if (app) this.checked.add(app);
+    this.list.setAttribute("aria-multiselectable", String(mode !== "browse"));
+    const label = mode === "restore" ? "Hidden apps" : mode === "hide" ? "Hide apps" : "Search apps";
+    this.list.setAttribute("aria-label", label);
+    this.input.placeholder = label;
+    this.input.setAttribute("aria-label", label);
+    this.input.value = "";
+    this.input.focus();
+    this.renderActions();
+    this.search(true);
+    if (app) this.select(this.results.findIndex((entry) => entry.id === app), true);
+  }
+
+  private escape(): void {
+    if (this.menu) {
+      this.dismissMenu();
+      this.input?.focus();
+    } else if (this.mode !== "browse") this.setMode("browse");
+    else this.options.dropdown.close();
+  }
+
+  private dismissMenu(): void {
+    const menu = this.menu;
+    this.menu = null;
+    menu?.remove();
+  }
+
+  private addHideMenu(target: HTMLElement, id: string): void {
+    target.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      const panel = this.actions?.parentElement;
+      if (!panel) return;
+      this.dismissMenu();
+      const menu = button("hide-apps", panel);
+      this.menu = menu;
+      menu.textContent = "Hide apps";
+      const rect = panel.getBoundingClientRect();
+      menu.style.left = `clamp(6px, ${event.clientX - rect.left}px, 100% - 116px)`;
+      menu.style.top = `clamp(6px, ${event.clientY - rect.top}px, 100% - 42px)`;
+      menu.addEventListener("blur", () => {
+        if (this.menu === menu) this.dismissMenu();
+      });
+      menu.addEventListener("click", () => this.setMode("hide", id));
+      menu.focus({ preventScroll: true });
+    });
+  }
+
+  private activate(app: InstalledApp): void {
+    if (this.mode === "browse") return this.launch(app);
+    if (!this.checked.delete(app.id)) this.checked.add(app.id);
+    this.updateCount();
+    this.redraw();
+    this.input?.focus({ preventScroll: true });
   }
 
   /** Runs the search in the box and redraws the results. */
@@ -298,13 +406,17 @@ export class LauncherView {
     const wasMostUsed = this.selected < this.mostUsed;
     const query = this.input?.value ?? "";
     const typed = query.trim() !== "";
-    if (typed) {
-      this.results = searchApps(this.apps, query, undefined, this.memory.used);
+    const hidden = new Set(this.memory.hidden);
+    const apps = this.memoryReady
+      ? this.apps.filter((app) => hidden.has(app.id) === (this.mode === "restore"))
+      : [];
+    if (typed || this.mode !== "browse") {
+      this.results = searchApps(apps, query, undefined, this.memory.used);
       this.mostUsed = 0;
     } else {
       // The most used first, then every app, as Start lists them.
-      const most = appsByIds(this.apps, this.memory.used).slice(0, MOST_USED);
-      this.results = [...most, ...this.apps];
+      const most = appsByIds(apps, this.memory.used).slice(0, MOST_USED);
+      this.results = [...most, ...apps];
       this.mostUsed = most.length;
     }
     if (chosen !== undefined) {
@@ -319,7 +431,7 @@ export class LauncherView {
     }
     // The rows first: until they are redrawn they stand for the old results.
     this.renderResults(query, fromTyping);
-    this.renderPinned(typed);
+    this.renderPinned(typed || this.mode !== "browse");
   }
 
   /* ---------- Pinned apps ---------- */
@@ -331,9 +443,10 @@ export class LauncherView {
     }
     this.tiles.clear();
     pinned.replaceChildren();
-    const apps = typed ? [] : appsByIds(this.apps, this.memory.pins);
+    const pins = this.memory.pins.filter((id) => !this.memory.hidden.includes(id));
+    const apps = typed ? [] : appsByIds(this.apps, pins);
     const installed = new Set(apps.map((app) => app.id));
-    const missing = typed || !this.loaded ? [] : this.memory.pins.filter((id) => !installed.has(id));
+    const missing = typed || !this.loaded ? [] : pins.filter((id) => !installed.has(id));
     pinned.hidden = apps.length + missing.length === 0;
     if (!pinned.hidden) {
       const full = this.memory.pins.length >= MAX_LAUNCHER_PINS;
@@ -365,6 +478,7 @@ export class LauncherView {
   private addTile(grid: HTMLElement, app: InstalledApp): void {
     const tile = element("div", "tile", grid);
     this.tiles.set(app.id, tile);
+    this.addHideMenu(tile, app.id);
     tile.setAttribute("role", "button");
     tile.dataset.app = app.id;
     tile.title = app.name;
@@ -521,10 +635,10 @@ export class LauncherView {
           this.loadApps(this.opening);
         });
       } else {
-        empty.textContent = !this.loaded
+        empty.textContent = !this.loaded || !this.memoryReady
           ? "Finding your apps…"
           : query.trim() === ""
-            ? "No apps found"
+            ? (this.mode === "restore" ? "No hidden apps" : "No apps found")
             : `No apps match “${query.trim()}”`;
       }
       this.input?.removeAttribute("aria-activedescendant");
@@ -594,22 +708,31 @@ export class LauncherView {
     const art = element("div", "app-art", row);
     fillAppArt(art, app, this.options.icons, this.iconLoaded);
     element("span", "t", row).textContent = app.name;
-    const isPinned = this.memory.pins.includes(app.id);
-    const pin = button("x", row);
-    pin.tabIndex = -1;
-    pin.innerHTML = icon(isPinned ? "unpin" : "pin");
-    pin.setAttribute("aria-label", isPinned ? `Unpin ${app.name}` : `Pin ${app.name}`);
-    pin.disabled = !isPinned && this.memory.pins.length >= MAX_LAUNCHER_PINS;
-    pin.dataset.tip = pin.disabled ? "Pin limit reached" : isPinned ? "Unpin" : "Pin";
-    pin.addEventListener("click", (event) => {
-      event.stopPropagation();
-      this.change({ type: isPinned ? "unpin" : "pin", app: app.id });
-    });
+    if (this.mode === "browse") {
+      this.addHideMenu(row, app.id);
+      const isPinned = this.memory.pins.includes(app.id);
+      const pin = button("x", row);
+      pin.tabIndex = -1;
+      pin.innerHTML = icon(isPinned ? "unpin" : "pin");
+      pin.setAttribute("aria-label", isPinned ? `Unpin ${app.name}` : `Pin ${app.name}`);
+      pin.disabled = !isPinned && this.memory.pins.length >= MAX_LAUNCHER_PINS;
+      pin.dataset.tip = pin.disabled ? "Pin limit reached" : isPinned ? "Unpin" : "Pin";
+      pin.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this.change({ type: isPinned ? "unpin" : "pin", app: app.id });
+      });
+    } else {
+      const checked = this.checked.has(app.id);
+      row.setAttribute("aria-selected", String(checked));
+      const check = element("span", "app-check", row);
+      check.dataset.tint = "lilac";
+      check.textContent = checked ? "✓" : "";
+    }
     row.addEventListener("pointermove", () => {
       this.choseResult = true;
       if (this.selected !== i) this.select(i, false);
     });
-    row.addEventListener("click", () => this.launch(app));
+    row.addEventListener("click", () => this.activate(app));
   }
 
   private readonly iconLoaded = (id: string): void => {
@@ -631,13 +754,13 @@ export class LauncherView {
     if (this.list === null || index < 0) return;
     const previous = this.rows.get(this.selected);
     previous?.classList.remove("is-selected");
-    previous?.setAttribute("aria-selected", "false");
+    if (this.mode === "browse") previous?.setAttribute("aria-selected", "false");
     this.selected = index;
     if (!this.rows.has(index)) this.drawRows();
     const row = this.rows.get(index);
     if (row === undefined) return;
     row.classList.add("is-selected");
-    row.setAttribute("aria-selected", "true");
+    if (this.mode === "browse") row.setAttribute("aria-selected", "true");
     this.input?.setAttribute("aria-activedescendant", row.id);
     if (scroll) row.scrollIntoView({ block: "nearest" });
   }
@@ -659,12 +782,12 @@ export class LauncherView {
       case "launch": {
         const app = this.results[this.selected];
         if (app !== undefined) {
-          this.launch(app);
+          this.activate(app);
         }
         break;
       }
       case "close":
-        this.options.dropdown.close();
+        this.escape();
         break;
     }
   }

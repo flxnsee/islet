@@ -33,6 +33,8 @@ class FakeElement {
     },
   };
 
+  get parentElement() { return this.parent; }
+
   append(child: FakeElement): void {
     child.parent = this;
     this.children.push(child);
@@ -132,22 +134,30 @@ describe("LauncherView", () => {
     const { LauncherView } = await import("./launcherView");
     const dropdown = new FakeDropdown();
     const launched: string[] = [];
-    let finish!: (value: { pins: string[]; used: string[] }) => void;
+    let initial = true;
+    let finish!: (value: { pins: string[]; hidden: string[]; used: string[] }) => void;
     const view = new LauncherView(new FakeElement() as unknown as HTMLElement, {
       dropdown: dropdown as unknown as Dropdown,
       icons: new IconCache(async () => null),
       loadApps: async () => ["one", "two", "three"].map((id) => ({ id, name: id })),
-      loadMemory: () => new Promise((resolve) => { finish = resolve; }),
-      remember: async () => ({ pins: [], used: [] }),
+      loadMemory: async () => {
+        if (initial) return { pins: [], hidden: [], used: [] };
+        return new Promise((resolve) => { finish = resolve; });
+      },
+      remember: async () => ({ pins: [], hidden: [], used: [] }),
       onLaunch: async (id) => { launched.push(id); },
       onFocus: async () => {},
       onMenu: () => {},
     });
     view.toggle();
+    await settle();
+    initial = false;
+    view.toggle();
+    view.toggle();
     await new Promise((resolve) => setTimeout(resolve));
     const input = dropdown.el.children[0].children[0];
     input.fire("keydown", { key: "ArrowDown" });
-    finish({ pins: [], used: ["three"] });
+    finish({ pins: [], hidden: [], used: ["three"] });
     await new Promise((resolve) => setTimeout(resolve));
     input.fire("keydown", { key: "Enter" });
     expect(launched).toEqual(["two"]);
@@ -161,8 +171,8 @@ describe("LauncherView", () => {
       dropdown: dropdown as unknown as Dropdown,
       icons: new IconCache(async (id) => `data:${id}`),
       loadApps: async () => Array.from({ length: 1000 }, (_, i) => ({ id: String(i), name: String(i) })),
-      loadMemory: async () => ({ pins: [], used: [] }),
-      remember: async () => ({ pins: [], used: [] }),
+      loadMemory: async () => ({ pins: [], hidden: [], used: [] }),
+      remember: async () => ({ pins: [], hidden: [], used: [] }),
       onLaunch: async (app) => { launched.push(app); },
       onFocus: async () => {},
       onMenu: () => {},
@@ -192,8 +202,8 @@ describe("LauncherView", () => {
       dropdown: dropdown as unknown as Dropdown,
       icons: new IconCache(async () => null),
       loadApps: async () => ["Browser", "Calendar", "Mail"].map((name) => ({ id: name, name })),
-      loadMemory: async () => ({ pins: [], used: [] }),
-      remember: async () => ({ pins: [], used: [] }),
+      loadMemory: async () => ({ pins: [], hidden: [], used: [] }),
+      remember: async () => ({ pins: [], hidden: [], used: [] }),
       onLaunch: async (app) => { launched.push(app); },
       onFocus: async () => {},
       onMenu: () => {},
@@ -229,10 +239,11 @@ describe("LauncherView", () => {
       dropdown: dropdown as unknown as Dropdown,
       icons: new IconCache(async () => null),
       loadApps: async () => ["Browser", "Calendar", "Mail"].map((name) => ({ id: name, name })),
-      loadMemory: async () => ({ pins: ["Calendar", "Gone"], used: ["Mail", "Gone", "Browser"] }),
+      loadMemory: async () => ({ pins: ["Calendar", "Gone"], hidden: [], used: ["Mail", "Gone", "Browser"] }),
       remember: async (command) => {
+        if (command.type === "setHidden") throw new Error("unexpected visibility change");
         remembered.push(`${command.type} ${command.app}`);
-        return { pins: ["Calendar"], used: ["Mail", "Browser"] };
+        return { pins: ["Calendar"], hidden: [], used: ["Mail", "Browser"] };
       },
       onLaunch: async (app) => { launched.push(app); },
       onFocus: async () => {},
@@ -276,19 +287,21 @@ async function openLauncher(
   loadApps = async () => ["one", "two"].map((id) => ({ id, name: id })),
 ) {
   const { LauncherView } = await import("./launcherView");
-  const { applyPins } = await import("./launcher");
+  let hidden: string[] = [];
+  const { applyPins, applyHidden } = await import("./launcher");
   const dropdown = new FakeDropdown();
   const saved: LauncherMemoryCommand[] = [];
   const view = new LauncherView(new FakeElement() as unknown as HTMLElement, {
     dropdown: dropdown as unknown as Dropdown,
     icons: new IconCache(async () => null),
     loadApps,
-    loadMemory: async () => ({ pins, used: [] }),
+    loadMemory: async () => ({ pins, hidden, used: [] }),
     remember: async (command) => {
       saved.push(command);
       await beforeSave();
+      if (command.type === "setHidden") hidden = applyHidden(hidden, command.apps, command.hidden);
       pins = applyPins(pins, command);
-      return { pins, used: [] };
+      return { pins, hidden, used: [] };
     },
     onLaunch: launch,
     onFocus: async () => {},
@@ -397,4 +410,41 @@ it("closes on Escape outside search, except during composition", async () => {
   expect(dropdown.key).not.toBeNull();
   escape(false);
   expect(dropdown.key).toBeNull();
+});
+
+it("hides across searches in one batch and restores pins without launching", async () => {
+  const launch = vi.fn(async () => {});
+  const { dropdown, input, tiles, saved } = await openLauncher(["one"], launch);
+  const rows = () => results(dropdown).querySelectorAll();
+  const action = (name: string) => dropdown.el.querySelector(".actions")?.querySelector(name)?.fire("click");
+  tiles()[0].fire("contextmenu");
+  dropdown.el.querySelector(".hide-apps")?.fire("click");
+  input.value = "two";
+  input.fire("input");
+  input.fire("keydown", { key: "Enter" });
+  action(".apply-visibility");
+  await settle();
+  expect(saved).toEqual([{ type: "setHidden", apps: ["one", "two"], hidden: true }]);
+  expect(tiles()).toHaveLength(0);
+  expect(rows()).toHaveLength(0);
+  input.value = "one";
+  input.fire("input");
+  expect(rows()).toHaveLength(0);
+  action(".hidden-apps");
+  expect(rows()).toHaveLength(2);
+  rows()[0].fire("click");
+  action(".apply-visibility");
+  await settle();
+  expect(tiles()).toHaveLength(1);
+  expect(rows().map((row) => row.dataset.app)).toEqual(["one"]);
+  expect(launch).not.toHaveBeenCalled();
+});
+
+it("cancels a pending selection on Escape", async () => {
+  const { dropdown, input, saved } = await openLauncher();
+  results(dropdown).querySelectorAll()[1].fire("contextmenu");
+  dropdown.el.querySelector(".hide-apps")?.fire("click");
+  input.fire("keydown", { key: "Escape" });
+  expect(dropdown.el.querySelector(".actions")?.querySelector(".hidden-apps")).toBeTruthy();
+  expect(saved).toEqual([]);
 });

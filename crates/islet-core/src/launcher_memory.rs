@@ -7,6 +7,7 @@
 //! this week. Both are saved as a small JSON file by
 //! [`LauncherMemoryStore`].
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -53,6 +54,10 @@ impl AppUse {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum LauncherMemoryCommand {
+    SetHidden {
+        apps: Vec<AppKey>,
+        hidden: bool,
+    },
     /// The app was started from the launcher.
     Launched {
         app: AppKey,
@@ -77,6 +82,8 @@ pub enum LauncherMemoryCommand {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LauncherMemoryPayload {
+    /// Hidden only in the launcher. Pin order and usage survive restoration.
+    pub hidden: BTreeSet<AppKey>,
     /// The pinned apps, in the order the user chose.
     pub pins: Vec<AppKey>,
     /// The apps started from the launcher, the most used first.
@@ -86,6 +93,7 @@ pub struct LauncherMemoryPayload {
 /// The launcher's pinned apps and how much each app was used.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LauncherMemory {
+    hidden: BTreeSet<AppKey>,
     pins: Vec<AppKey>,
     uses: Vec<AppUse>,
 }
@@ -95,6 +103,17 @@ impl LauncherMemory {
     /// anything changed.
     pub fn apply(&mut self, command: LauncherMemoryCommand, today: u32) -> bool {
         match command {
+            LauncherMemoryCommand::SetHidden { apps, hidden } => {
+                let before = self.hidden.len();
+                if hidden {
+                    self.hidden.extend(apps);
+                } else {
+                    for app in apps {
+                        self.hidden.remove(&app);
+                    }
+                }
+                before != self.hidden.len()
+            }
             LauncherMemoryCommand::Launched { app } => {
                 self.record_launch(app, today);
                 true
@@ -174,7 +193,8 @@ impl LauncherMemory {
         let mut ranked = self.clone();
         ranked.sort_uses(today);
         LauncherMemoryPayload {
-            pins: self.pins.clone(),
+            hidden: ranked.hidden,
+            pins: ranked.pins,
             used: ranked.uses.into_iter().map(|entry| entry.app).collect(),
         }
     }
@@ -187,6 +207,7 @@ impl LauncherMemory {
     pub fn to_json(&self) -> Result<String, LauncherMemoryError> {
         let file = MemoryFile {
             version: FILE_VERSION,
+            hidden: self.hidden.clone(),
             pins: self.pins.clone(),
             uses: self.uses.clone(),
         };
@@ -202,7 +223,10 @@ impl LauncherMemory {
     pub fn from_json(text: &str) -> Result<Self, LauncherMemoryError> {
         let file: MemoryFile =
             serde_json::from_str(file::strip_bom(text)).map_err(LauncherMemoryError::Parse)?;
-        let mut memory = Self::default();
+        let mut memory = Self {
+            hidden: file.hidden,
+            ..Self::default()
+        };
         for app in file.pins {
             memory.pin(app, None);
         }
@@ -219,6 +243,8 @@ impl LauncherMemory {
 #[derive(Debug, Serialize, Deserialize)]
 struct MemoryFile {
     version: u32,
+    #[serde(default)]
+    hidden: BTreeSet<AppKey>,
     #[serde(default)]
     pins: Vec<AppKey>,
     #[serde(default)]
@@ -293,6 +319,33 @@ mod tests {
 
     fn keys(names: &[&str]) -> Vec<AppKey> {
         names.iter().map(|name| key(name)).collect()
+    }
+
+    #[test]
+    fn hiding_survives_restart_without_changing_pins_or_usage() {
+        let mut memory = LauncherMemory::from_json(r#"{"version":1}"#).unwrap();
+        assert!(memory.payload(0).hidden.is_empty());
+        memory.pin(key("a"), None);
+        memory.record_launch(key("b"), 0);
+        let hide = LauncherMemoryCommand::SetHidden {
+            apps: keys(&["a", "b", "a"]),
+            hidden: true,
+        };
+        assert!(memory.apply(hide.clone(), 0));
+        assert!(!memory.apply(hide, 0));
+        let mut loaded = LauncherMemory::from_json(&memory.to_json().unwrap()).unwrap();
+        assert_eq!(loaded.payload(0).hidden.len(), 2);
+        assert!(loaded.apply(
+            LauncherMemoryCommand::SetHidden {
+                apps: keys(&["b"]),
+                hidden: false
+            },
+            0
+        ));
+        let snapshot = loaded.payload(0);
+        assert_eq!(snapshot.hidden, BTreeSet::from([key("a")]));
+        assert_eq!(snapshot.pins, keys(&["a"]));
+        assert_eq!(snapshot.used, keys(&["b"]));
     }
 
     #[test]
