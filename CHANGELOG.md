@@ -8,6 +8,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The combined Wi-Fi and Bluetooth switch now names the radios it controls
+  and handles multiple adapters. Newer network scans take precedence.
 - Rapid settings changes are saved in the order you made them.
 - The notification dot clears after external dismissals. Failed reads
   offer a retry and leave the dot intact.

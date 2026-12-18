@@ -60,7 +60,7 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/system.ts` | Every call the panels make to Rust, in one object the demo can replace, and the tray's icons merged by revision. |
 | `ui/src/systemDemo.ts` | Development only: stands in for Windows behind the panels in `?demo`: tray icons, radios, networks, notifications, languages and recent files. |
 | `ui/src/trayView.ts` | The chevron and the language button before the clock: the grid of tray icons, whose clicks go to their apps, and the list of input languages. |
-| `ui/src/quick.ts` | What the quick settings tiles say, airplane mode as every radio being off, how to join a network, and sending only the latest slider value. |
+| `ui/src/quick.ts` | What the quick settings tiles say, combined Wi-Fi and Bluetooth controls, how to join a network, and sending only the latest slider value. |
 | `ui/src/quickView.ts` | The quick settings under the status marks: tiles, the volume and brightness sliders, and the Wi-Fi networks. |
 | `ui/src/startMenu.ts` | The menu of a right click on Start: Windows' tools and the power buttons, with "Sure?" before restarting or shutting down. |
 | `ui/src/dom.ts` | Small helpers for building dropdown rows. |
@@ -620,8 +620,10 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
 1. Quick settings read the Wi-Fi and Bluetooth radios with
    `Windows.Devices.Radios` and the built-in screen's brightness through
    its driver's documented control codes (`IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS`
-   and `IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS`), and change them the same way. Airplane mode turns every radio off
-   and remembers which were on to turn them back on. The volume goes
+   and `IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS`), and change them the same way. The combined
+   switch controls Wi-Fi and Bluetooth when both are available. It remembers
+   which kinds were on and reports a kind as on when any adapter of that kind
+   is on. Cellular radios and the Windows flight mode setting are independent. The volume goes
    through the volume watcher's Core Audio endpoint. A slider sends only
    its latest value, one at a time.
 2. The Wi-Fi list comes from the Native Wifi API (`WlanGetAvailableNetworkList`),

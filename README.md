@@ -52,7 +52,7 @@ start using your camera or microphone pop up the same way.
 - **Clock:** a calendar and timers.
 - **Notifications:** the bell beside the clock lists them, and a dot on it
   says a new one came.
-- **Quick settings:** Wi-Fi networks, Bluetooth, airplane mode, volume and
+- **Quick settings:** Wi-Fi networks, Bluetooth, a combined wireless switch, volume and
   brightness.
 - **Tray and languages:** the icons apps keep in the tray, and your input
   languages.

@@ -42,13 +42,13 @@ export function litRadios(state: QuickState): RadioKind[] {
   return RADIOS.filter((kind) => state[kind] === true);
 }
 
-/** Airplane mode is every radio being off. */
-export function isAirplane(state: QuickState): boolean {
+/** Whether all supported Wi-Fi and Bluetooth radios are off. */
+export function wirelessOff(state: QuickState): boolean {
   return knownRadios(state).length > 0 && litRadios(state).length === 0;
 }
 
 /**
- * The radios to turn on when airplane mode ends: those that were on
+ * The radios to restore with the combined switch: those that were on
  * before it, or all of them if none is remembered.
  */
 export function radiosToRestore(state: QuickState, before: RadioKind[]): RadioKind[] {

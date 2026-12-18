@@ -4,7 +4,7 @@ import {
   SliderFeedback,
   batteryTile,
   canJoin,
-  isAirplane,
+  wirelessOff,
   litRadios,
   networkDetail,
   radiosToRestore,
@@ -52,12 +52,12 @@ describe("batteryTile", () => {
   });
 });
 
-describe("airplane mode", () => {
+describe("combined wireless switch", () => {
   it("is every radio being off", () => {
-    expect(isAirplane(radios(false, false))).toBe(true);
-    expect(isAirplane(radios(false, null))).toBe(true);
-    expect(isAirplane(radios(true, false))).toBe(false);
-    expect(isAirplane(radios(null, null))).toBe(false);
+    expect(wirelessOff(radios(false, false))).toBe(true);
+    expect(wirelessOff(radios(false, null))).toBe(true);
+    expect(wirelessOff(radios(true, false))).toBe(false);
+    expect(wirelessOff(radios(null, null))).toBe(false);
   });
 
   it("brings back the radios that were on", () => {
