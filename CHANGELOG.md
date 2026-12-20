@@ -12,6 +12,10 @@ project uses [Semantic Versioning](https://semver.org/).
   slide down when a window needs the space, or dock along the bottom.
 - Right-click a launcher app and choose **Hide apps** to hide several at
   once. Use **Hidden apps** to restore them, including their launcher pins.
+- A seek bar for the song playing. Rest the pointer on the music capsule
+  to see how far the song is, and drag the bar to move through it. It is
+  in the lyrics panel too. Players that do not allow seeking show the
+  position only.
 
 ### Fixed
 

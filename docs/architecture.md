@@ -69,6 +69,8 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/statusDemo.ts` | Development only: in `?demo`, `i` steps through network states, and the sound mark follows the volume keys of the level demo. |
 | `ui/src/media.ts` | Listens for media changes from Rust and merges them by revision, since the first `media_state` reply can arrive after newer events. Sends transport commands. |
 | `ui/src/nowPlaying.ts` | The media capsule: art, title and level meter, swapping to previous, play/pause and next on hover. |
+| `ui/src/mediaPanel.ts` | The panel that opens while the pointer rests on the media capsule: art, title, artist and the seek bar. |
+| `ui/src/seekBar.ts` | The seek bar in the media and lyrics panels: the time, a bar to drag and the song's length, and where the song is between the player's reports and right after a seek. |
 | `ui/src/mediaDemo.ts` | Development only: a fake media session for `http://localhost:1420/?demo`. |
 | `ui/src/battery.ts` | Listens for battery changes from Rust, merges them by revision, and picks the popup's label, colour and duration. |
 | `ui/src/batteryView.ts` | The battery mark beside the clock and the battery popup: icon, status and charge. |
@@ -146,6 +148,13 @@ buttons download it right away, and runs again after each release.
    image is only included when it changed, as a `data:` URL.
 5. Transport buttons call `media_command`, which runs on the same worker
    thread through the documented `TryTogglePlayPauseAsync` and skip calls.
+6. The seek bar works out the position from the last report, once a second
+   and only while its panel is open. Letting go of it sends one `seek`,
+   which becomes `TryChangePlaybackPositionAsync`. The bar stays where it
+   was put until the player reports again, for at most two seconds, then
+   shows the reported position, so a seek the player turned down does not
+   stick. Without a timeline there is no bar, and a player that takes no
+   seeks gets one that cannot be dragged.
 
 ## How lyrics follow playback
 

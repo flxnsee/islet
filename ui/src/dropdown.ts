@@ -126,6 +126,11 @@ export class Dropdown {
     return this.current === null ? null : this.el;
   }
 
+  /** Whether what is open opened on hover, and closes by itself. */
+  get onHover(): boolean {
+    return this.current !== null && this.options.hover === true;
+  }
+
   /** Milliseconds since the dropdown was last clicked, or opened. */
   sinceTouched(): number {
     return performance.now() - this.touched;

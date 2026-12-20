@@ -49,6 +49,7 @@ import {
   sendMediaCommand,
   watchMedia,
 } from "./media";
+import { MediaPanel } from "./mediaPanel";
 import { animate, installEasings, kick, onMotionFrame } from "./motion";
 import { updateNotches } from "./notch";
 import { NotificationsView } from "./notificationsView";
@@ -313,9 +314,11 @@ if (
     update: () => islandButton(update),
     onUpdate: () => runUpdate("install"),
   });
+  const seek = (positionMs: number): void => onMediaCommand({ seek: { positionMs } });
+  const mediaPanel = new MediaPanel(mediaSlot, dropdown, seek);
   const lyricsPanel = new LyricsPanel({
     dropdown,
-    onSeek: (positionMs) => onMediaCommand({ seek: { positionMs } }),
+    onSeek: seek,
     onPill: (hidden) => {
       lyricsView?.setHidden(hidden);
       renderLyrics();
@@ -447,7 +450,9 @@ if (
   let mediaMoment = "";
   const renderMedia = (): void => {
     if (mediaState !== null) {
-      nowPlaying.render(shows("media") ? mediaState : { ...mediaState, session: null });
+      const shown = shows("media") ? mediaState : { ...mediaState, session: null };
+      nowPlaying.render(shown);
+      mediaPanel.update(shown.session, shown.artwork);
     }
   };
   let lyricsPayload = NO_LYRICS;
