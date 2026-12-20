@@ -12,11 +12,10 @@ const SETTINGS_LABEL: &str = "settings";
 /// The window's page.
 const SETTINGS_PAGE: &str = "settings.html";
 
-/// The window's width in logical pixels: `.window` in `settings.css`.
-const WIDTH: f64 = 432.0;
-
-/// The window's height until its page reports how tall it is.
-const FIRST_HEIGHT: f64 = 700.0;
+/// The window's size in logical pixels: `.window` in `settings.css`. It
+/// stays the same from page to page, so nothing jumps between them.
+const WIDTH: f64 = 792.0;
+const HEIGHT: f64 = 612.0;
 
 /// Opens the settings window, or brings it to the front.
 ///
@@ -36,11 +35,11 @@ fn open(app: &AppHandle) -> anyhow::Result<()> {
             .set_focus()
             .context("failed to bring the settings to the front");
     }
-    // It stays hidden until its page calls `fit_settings`.
+    // It stays hidden until its page calls `show_settings`.
     let mut builder =
         WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App(SETTINGS_PAGE.into()))
             .title("Islet settings")
-            .inner_size(WIDTH, FIRST_HEIGHT)
+            .inner_size(WIDTH, HEIGHT)
             .theme(crate::look::window_theme(app))
             .visible(false)
             .transparent(true)
@@ -79,44 +78,55 @@ fn keep_frame_unpainted(app: &AppHandle, window: &WebviewWindow) {
     }
 }
 
-/// Makes the settings window `height` logical pixels tall, or as tall as
-/// the screen has room for, and shows it if it is still hidden.
+/// Shows the settings window once its page is ready, as large as the
+/// screen has room for.
 #[tauri::command]
-pub fn fit_settings(window: WebviewWindow, height: f64) -> Result<(), String> {
-    fit(&window, height).map_err(|err| {
+pub fn show_settings(window: WebviewWindow) -> Result<(), String> {
+    show(&window).map_err(|err| {
         tracing::warn!(error = format!("{err:#}"), "failed to show the settings");
         format!("{err:#}")
     })
 }
 
-fn fit(window: &WebviewWindow, height: f64) -> anyhow::Result<()> {
+fn show(window: &WebviewWindow) -> anyhow::Result<()> {
     anyhow::ensure!(
         window.label() == SETTINGS_LABEL,
-        "only the settings window can be fitted"
+        "only the settings window can be shown"
     );
-    anyhow::ensure!(
-        height.is_finite() && height > 0.0,
-        "{height} is not a height"
-    );
-    let height = match window
-        .current_monitor()
-        .context("failed to query the settings' monitor")?
-    {
-        Some(monitor) => {
-            height.min(f64::from(monitor.work_area().size.height) / monitor.scale_factor())
-        }
-        None => height,
-    };
-    window
-        .set_size(LogicalSize::new(WIDTH, height))
-        .context("failed to resize the settings")?;
     if window
         .is_visible()
         .context("failed to look at the settings")?
     {
         return Ok(());
     }
+    if let Some(monitor) = window
+        .current_monitor()
+        .context("failed to query the settings' monitor")?
+    {
+        let room: LogicalSize<f64> = monitor.work_area().size.to_logical(monitor.scale_factor());
+        window
+            .set_size(fitted(room))
+            .context("failed to resize the settings")?;
+    }
     window.center().context("failed to center the settings")?;
     window.show().context("failed to show the settings")?;
     window.set_focus().context("failed to focus the settings")
+}
+
+/// The window's size on a screen with `room` for it.
+fn fitted(room: LogicalSize<f64>) -> LogicalSize<f64> {
+    LogicalSize::new(WIDTH.min(room.width), HEIGHT.min(room.height))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_small_screen_makes_the_window_smaller() {
+        let full = fitted(LogicalSize::new(1920.0, 1040.0));
+        assert_eq!(full, LogicalSize::new(WIDTH, HEIGHT));
+        let small = fitted(LogicalSize::new(683.0, 344.0));
+        assert_eq!(small, LogicalSize::new(683.0, 344.0));
+    }
 }

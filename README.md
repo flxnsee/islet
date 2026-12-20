@@ -63,9 +63,9 @@ start using your camera or microphone pop up the same way.
 |:---:|:---:|
 | <img src="docs/screenshots/clock.webp" width="400" alt="The clock's dropdown: the date, a calendar of the month, and buttons to start a timer, a Pomodoro or a stopwatch."> | <img src="docs/screenshots/quick-settings.webp" width="400" alt="Quick settings: tiles for Wi-Fi, Bluetooth, airplane mode and the battery, and sliders for volume and brightness."> |
 
-Choose **Top** or **Bottom** under **Screen edge** in Settings. Click the
-preview to align the island on the left, in the center or on the right.
-At the bottom, panels open upward.
+Click the picture of your screen in Settings to put the island at the top
+or the bottom, on the left, in the center or on the right. At the bottom,
+panels open upward.
 
 When a window reaches the island, it slides out of the way. Point at the
 visible sliver to bring it back. Turn on **Dock the island** to reserve a

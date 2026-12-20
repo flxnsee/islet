@@ -75,8 +75,7 @@ export type SettingsChange =
   | { type: "takeOver"; on: boolean }
   | { type: "hideCompletely"; on: boolean }
   | { type: "theme"; id: string | null; auto: boolean }
-  | { type: "edge"; edge: Edge }
-  | { type: "place"; place: Place }
+  | { type: "spot"; edge: Edge; place: Place }
   | { type: "dock"; on: boolean }
   | { type: "slideAway"; on: boolean }
   | { type: "hideInFullscreen"; on: boolean }
@@ -130,10 +129,11 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, taskbar: { ...settings.taskbar, hideCompletely: change.on } };
     case "theme":
       return { ...settings, theme: { id: change.id, auto: change.auto } };
-    case "edge":
-      return { ...settings, island: { ...settings.island, edge: change.edge } };
-    case "place":
-      return { ...settings, island: { ...settings.island, place: change.place } };
+    case "spot":
+      return {
+        ...settings,
+        island: { ...settings.island, edge: change.edge, place: change.place },
+      };
     case "dock":
       return { ...settings, island: { ...settings.island, dock: change.on } };
     case "slideAway":

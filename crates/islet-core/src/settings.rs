@@ -353,10 +353,9 @@ pub enum SettingsChange {
     ColorMode { mode: ColorMode },
     /// Whether a theme's particles fall in the line.
     Particles { on: bool },
-    /// Where the island sits.
-    Place { place: Place },
-    /// The screen edge, independent of horizontal alignment.
-    Edge { edge: Edge },
+    /// Where the island sits: the screen edge and the place along it at
+    /// once, so it moves there in one go.
+    Spot { edge: Edge, place: Place },
     /// Whether it docks at the chosen edge.
     Dock { on: bool },
     /// Whether it slides away from windows.
@@ -390,8 +389,10 @@ impl Settings {
             SettingsChange::TakeOver { on } => self.taskbar.take_over = on,
             SettingsChange::HideCompletely { on } => self.taskbar.hide_completely = on,
             SettingsChange::Theme { id, auto } => self.theme = ThemeSettings { id, auto },
-            SettingsChange::Edge { edge } => self.island.edge = edge,
-            SettingsChange::Place { place } => self.island.place = place,
+            SettingsChange::Spot { edge, place } => {
+                self.island.edge = edge;
+                self.island.place = place;
+            }
             SettingsChange::Dock { on } => self.island.dock = on,
             SettingsChange::SlideAway { on } => self.island.slide_away = on,
             SettingsChange::HideInFullscreen { on } => self.island.hide_in_fullscreen = on,
@@ -692,8 +693,7 @@ mod tests {
             r#"{ "type": "takeOver", "on": false }"#,
             r#"{ "type": "hideCompletely", "on": true }"#,
             r#"{ "type": "theme", "id": "winter", "auto": false }"#,
-            r#"{ "type": "edge", "edge": "bottom" }"#,
-            r#"{ "type": "place", "place": "right" }"#,
+            r#"{ "type": "spot", "edge": "bottom", "place": "right" }"#,
             r#"{ "type": "dock", "on": true }"#,
             r#"{ "type": "slideAway", "on": false }"#,
             r#"{ "type": "hideInFullscreen", "on": false }"#,

@@ -1,7 +1,9 @@
 /*
- * The settings window: one small sheet in the island's colours, so a theme
- * changes it too. The window is transparent and has no frame, so its
- * outline is the sheet's own. Goes over style.css.
+ * The settings window: the island's ticket, turned on its side. The stub
+ * on the left has the pages and the search, and a tear joins it to the
+ * page. In the island's colours, so a theme changes it too. The window is
+ * transparent and has no frame, so its outline is the sheet's own. Goes
+ * over style.css.
  */
 
 :root {
@@ -10,13 +12,15 @@
   --edge: color-mix(in oklab, var(--ink-3) 60%, transparent);
   --shade: light-dark(rgb(70 60 120 / 14%), rgb(0 0 0 / 38%));
   --wall: linear-gradient(160deg, light-dark(#dfe6f0, #3d4660), light-dark(#f1e6dc, #5a4f6b));
+  --stub: 208px;
+  --tear: 20px;
+  --bite: 8px;
 }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .window {
-  width: 432px;
-  margin: 0 auto;
+  height: 100%;
   padding: 16px;
   color: var(--ink);
   filter: drop-shadow(0 1px 1px var(--shade)) drop-shadow(0 4px 8px var(--shade));
@@ -25,20 +29,119 @@
 
 @keyframes arrive { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
 
-/* On a screen too low for all of it, the sheet scrolls. */
+/* The island's notch: a bite above and below the perforation. */
 .sheet {
-  max-height: calc(100vh - 32px);
-  overflow: hidden auto;
+  --x: calc(var(--stub) + var(--tear) / 2);
+  --bitten: #0000 calc(100% - 0.6px), #000;
+  display: grid;
+  grid-template-columns: var(--stub) var(--tear) minmax(0, 1fr);
+  height: 100%;
+  overflow: hidden;
   border-radius: 24px;
   background: var(--surface);
-  scrollbar-width: none;
+  mask:
+    radial-gradient(circle var(--bite) at var(--x) 0, var(--bitten)),
+    radial-gradient(circle var(--bite) at var(--x) 100%, var(--bitten));
+  mask-composite: intersect;
   transition: background-color 0.4s ease, color 0.4s ease;
 }
 
-.parts { position: relative; padding: 0 22px 20px; }
+.tear { display: grid; justify-items: center; padding: 16px 0; color: var(--ink-3); }
 
-.bar { display: flex; align-items: center; height: 56px; margin-right: -10px; }
-.bar h1 { flex: 1; margin: 0; font-size: 15px; font-weight: 600; line-height: 56px; }
+.tear::before {
+  content: "";
+  width: 2px;
+  background: radial-gradient(circle, currentColor 0.95px, transparent 1.4px) center top / 2px 5px repeat-y;
+}
+
+/* ---------- The stub: search and pages ---------- */
+
+.stub { display: flex; flex-direction: column; min-width: 0; padding: 0 6px 14px 16px; }
+.stub h1 { margin: 0; padding-left: 6px; font-size: 15px; font-weight: 600; line-height: 60px; }
+
+.find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+}
+
+.find:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.find .i { width: 15px; height: 15px; }
+
+.find input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+
+.find input::placeholder { color: var(--ink-soft); }
+
+.tabs { position: relative; display: grid; gap: 4px; margin-top: 14px; }
+
+.tab,
+.mark { height: 38px; border-radius: 19px; }
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  color: var(--ink-soft);
+  text-align: left;
+  transition: color 0.25s ease;
+}
+
+.tab b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.tab .i { width: 17px; height: 17px; transition: transform var(--pop-ms) var(--pop); }
+.tab:hover { color: var(--ink); }
+.tab:hover .i { transform: scale(1.1); }
+.tab:active .i { transform: scale(0.86); transition-duration: 0.1s; }
+.tab[aria-selected="true"] { color: var(--ti); }
+.tab[aria-selected="true"] b { font-weight: 600; }
+
+/* One capsule that glides to the open page, as in the line. */
+.mark {
+  position: absolute;
+  inset: 0 0 auto;
+  background: var(--tb, transparent);
+  transform: translateY(calc(var(--at, 0) * 42px));
+  transition: transform var(--soft-ms) var(--soft), background-color 0.3s ease, opacity 0.2s ease;
+}
+
+.is-searching .mark { opacity: 0; }
+
+.version {
+  align-self: flex-start;
+  height: 28px;
+  margin-top: auto;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--tb, transparent);
+  color: var(--ti, var(--ink-soft));
+  font-size: 12px;
+  transition: background-color 0.2s ease;
+}
+
+.version[data-tint] { font-weight: 600; }
+.version:not([data-tint]):hover { background: var(--surface-2); }
+
+/* ---------- The page ---------- */
+
+.body { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.bar { display: flex; align-items: center; flex: none; height: 60px; padding: 0 14px 0 20px; }
+.bar h2 { flex: 1; margin: 0; font-size: 15px; font-weight: 600; line-height: 60px; }
 
 .round {
   width: 32px;
@@ -46,7 +149,7 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  color: var(--ink-2);
+  color: var(--ink-soft);
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
@@ -54,123 +157,87 @@
 .round .i { transition: transform var(--pop-ms) var(--pop); }
 .round:active .i { transform: scale(0.8); transition-duration: 0.1s; }
 
-/* The island's notch on its side: a bite in each edge of the sheet (a mask
-   set by script), joined by a perforation. */
-.tear { height: 32px; display: grid; align-items: center; margin: 0 -8px; color: var(--ink-3); }
-
-.tear::before {
-  content: "";
-  height: 2px;
-  background: radial-gradient(circle, currentColor 0.95px, transparent 1.4px) left center / 5px 2px repeat-x;
+.pages {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px 22px;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
 }
 
-h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; }
-
-/* ---------- Place: a small picture of the screen ---------- */
-
-.placement { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.placement h2 { margin: 0; }
-#edge { display: flex; padding: 3px; border-radius: 12px; background: var(--surface-2); }
-#edge button { width: 72px; height: 26px; border-radius: 9px; color: var(--ink-soft); }
-#edge button:hover { color: var(--ink); }
-#edge button[aria-checked="true"] {
-  color: var(--ink);
-  background: var(--surface);
-  box-shadow: 0 1px 4px var(--shade);
-  font-weight: 600;
+.pages::-webkit-scrollbar { width: 10px; }
+.pages::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background: var(--edge) content-box;
 }
 
-.screen {
-  position: relative;
-  height: 92px;
-  overflow: hidden;
-  border-radius: 14px;
-  background:
-    radial-gradient(60% 70% at 85% 100%, light-dark(#f6d5c6, #75617f) 0%, transparent 70%),
-    radial-gradient(60% 80% at 8% 90%, light-dark(#c9dcef, #4a6685) 0%, transparent 70%),
-    var(--wall);
+.page { padding: 0 0 0 4px; }
+.page[hidden], .is-out { display: none !important; }
+.page-name { display: none; margin: 0 0 10px 8px; font-size: 13px; font-weight: 600; }
+.page h4 { margin: 20px 0 8px 12px; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.caption { margin: 10px 12px 14px; color: var(--ink-soft); font-size: 12px; }
+
+/* While searching, every page with something found shows, under its name. */
+.is-searching .page-name { display: block; }
+.is-searching .page + .page { margin-top: 20px; }
+.is-searching .page :is(h4, .caption, .sample) { display: none; }
+.is-searching .group { margin-top: 8px; }
+.nothing { margin: 72px 24px 0; color: var(--ink-soft); text-align: center; }
+
+/* ---------- Rows ---------- */
+
+.group {
+  padding: 4px;
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--surface-2) 62%, transparent);
 }
 
-.spot { position: absolute; top: 0; bottom: 0; width: 33.34%; border-radius: 14px; }
-.spot[data-value="left"] { left: 0; }
-.spot[data-value="center"] { left: 33.33%; }
-.spot[data-value="right"] { left: 66.66%; }
-.spot:focus-visible { outline-offset: -3px; }
-
-.spot::before {
-  content: "";
-  position: absolute;
-  top: 9px;
-  left: 50%;
-  width: 92px;
-  height: 18px;
-  margin-left: -46px;
-  border-radius: 9px;
-  background: color-mix(in oklab, var(--surface) 55%, transparent);
-  transition: background-color 0.2s ease;
-}
-
-.spot:hover::before { background: color-mix(in oklab, var(--surface) 75%, transparent); }
-
-.screen-island {
-  position: absolute;
-  top: 9px;
-  left: 50%;
-  transform: translateX(-50%);
-  pointer-events: none;
-  transition: left var(--soft-ms) var(--soft);
-}
-
-.screen[data-place="left"] .screen-island { left: 16.67%; }
-.screen[data-place="right"] .screen-island { left: 83.33%; }
-
-/* Leave room for the native taskbar when it stays visible. */
-.screen[data-edge="bottom"] { --bar: 13px; }
-.screen[data-edge="bottom"].is-taken-over { --bar: 0px; }
-.screen[data-edge="bottom"] .spot::before,
-.screen[data-edge="bottom"] .screen-island { top: auto; bottom: calc(9px + var(--bar)); }
-
-/* A docked island has a strip of its own. */
-.mini-dock {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 36px;
-  background: color-mix(in oklab, var(--surface) 45%, transparent);
-  box-shadow: 0 1px 0 color-mix(in oklab, var(--ink-2) 18%, transparent);
-  pointer-events: none;
-  transform: translateY(-37px);
-  transition: transform var(--soft-ms) var(--soft);
-}
-
-.screen[data-edge="bottom"] .mini-dock { inset: auto 0 var(--bar); }
-.screen[data-edge="bottom"]:not(.is-docked) .mini-dock { transform: translateY(50px); }
-.screen.is-docked .mini-dock { transform: none; }
-
-/* The Windows taskbar slides out of the picture while Islet hides it. */
-.mini-taskbar {
-  position: absolute;
-  inset: auto 0 0;
-  height: 13px;
+.opt,
+.group .item {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  background: color-mix(in oklab, var(--surface) 72%, transparent);
-  pointer-events: none;
-  transition: transform var(--soft-ms) var(--soft);
+  gap: 14px;
+  width: 100%;
+  min-height: 46px;
+  padding: 7px 12px;
+  border-radius: 14px;
+  text-align: left;
 }
 
-.mini-taskbar i { width: 5px; height: 5px; border-radius: 1.5px; background: var(--ink-2); }
-.screen.is-taken-over .mini-taskbar { transform: translateY(13px); }
+.opt { transition: background-color 0.2s ease; }
+.opt:hover { background: color-mix(in oklab, var(--surface-2) 80%, var(--surface)); }
+.opt[hidden], .group .item[hidden] { display: none; }
+.group .item.is-tall { display: block; }
+.t { flex: 1; min-width: 0; }
+.t small { display: block; margin-top: 1px; color: var(--ink-soft); font-size: 12px; }
+.t small:empty { display: none; }
 
-/* ---------- Switches ---------- */
+kbd {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font: inherit;
+  font-size: 12px;
+}
 
-.opt { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 40px; text-align: left; border-radius: 8px; }
-.opt + .opt { margin-top: 4px; }
-.opt[hidden] { display: none; }
-.opt .t { flex: 1; }
-.opt small:not([hidden]) { display: block; }
-.opt small { margin-top: 1px; color: var(--ink-soft); font-size: 12px; }
+/* What a row is about, in the colour it has in the line. */
+.badge {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tb);
+  color: var(--ti);
+  transition: opacity 0.25s ease, filter 0.25s ease, transform var(--pop-ms) var(--pop);
+}
+
+.badge .i { width: 15px; height: 15px; }
+.badge .battery-glyph { width: 19px; }
+[aria-checked="false"] > .badge { opacity: 0.55; filter: grayscale(0.8); transform: scale(0.9); }
 
 .sw {
   position: relative;
@@ -199,43 +266,153 @@ h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; }
 [aria-checked="true"] > .sw::after { left: 19px; background: light-dark(#fff, var(--surface)); }
 .opt:active > .sw::after { width: 20px; }
 .opt[aria-checked="true"]:active > .sw::after { left: 15px; }
-.opt:disabled { cursor: default; opacity: 0.45; pointer-events: none; }
+.opt:disabled { cursor: default; opacity: 0.5; pointer-events: none; }
 
-/* ---------- Updates ---------- */
+/* One of a few. */
+.pick { display: flex; flex: none; padding: 3px; border-radius: 14px; background: var(--surface); }
 
-.update { display: flex; align-items: center; gap: 16px; min-height: 40px; margin-top: 4px; }
-.update[hidden] { display: none; }
-.update .t { flex: 1; color: var(--ink-soft); font-size: 12px; }
-
-.update button {
-  flex: none;
-  height: 28px;
-  padding: 0 14px;
-  border-radius: 14px;
-  background: var(--surface-2);
-  color: var(--ink);
+.pick button {
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 11px;
+  color: var(--ink-soft);
   font-size: 12px;
-  font-weight: 600;
-  transition: background-color 0.2s ease, transform var(--pop-ms) var(--pop);
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-.update button[data-command="install"] { background: var(--accent); color: light-dark(#fff, var(--surface)); }
-.update button:hover:not(:disabled) { transform: translateY(-1px); }
-.update button:active:not(:disabled) { transform: scale(0.94); transition-duration: 0.1s; }
-.update button:disabled { cursor: default; opacity: 0.6; }
+.pick button:hover { color: var(--ink); }
+.pick button[aria-checked="true"] { background: var(--glide); color: var(--ink); font-weight: 600; }
+
+/* A number to nudge. */
+.stepper { display: flex; align-items: center; flex: none; padding: 3px; border-radius: 16px; background: var(--surface); }
+
+.stepper button {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-soft);
+}
+
+.stepper button:hover:enabled { background: var(--surface-2); color: var(--ink); }
+.stepper button:active:enabled .i { transform: scale(0.8); }
+.stepper button:disabled { opacity: 0.35; }
+.stepper [role="spinbutton"] { width: 62px; border-radius: 8px; font-variant-numeric: tabular-nums; text-align: center; }
+
+.push {
+  flex: none;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 15px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 600;
+  transition: transform var(--pop-ms) var(--pop);
+}
+
+.push[hidden] { display: none; }
+.push:is(.is-firm, [data-command="install"]) { background: var(--accent); color: light-dark(#2b2546, var(--surface)); }
+.push:hover:enabled { transform: translateY(-1px); }
+.push:active:enabled { transform: scale(0.94); transition-duration: 0.1s; }
+.push:disabled { cursor: default; opacity: 0.6; }
+
+/* ---------- Place: a small picture of the screen ---------- */
+
+.screen {
+  --bar: 14px;
+  position: relative;
+  height: 168px;
+  overflow: hidden;
+  border-radius: 18px;
+  background:
+    radial-gradient(60% 70% at 85% 100%, light-dark(#f6d5c6, #75617f) 0%, transparent 70%),
+    radial-gradient(60% 80% at 8% 90%, light-dark(#c9dcef, #4a6685) 0%, transparent 70%),
+    var(--wall);
+}
+
+.screen.is-taken-over { --bar: 0px; }
+
+.spot { position: absolute; width: 33.34%; height: 50%; border-radius: 18px; }
+.spot[data-value^="top"] { top: 0; }
+.spot[data-value^="bottom"] { bottom: 0; }
+.spot[data-value$="left"] { left: 0; }
+.spot[data-value$="center"] { left: 33.33%; }
+.spot[data-value$="right"] { left: 66.66%; }
+.spot:focus-visible { outline-offset: -4px; }
+
+.spot::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 92px;
+  height: 18px;
+  margin-left: -46px;
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--surface) 42%, transparent);
+  transition: background-color 0.2s ease, bottom var(--soft-ms) var(--soft);
+}
+
+.spot[data-value^="top"]::before { top: 10px; }
+.spot[data-value^="bottom"]::before { bottom: calc(10px + var(--bar)); }
+.spot:hover::before { background: color-mix(in oklab, var(--surface) 78%, transparent); }
+
+.screen-island {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: left var(--soft-ms) var(--soft), top var(--soft-ms) var(--soft);
+}
+
+.screen[data-place="left"] .screen-island { left: 16.67%; }
+.screen[data-place="right"] .screen-island { left: 83.33%; }
+.screen[data-edge="bottom"] .screen-island { top: calc(100% - 28px - var(--bar)); }
+
+/* A docked island has a strip of its own. */
+.mini-dock {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 38px;
+  background: color-mix(in oklab, var(--surface) 45%, transparent);
+  pointer-events: none;
+  transform: translateY(-39px);
+  transition: transform var(--soft-ms) var(--soft);
+}
+
+.screen[data-edge="bottom"] .mini-dock { inset: auto 0 var(--bar); }
+.screen[data-edge="bottom"]:not(.is-docked) .mini-dock { transform: translateY(54px); }
+.screen.is-docked .mini-dock { transform: none; }
+
+/* The Windows taskbar slides out of the picture while Islet hides it. */
+.mini-taskbar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: color-mix(in oklab, var(--surface) 72%, transparent);
+  pointer-events: none;
+  transition: transform var(--soft-ms) var(--soft);
+}
+
+.mini-taskbar i { width: 5px; height: 5px; border-radius: 1.5px; background: var(--ink-2); }
+.screen.is-taken-over .mini-taskbar { transform: translateY(14px); }
 
 /* ---------- Themes ---------- */
 
-.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px -4px 0; }
-.theme { padding: 4px 4px 7px; border-radius: 14px; text-align: center; transition: background-color 0.2s ease; }
-.theme:hover { background: var(--surface-2); }
+.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 -6px; }
+.theme { padding: 5px 5px 7px; border-radius: 16px; text-align: center; }
 
 .theme .pic {
   display: grid;
   place-items: center;
-  height: 52px;
+  height: 58px;
   overflow: hidden;
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--wall);
   outline: 2px solid transparent;
   outline-offset: 2px;
@@ -261,28 +438,55 @@ h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; }
 .theme.add .pic { background: none; box-shadow: inset 0 0 0 1.5px var(--edge); color: var(--ink-soft); }
 .theme.add:hover .pic > * { transform: scale(1.15); }
 
-/* ---------- In the line: the capsules themselves ---------- */
+/* ---------- In the line: a sample that follows the switches ---------- */
 
-.chips { display: flex; flex-wrap: wrap; gap: 7px; }
-
-.chip {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 13px 0 10px;
-  border-radius: 16px;
-  color: var(--ink-soft);
-  box-shadow: inset 0 0 0 1.5px var(--edge);
-  transition: background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, transform var(--pop-ms) var(--pop);
+/* It stays in sight while the switches under it scroll. */
+.sample {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  height: 84px;
+  margin-bottom: 10px;
+  border-radius: 18px;
+  background: var(--wall);
+  box-shadow: 0 0 0 4px var(--surface);
 }
 
-.chip .i { width: 15px; height: 15px; transition: transform var(--pop-ms) var(--pop); }
-.chip .battery-glyph { width: 20px; }
-.chip[aria-pressed="true"] { background: var(--tb); color: var(--ti); box-shadow: inset 0 0 0 1.5px transparent; }
-.chip[aria-pressed="false"] .i { transform: scale(0.88); }
-.chip:hover { transform: translateY(-1px); }
-.chip:active { transform: scale(0.94); transition-duration: 0.1s; }
+.sample-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 40px;
+  padding: 0 14px 0 11px;
+  border-radius: 20px;
+  background: var(--surface);
+  white-space: nowrap;
+  filter: drop-shadow(0 2px 4px var(--shade));
+}
+
+.sample-start { margin-right: 3px; color: var(--accent); }
+.sample-line > i { width: 17px; height: 17px; border-radius: 50%; }
+.sample-caps { display: flex; align-items: center; margin: 0 5px 0 3px; }
+.sample-caps .cell { flex: none; padding-left: 4px; overflow: clip; }
+.sample-caps .badge { width: 26px; height: 26px; }
+.sample-caps .badge .i { width: 14px; height: 14px; }
+.sample-caps .badge .battery-glyph { width: 17px; }
+.sample-day { color: var(--ink-soft); font-size: 12px; }
+.sample-day:empty { display: none; }
+
+/* ---------- A screen with little room ---------- */
+
+@media (max-width: 700px) {
+  :root { --stub: 70px; }
+  .stub h1, .find, .version { display: none; }
+  .stub { padding-top: 4px; }
+  .tab { justify-content: center; padding: 0; }
+  /* Out of sight, but still what a screen reader says. */
+  .tab b { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+}
 
 /* `npm run dev` in a normal browser. */
-body.is-demo { height: auto; min-height: 100%; overflow: auto; }
+body.is-demo { display: grid; place-items: center; background: light-dark(#e9e6f0, #17161f); }
+body.is-demo .window { width: min(792px, 100vw); height: min(612px, 100vh); }

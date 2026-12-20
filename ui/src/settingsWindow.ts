@@ -1,9 +1,12 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AutostartModel, autostartCalls } from "./autostart";
+import { shortDay, timeFormat } from "./clockFormat";
+import { button, element } from "./dom";
 import { type IconName, batteryIcon, icon, networkIcon } from "./icons";
-import { animate, installEasings, pop } from "./motion";
+import { animate, installEasings, reconcile } from "./motion";
 import {
+  type FocusPart,
   type Settings,
   type SettingsChange,
   SettingsModel,
@@ -12,6 +15,7 @@ import {
   followsSeasons,
   watchSettings,
 } from "./settings";
+import { matches } from "./settingsSearch";
 import { NO_SHORTCUT, applyShortcutPayload, shortcutHint, watchShortcut } from "./shortcut";
 import { type ThemePayload, ThemeView, loadTheme, watchDay } from "./theme";
 import { themePreview } from "./themePreview";
@@ -33,22 +37,19 @@ interface ThemeChoice {
   styles: string;
 }
 
-/** Radius of the bites beside each perforation, in CSS pixels. */
-const BITE = 7;
+/** Where the page last open is kept, to open the window there again. */
+const LAST_PAGE = "settings-page";
 
-/** Room around the sheet for its shadow: the padding of `.window`. */
-const ROOM = 32;
-
-/** What the line can show, in an order that fills the rows of capsules. */
-const CHIPS: { item: ShowItem; label: string; tint: string; glyph: string }[] = [
-  { item: "media", label: "Media", tint: "peach", glyph: icon("music") },
-  { item: "battery", label: "Battery", tint: "mint", glyph: batteryIcon(70, false, false) },
-  { item: "language", label: "Language", tint: "butter", glyph: icon("globe") },
-  { item: "levels", label: "Volume and brightness", tint: "sky", glyph: icon("sun") },
-  { item: "hiddenIcons", label: "Hidden icons", tint: "rose", glyph: icon("chevronUp") },
-  { item: "status", label: "Network and sound", tint: "lilac", glyph: networkIcon("wifi", 3, false) },
-  { item: "privacy", label: "Camera and mic", tint: "apricot", glyph: icon("camera") },
-  { item: "notifications", label: "Notifications", tint: "sky", glyph: icon("bell") },
+/** What the line can show, and what it means to turn it on. */
+const SHOWS: { item: ShowItem; label: string; hint: string; words: string; tint: string; glyph: string }[] = [
+  { item: "media", label: "Media", hint: "What is playing, with its buttons", words: "music song player cover", tint: "peach", glyph: icon("music") },
+  { item: "notifications", label: "Notifications", hint: "A bell, and a short look at each new one", words: "messages alerts banner peek", tint: "sky", glyph: icon("bell") },
+  { item: "battery", label: "Battery", hint: "How full it is, and when it charges", words: "power charger percent", tint: "mint", glyph: batteryIcon(70, false, false) },
+  { item: "status", label: "Network and sound", hint: "A click on them opens quick settings", words: "wifi internet volume speaker", tint: "lilac", glyph: networkIcon("wifi", 3, false) },
+  { item: "levels", label: "Volume and brightness", hint: "A popup while you change them", words: "sound screen level popup", tint: "butter", glyph: icon("sun") },
+  { item: "language", label: "Input language", hint: "Which keyboard you type with", words: "keyboard layout", tint: "butter", glyph: icon("globe") },
+  { item: "hiddenIcons", label: "Hidden icons", hint: "The icons apps put in the tray", words: "system tray chevron", tint: "rose", glyph: icon("chevronUp") },
+  { item: "privacy", label: "Camera and mic", hint: "A dot while an app uses them", words: "microphone webcam privacy recording", tint: "apricot", glyph: icon("camera") },
 ];
 
 function byId(id: string): HTMLElement {
@@ -64,37 +65,14 @@ function setChecked(el: HTMLElement, on: boolean): void {
 }
 
 /**
- * Keeps the bites in the sheet's edges beside its perforations. They are a
- * mask on the sheet, which stays put while what is in it scrolls.
- */
-function trackTears(sheet: HTMLElement): void {
-  const update = (): void => {
-    const layers: string[] = [];
-    for (const tear of sheet.querySelectorAll<HTMLElement>(".tear")) {
-      const y = tear.offsetTop + tear.offsetHeight / 2 - sheet.scrollTop;
-      for (const x of ["0", "100%"]) {
-        layers.push(
-          `radial-gradient(circle ${BITE}px at ${x} ${y}px, #0000 calc(100% - 0.6px), #000)`,
-        );
-      }
-    }
-    sheet.style.maskImage = layers.join(", ");
-    sheet.style.maskComposite = "intersect";
-  };
-  sheet.addEventListener("scroll", update, { passive: true });
-  const resizes = new ResizeObserver(update);
-  resizes.observe(sheet);
-  resizes.observe(byId("parts"));
-}
-
-/**
  * Makes `box` one stop for the Tab key, with the arrow keys moving between
- * its radio buttons, as radio buttons do.
+ * its radio buttons, as radio buttons do. Up and down go `columns` further
+ * when they are in a grid.
  */
-function radioGroup(box: HTMLElement): { select: (value: string) => void } {
+function radioGroup(box: HTMLElement, columns = 1): { select: (value: string) => void } {
   const radios = (): HTMLElement[] => [...box.querySelectorAll<HTMLElement>('[role="radio"]')];
   box.addEventListener("keydown", (event) => {
-    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+    const step = { ArrowLeft: -1, ArrowUp: -columns, ArrowRight: 1, ArrowDown: columns }[event.key];
     const all = radios();
     const at = all.findIndex((radio) => radio === document.activeElement);
     if (step === undefined || at < 0) {
@@ -117,21 +95,38 @@ function radioGroup(box: HTMLElement): { select: (value: string) => void } {
   };
 }
 
+/** A row of a few choices that makes a change when one is picked. */
+function pick<T extends string>(id: string, onPick: (value: T) => void): (value: T) => void {
+  const box = byId(id);
+  const radios = radioGroup(box);
+  for (const option of box.querySelectorAll<HTMLElement>('[role="radio"]')) {
+    // The page lists the values the settings know.
+    option.addEventListener("click", () => onPick(option.dataset.value as T));
+  }
+  return radios.select;
+}
+
+/** Wires up a switch, and returns what shows whether it is on. */
+function toggle(id: string, change: (on: boolean) => SettingsChange): (on: boolean) => void {
+  const el = byId(id);
+  el.addEventListener("click", () => {
+    void model.change(change(el.getAttribute("aria-checked") !== "true"));
+  });
+  return (on) => setChecked(el, on);
+}
+
 installEasings();
 document.querySelectorAll<HTMLElement>("[data-icon]").forEach((el) => {
   el.innerHTML = icon(el.dataset.icon as IconName);
 });
 
 const sheet = byId("sheet");
-const parts = byId("parts");
 const screenBox = byId("screen");
 const screenIsland = byId("screen-island");
 const themesBox = byId("themes");
 const addTheme = byId("add-theme");
 const themeView = new ThemeView();
-const edgeBox = byId("edge");
-const edgeRadios = radioGroup(edgeBox);
-const placeRadios = radioGroup(screenBox);
+const spotRadios = radioGroup(screenBox, 3);
 const themeRadios = radioGroup(themesBox);
 
 /** The value of the island's own look among the themes, which no theme's id can be. */
@@ -150,25 +145,135 @@ function change(next: SettingsChange): void {
   void model.change(next);
 }
 
-/* ---------- Place ---------- */
+/* ---------- Pages ---------- */
 
-for (const option of edgeBox.querySelectorAll("button")) {
-  option.addEventListener("click", () => {
-    const edge = option.dataset.value;
-    if (edge === "top" || edge === "bottom") change({ type: "edge", edge });
-  });
+const find = byId("find") as HTMLInputElement;
+const pagesBox = byId("pages");
+const nothing = byId("nothing");
+const mark = byId("mark");
+const tabs = [...byId("tabs").querySelectorAll<HTMLElement>(".tab")];
+const pages = tabs.map((tab) => byId(tab.getAttribute("aria-controls") ?? ""));
+let open = Math.max(
+  0,
+  pages.findIndex((page) => page.id === localStorage.getItem(LAST_PAGE)),
+);
+
+/** Shows the page at `at`, and ends a search. */
+function openPage(at: number): void {
+  const tab = tabs[at];
+  const page = pages[at];
+  if (tab === undefined || page === undefined) {
+    return;
+  }
+  const moved = at !== open || find.value !== "";
+  open = at;
+  find.value = "";
+  localStorage.setItem(LAST_PAGE, page.id);
+  showPages();
+  if (moved) {
+    pagesBox.scrollTop = 0;
+    animate(page, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }]);
+  }
 }
+
+/** Shows the open page, or everything the search finds. */
+function showPages(): void {
+  const query = find.value.trim();
+  const searching = query !== "";
+  sheet.classList.toggle("is-searching", searching);
+  tabs.forEach((tab, at) => {
+    const selected = at === open;
+    tab.setAttribute("aria-selected", String(selected && !searching));
+    tab.tabIndex = selected ? 0 : -1;
+  });
+  mark.dataset.tint = tabs[open]?.dataset.tint ?? "";
+  mark.style.setProperty("--at", String(open));
+
+  let found = false;
+  pages.forEach((page, at) => {
+    let any = false;
+    for (const row of page.querySelectorAll<HTMLElement>(".opt, .item")) {
+      const hit = !searching || matches(`${row.textContent} ${row.dataset.words ?? ""}`, query);
+      row.classList.toggle("is-out", !hit);
+      // A switch this copy cannot offer is not there to be found.
+      any ||= hit && !row.hidden;
+    }
+    for (const group of page.querySelectorAll<HTMLElement>(".group")) {
+      const rows = group.querySelectorAll<HTMLElement>(".opt, .item");
+      group.classList.toggle("is-out", [...rows].every((row) => row.hidden || row.matches(".is-out")));
+    }
+    page.hidden = searching ? !any : at !== open;
+    found ||= any;
+  });
+  byId("title").textContent = !searching
+    ? (tabs[open]?.textContent ?? "")
+    : found
+      ? "Found"
+      : "Nothing found";
+  nothing.hidden = found;
+  nothing.textContent = found ? "" : `No setting matches “${query}”. Try another word for it.`;
+}
+
+tabs.forEach((tab, at) => {
+  tab.addEventListener("click", () => openPage(at));
+  tab.addEventListener("keydown", (event) => {
+    const last = tabs.length - 1;
+    const next = {
+      ArrowUp: at === 0 ? last : at - 1,
+      ArrowDown: at === last ? 0 : at + 1,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (next !== undefined) {
+      event.preventDefault();
+      openPage(next);
+      tabs[next]?.focus();
+    }
+  });
+});
+
+find.addEventListener("input", () => {
+  pagesBox.scrollTop = 0;
+  showPages();
+});
+find.addEventListener("keydown", (event) => {
+  if ((event.key === "Enter" || event.key === "ArrowDown") && find.value.trim() !== "") {
+    event.preventDefault();
+    const first = [...pagesBox.querySelectorAll<HTMLElement>("button, [tabindex='0']")].find(
+      (el) => el.offsetParent !== null && el.tabIndex === 0 && !el.matches(":disabled"),
+    );
+    first?.focus();
+  }
+});
+
+/* ---------- Place ---------- */
 
 for (const spot of screenBox.querySelectorAll<HTMLElement>(".spot")) {
   spot.addEventListener("click", () => {
-    const place = spot.dataset.value;
-    if (place === "left" || place === "center" || place === "right") {
-      change({ type: "place", place });
+    const [edge, place] = (spot.dataset.value ?? "").split("-");
+    if (
+      (edge === "top" || edge === "bottom") &&
+      (place === "left" || place === "center" || place === "right")
+    ) {
+      change({ type: "spot", edge, place });
     }
   });
 }
 
 /* ---------- Theme ---------- */
+
+const showMode = pick("mode", (mode: Settings["look"]["mode"]) => change({ type: "colorMode", mode }));
+const showParticles = toggle("particles-on", (on) => ({ type: "particles", on }));
+
+/** Says which theme the season brought. */
+function showSeason(): void {
+  const worn = themeView.current?.name;
+  byId("seasons-hint").textContent = !followsSeasons(model.current.theme)
+    ? "Off, so the theme you pick stays all year"
+    : worn === undefined
+      ? "Nothing is in season today, so Islet wears its own look"
+      : `${worn} is in season now`;
+}
 
 byId("seasons").addEventListener("click", () => {
   // Without the seasons, the island keeps the look it has now.
@@ -233,6 +338,7 @@ function wearTheme(settings: Settings): Promise<void> {
       themeView.apply(theme);
       screenIsland.replaceChildren(themePreview(theme?.styles ?? ""));
       themeRadios.select(theme?.id ?? OWN);
+      showSeason();
     })
     .catch((err: unknown) => {
       console.error("failed to load the theme", err);
@@ -241,42 +347,70 @@ function wearTheme(settings: Settings): Promise<void> {
 
 /* ---------- In the line ---------- */
 
-const chips = CHIPS.map(({ item, label, tint, glyph }) => {
-  const chip = document.createElement("button");
-  chip.type = "button";
-  chip.className = "chip";
-  chip.dataset.tint = tint;
-  chip.innerHTML = glyph;
-  chip.append(label);
-  chip.addEventListener("click", () => {
+/** The round mark of something the line shows. */
+function badge(tint: string, glyph: string): HTMLElement {
+  const el = element("span", "badge");
+  el.dataset.tint = tint;
+  el.innerHTML = glyph;
+  return el;
+}
+
+const shows = SHOWS.map(({ item, label, hint, words, tint, glyph }) => {
+  const row = button("opt", byId("show"));
+  row.setAttribute("role", "switch");
+  row.dataset.words = words;
+  const mark = badge(tint, glyph);
+  const text = element("span", "t");
+  text.textContent = label;
+  element("small", "", text).textContent = hint;
+  row.append(mark, text, element("span", "sw"));
+  row.addEventListener("click", () => {
     change({ type: "show", item, on: !model.current.show[item] });
-    animate(chip.firstElementChild, [{ transform: "scale(0.7)" }, { transform: "none" }], pop());
   });
-  byId("chips").append(chip);
-  return { chip, item };
+  return { row, item };
 });
 
-/* ---------- Behavior ---------- */
+/** Draws the line as the switches have it. */
+function showSample({ show, clock }: Settings): void {
+  reconcile(
+    byId("sample-caps"),
+    SHOWS.filter(({ item }) => show[item]).map(({ item, tint, glyph }) => ({
+      key: item,
+      make: () => {
+        const cell = element("div", "cell");
+        cell.append(badge(tint, glyph));
+        return cell;
+      },
+    })),
+  );
+  const now = new Date();
+  byId("sample-day").textContent = clock.date ? shortDay(now) : "";
+  byId("sample-time").textContent = timeFormat(clock.hours).format(now);
+}
+
+const showHours = pick("hours", (hours: Settings["clock"]["hours"]) =>
+  change({ type: "clockHours", hours }),
+);
+const showDate = toggle("clock-date", (on) => ({ type: "clockDate", on }));
+const showStay = pick("stay", (stay: Settings["popups"]["stay"]) =>
+  change({ type: "popupStay", stay }),
+);
+
+/* ---------- Taskbar and startup ---------- */
 
 const autostart = byId("autostart");
 const autostartModel = new AutostartModel(autostartCalls(), (state) => {
   autostart.hidden = state === null;
-  byId("autostart-blocked").hidden = state !== "blocked";
+  byId("autostart-hint").textContent =
+    state === "blocked"
+      ? "Turned off in Windows settings, click to open them"
+      : "Islet is there as soon as you sign in";
   setChecked(autostart, state === "on");
 });
 autostart.addEventListener("click", () => void autostartModel.toggle());
-const takeOver = byId("take-over");
-takeOver.addEventListener("click", () => {
-  change({ type: "takeOver", on: !model.current.taskbar.takeOver });
-});
-const hideCompletely = byId("hide-completely") as HTMLButtonElement;
-hideCompletely.addEventListener("click", () => {
-  change({ type: "hideCompletely", on: !model.current.taskbar.hideCompletely });
-});
-const shortcutSwitch = byId("shortcut");
-shortcutSwitch.addEventListener("click", () => {
-  change({ type: "shortcut", on: !model.current.launcher.shortcut });
-});
+const showTakeOver = toggle("take-over", (on) => ({ type: "takeOver", on }));
+const showHideCompletely = toggle("hide-completely", (on) => ({ type: "hideCompletely", on }));
+const showShortcut = toggle("shortcut", (on) => ({ type: "shortcut", on }));
 let shortcut = NO_SHORTCUT;
 let askShortcut = async (): Promise<void> => {};
 const followShortcut = async (): Promise<void> => {
@@ -285,32 +419,82 @@ const followShortcut = async (): Promise<void> => {
     byId("shortcut-hint").textContent = shortcutHint(shortcut.state);
   });
 };
-const dockSwitch = byId("dock");
-dockSwitch.addEventListener("click", () => {
-  change({ type: "dock", on: !model.current.island.dock });
-});
-const slideAway = byId("slide-away") as HTMLButtonElement;
-slideAway.addEventListener("click", () => {
-  change({ type: "slideAway", on: !model.current.island.slideAway });
-});
-const fullscreen = byId("fullscreen");
-fullscreen.addEventListener("click", () => {
-  change({ type: "hideInFullscreen", on: !model.current.island.hideInFullscreen });
-});
 
-/* ---------- Lyrics ---------- */
+/* ---------- Out of the way ---------- */
 
-const lyricsSwitch = byId("lyrics");
-lyricsSwitch.addEventListener("click", () => {
-  change({ type: "lyrics", on: !model.current.lyrics.find });
-});
+const showDock = toggle("dock", (on) => ({ type: "dock", on }));
+const showSlideAway = toggle("slide-away", (on) => ({ type: "slideAway", on }));
+const showFullscreen = toggle("fullscreen", (on) => ({ type: "hideInFullscreen", on }));
+
+/* ---------- Music and focus ---------- */
+
+const showLyrics = toggle("lyrics", (on) => ({ type: "lyrics", on }));
+
+/** Buttons around a number of minutes, which the arrow keys change too. */
+function stepper(box: HTMLElement): (focus: Settings["focus"]) => void {
+  // The page names the parts the settings know.
+  const part = box.dataset.part as FocusPart;
+  const step = Number(box.dataset.step);
+  const min = Number(box.dataset.min);
+  const max = Number(box.dataset.max);
+  const less = button("", box);
+  const value = element("span", "", box);
+  const more = button("", box);
+  less.innerHTML = icon("minimize");
+  more.innerHTML = icon("plus");
+  less.setAttribute("aria-label", "Shorter");
+  more.setAttribute("aria-label", "Longer");
+  // The number takes the keyboard for all three.
+  less.tabIndex = -1;
+  more.tabIndex = -1;
+  value.tabIndex = 0;
+  value.setAttribute("role", "spinbutton");
+  value.setAttribute("aria-labelledby", `${part}-label`);
+  value.setAttribute("aria-valuemin", String(min));
+  value.setAttribute("aria-valuemax", String(max));
+  const set = (minutes: number): void => {
+    const next = Math.min(Math.max(minutes, min), max);
+    if (next !== model.current.focus[part]) {
+      change({ type: "focus", part, minutes: next });
+    }
+  };
+  // A length typed into the settings file may be between two steps.
+  const nudge = (by: 1 | -1): void => {
+    const steps = model.current.focus[part] / step;
+    set((by > 0 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1) * step);
+  };
+  less.addEventListener("click", () => nudge(-1));
+  more.addEventListener("click", () => nudge(1));
+  value.addEventListener("keydown", (event) => {
+    const act = {
+      ArrowDown: () => nudge(-1),
+      ArrowLeft: () => nudge(-1),
+      ArrowUp: () => nudge(1),
+      ArrowRight: () => nudge(1),
+      Home: () => set(min),
+      End: () => set(max),
+    }[event.key];
+    if (act !== undefined) {
+      event.preventDefault();
+      act();
+    }
+  });
+  return (focus) => {
+    const minutes = focus[part];
+    value.textContent = `${minutes} min`;
+    value.setAttribute("aria-valuenow", String(minutes));
+    value.setAttribute("aria-valuetext", minutes === 1 ? "1 minute" : `${minutes} minutes`);
+    less.disabled = minutes <= min;
+    more.disabled = minutes >= max;
+  };
+}
+
+const steppers = [...document.querySelectorAll<HTMLElement>(".stepper")].map(stepper);
 
 /* ---------- Updates ---------- */
 
-const checkUpdates = byId("check-updates");
-checkUpdates.addEventListener("click", () => {
-  change({ type: "checkUpdates", on: !model.current.updates.check });
-});
+const showCheckUpdates = toggle("check-updates", (on) => ({ type: "checkUpdates", on }));
+const version = byId("version");
 const updateRow = byId("update");
 const updateText = byId("update-text");
 const updateButton = byId("update-button") as HTMLButtonElement;
@@ -324,43 +508,109 @@ function showUpdate(payload: UpdatePayload): void {
   updateButton.textContent = button.label;
   updateButton.disabled = button.busy;
   updateButton.dataset.command = button.command;
+
+  const { state, current } = update;
+  version.hidden = current === "";
+  version.textContent = state.kind === "available" ? `${state.version} is out` : `Islet ${current}`;
+  if (state.kind === "available") {
+    version.dataset.tint = "mint";
+  } else {
+    delete version.dataset.tint;
+  }
 }
+
+version.addEventListener("click", () => {
+  openPage(pages.indexOf(byId("about")));
+});
+byId("whats-new").addEventListener("click", () => {
+  if (isTauri()) {
+    invoke("open_release_notes", { version: update.current }).catch((err: unknown) => {
+      console.error("failed to open the release notes", err);
+    });
+  }
+});
 
 updateButton.addEventListener("click", () => {
   runUpdate(settingsLine(update).button.command);
 });
 
+/* ---------- Start over ---------- */
+
+const reset = byId("reset");
+const resetNo = byId("reset-no");
+const resetYes = byId("reset-yes");
+const RESET_HINT = "Your pinned apps, your themes and starting with Windows stay";
+
+/** Asks first, since there is no way back. */
+function askReset(asking: boolean, hint = RESET_HINT): void {
+  reset.hidden = asking;
+  resetNo.hidden = !asking;
+  resetYes.hidden = !asking;
+  byId("reset-title").textContent = asking ? "Put every setting back to how it came?" : "Reset all settings";
+  byId("reset-hint").textContent = hint;
+}
+
+reset.addEventListener("click", () => {
+  askReset(true);
+  resetNo.focus();
+});
+resetNo.addEventListener("click", () => {
+  askReset(false);
+  reset.focus();
+});
+resetYes.addEventListener("click", () => {
+  change({ type: "reset" });
+  askReset(false, "Done. Everything is back to how it came");
+  reset.focus();
+});
+askReset(false);
+
 /* ---------- The window ---------- */
 
 function render(settings: Settings): void {
-  const { taskbar, theme, island, show } = settings;
+  const { taskbar, theme, look, island, show, clock, popups, focus } = settings;
   screenBox.dataset.edge = island.edge;
-  edgeRadios.select(island.edge);
-  byId("slide-hint").textContent = `Point at the ${island.edge} edge to bring it back`;
   screenBox.dataset.place = island.place;
-  placeRadios.select(island.place);
+  spotRadios.select(`${island.edge}-${island.place}`);
   screenBox.classList.toggle("is-taken-over", taskbar.takeOver);
   screenBox.classList.toggle("is-docked", island.dock);
+  showDock(island.dock);
+  showSlideAway(island.slideAway);
+  // Nothing reaches under a docked island, so it has nothing to slide away from.
+  (byId("slide-away") as HTMLButtonElement).disabled = island.dock;
+  byId("slide-hint").textContent = island.dock
+    ? "A docked island stays where it is"
+    : `Point at the ${island.edge} edge to bring it back`;
+  showFullscreen(island.hideInFullscreen);
+
+  showMode(look.mode);
+  showParticles(look.particles);
   setChecked(byId("seasons"), followsSeasons(theme));
-  for (const { chip, item } of chips) {
-    chip.setAttribute("aria-pressed", String(show[item]));
+  showSeason();
+
+  for (const { row, item } of shows) {
+    setChecked(row, show[item]);
   }
-  setChecked(takeOver, taskbar.takeOver);
+  showSample(settings);
+  showHours(clock.hours);
+  showDate(clock.date);
+  showStay(popups.stay);
+
+  showShortcut(settings.launcher.shortcut);
+  showTakeOver(taskbar.takeOver);
   byId("take-over-hint").textContent =
     taskbar.takeOver && taskbar.hideCompletely
       ? "It comes back when you quit Islet"
       : "It still slides in from its screen edge";
-  setChecked(hideCompletely, taskbar.hideCompletely);
+  showHideCompletely(taskbar.hideCompletely);
   // A taskbar Islet leaves alone stays in sight.
-  hideCompletely.disabled = !taskbar.takeOver;
-  setChecked(shortcutSwitch, settings.launcher.shortcut);
-  setChecked(dockSwitch, island.dock);
-  setChecked(slideAway, island.slideAway);
-  // Nothing reaches under a docked island, so it has nothing to slide away from.
-  slideAway.disabled = island.dock;
-  setChecked(fullscreen, island.hideInFullscreen);
-  setChecked(lyricsSwitch, settings.lyrics.find);
-  setChecked(checkUpdates, settings.updates.check);
+  (byId("hide-completely") as HTMLButtonElement).disabled = !taskbar.takeOver;
+
+  showLyrics(settings.lyrics.find);
+  for (const showMinutes of steppers) {
+    showMinutes(focus);
+  }
+  showCheckUpdates(settings.updates.check);
   // In a normal browser nothing has to be saved first.
   if (!isTauri()) {
     void followTheme(settings);
@@ -390,7 +640,16 @@ function close(): void {
 byId("close").addEventListener("click", close);
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
-    close();
+    // The first one only leaves the search.
+    if (find.value === "") {
+      close();
+    } else {
+      openPage(open);
+      find.focus();
+    }
+  } else if (event.ctrlKey && event.key.toLowerCase() === "f") {
+    event.preventDefault();
+    find.select();
   }
 });
 // A theme added in File Explorer, a change in Windows' settings, or a
@@ -403,10 +662,10 @@ window.addEventListener("focus", () => {
   });
 });
 
-/** Makes the window as tall as the sheet, and shows it the first time. */
-function fit(): void {
+/** Shows the window, once there is something in it. */
+function show(): void {
   if (isTauri()) {
-    invoke("fit_settings", { height: parts.offsetHeight + ROOM }).catch((err: unknown) => {
+    invoke("show_settings").catch((err: unknown) => {
       console.error("failed to show the settings", err);
     });
   }
@@ -445,12 +704,9 @@ async function start(): Promise<void> {
   ]);
 }
 
-trackTears(sheet);
+showPages();
 start()
   .catch((err: unknown) => {
     console.error("failed to load the settings", err);
   })
-  .finally(() => {
-    fit();
-    new ResizeObserver(fit).observe(parts);
-  });
+  .finally(show);

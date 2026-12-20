@@ -23,8 +23,7 @@ describe("applyChange", () => {
       { type: "takeOver", on: false },
       { type: "hideCompletely", on: true },
       { type: "theme", id: "winter", auto: false },
-      { type: "edge", edge: "bottom" },
-      { type: "place", place: "right" },
+      { type: "spot", edge: "bottom", place: "right" },
       { type: "dock", on: true },
       { type: "slideAway", on: false },
       { type: "hideInFullscreen", on: false },
@@ -112,8 +111,8 @@ describe("SettingsModel", () => {
   });
 
   it("continues the queue when an earlier save fails", async () => {
-    const first = model.change({ type: "place", place: "left" });
-    const last = model.change({ type: "place", place: "right" });
+    const first = model.change({ type: "spot", edge: "top", place: "left" });
+    const last = model.change({ type: "spot", edge: "top", place: "right" });
     expect(done).toHaveLength(1);
     done[0].reject(new Error("busy"));
     await first;

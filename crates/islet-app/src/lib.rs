@@ -126,7 +126,7 @@ pub fn run() -> anyhow::Result<()> {
             autostart::set_autostart,
             autostart::open_startup_apps,
             settings_window::open_settings,
-            settings_window::fit_settings,
+            settings_window::show_settings,
             update::update_state,
             update::check_for_update,
             update::install_update,

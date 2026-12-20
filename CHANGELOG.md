@@ -8,8 +8,20 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Choose **Bottom** under **Screen edge** in Settings to open panels upward,
-  slide down when a window needs the space, or dock along the bottom.
+- Settings have pages and a search that also knows other words for a
+  setting, such as "boot" for **Start with Windows**. The window opens
+  where you left it.
+- Keep Islet light or dark whatever Windows uses, and turn off the snow,
+  petals and embers that come with a theme.
+- Write the clock in 12 or 24 hours, and show the day beside the time.
+- Choose how long popups stay in the line.
+- Set the length of the focus rounds and breaks. A cycle that is already
+  running keeps its lengths.
+- **Reset** puts every setting back to how Islet came. Pinned apps, your
+  own themes and starting with Windows stay as they are.
+- Click the bottom of the screen in Settings to place the island there.
+  Panels then open upward, and it slides down when a window needs the
+  space, or docks along the bottom.
 - Right-click a launcher app and choose **Hide apps** to hide several at
   once. Use **Hidden apps** to restore them, including their launcher pins.
 - A seek bar for the song playing. Rest the pointer on the music capsule
