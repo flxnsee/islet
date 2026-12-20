@@ -345,7 +345,7 @@ pub(crate) fn taskbar() -> Option<HWND> {
     })
 }
 
-fn process_of(window: HWND) -> u32 {
+pub(crate) fn process_of(window: HWND) -> u32 {
     let mut process = 0;
     // SAFETY: a stale window leaves the process id at zero.
     unsafe { GetWindowThreadProcessId(window, Some(&raw mut process)) };

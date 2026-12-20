@@ -56,6 +56,8 @@ pub mod shell;
 #[cfg(windows)]
 pub mod taskbar;
 #[cfg(windows)]
+pub mod taskbar_hide;
+#[cfg(windows)]
 pub mod taskbar_share;
 #[cfg(windows)]
 pub mod thumbnail;
