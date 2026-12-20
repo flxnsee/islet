@@ -93,6 +93,9 @@ slides in from its edge when you want it. When you quit, your own taskbar
 setting comes back. If Islet ever crashes, the setting comes back the next time
 it starts.
 
+If you never want to see it slide in, turn on **Hide the taskbar completely**
+in the settings. It comes back in the same way.
+
 You can also keep both: turn off **Hide the Windows taskbar** in the settings.
 
 ## Install
