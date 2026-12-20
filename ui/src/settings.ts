@@ -25,7 +25,11 @@ export interface ThemeSettings {
 
 /** The user's settings, as Rust sends them. */
 export interface Settings {
-  taskbar: { takeOver: boolean };
+  taskbar: {
+    takeOver: boolean;
+    /** Whether it then never slides in from its screen edge either. */
+    hideCompletely: boolean;
+  };
   theme: ThemeSettings;
   island: {
     edge: Edge;
@@ -47,6 +51,7 @@ export interface Settings {
 /** One change made in the settings window. */
 export type SettingsChange =
   | { type: "takeOver"; on: boolean }
+  | { type: "hideCompletely"; on: boolean }
   | { type: "theme"; id: string | null; auto: boolean }
   | { type: "edge"; edge: Edge }
   | { type: "place"; place: Place }
@@ -65,7 +70,7 @@ export interface SettingsPayload {
 
 /** What Rust uses when there is no settings file yet. */
 export const DEFAULT_SETTINGS: Settings = {
-  taskbar: { takeOver: true },
+  taskbar: { takeOver: true, hideCompletely: false },
   theme: { id: null, auto: true },
   island: { edge: "top", place: "center", dock: false, slideAway: true, hideInFullscreen: true },
   show: {
@@ -87,7 +92,9 @@ export const DEFAULT_SETTINGS: Settings = {
 export function applyChange(settings: Settings, change: SettingsChange): Settings {
   switch (change.type) {
     case "takeOver":
-      return { ...settings, taskbar: { takeOver: change.on } };
+      return { ...settings, taskbar: { ...settings.taskbar, takeOver: change.on } };
+    case "hideCompletely":
+      return { ...settings, taskbar: { ...settings.taskbar, hideCompletely: change.on } };
     case "theme":
       return { ...settings, theme: { id: change.id, auto: change.auto } };
     case "edge":

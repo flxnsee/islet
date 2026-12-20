@@ -16,6 +16,9 @@ project uses [Semantic Versioning](https://semver.org/).
   to see how far the song is, and drag the bar to move through it. It is
   in the lyrics panel too. Players that do not allow seeking show the
   position only.
+- Turn on **Hide the taskbar completely** in Settings to keep the Windows
+  taskbar from sliding in at the screen edge, on every monitor. It is off
+  at first, and the taskbar comes back when you quit Islet.
 
 ### Fixed
 
