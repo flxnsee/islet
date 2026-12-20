@@ -11,6 +11,7 @@ mod fullscreen;
 mod hit_area;
 mod launcher;
 mod level;
+mod look;
 mod lyrics;
 mod media;
 mod notifications;

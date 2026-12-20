@@ -41,6 +41,7 @@ fn open(app: &AppHandle) -> anyhow::Result<()> {
         WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App(SETTINGS_PAGE.into()))
             .title("Islet settings")
             .inner_size(WIDTH, FIRST_HEIGHT)
+            .theme(crate::look::window_theme(app))
             .visible(false)
             .transparent(true)
             .decorations(false)

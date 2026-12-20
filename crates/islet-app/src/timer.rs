@@ -23,6 +23,8 @@ use islet_core::timer::{Timer, TimerAlert, TimerChange, TimerCommand, TimerView}
 use serde::Serialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, State};
 
+use crate::settings::Config;
+
 /// Name of the event that carries a [`TimerPayload`] to the UI.
 pub const TIMER_CHANGED: &str = "timer-changed";
 
@@ -133,6 +135,7 @@ fn emit(app: &AppHandle, payload: TimerPayload) {
 /// If the thread cannot start, timers still start and stop, but never run
 /// out by themselves.
 pub fn start(app: &AppHandle) {
+    refresh(app);
     let handle = app.clone();
     let spawned = thread::Builder::new()
         .name("islet-timer".to_owned())
@@ -146,6 +149,13 @@ pub fn start(app: &AppHandle) {
     if let Err(err) = spawned {
         tracing::warn!(error = %err, "timers cannot run out by themselves");
     }
+}
+
+/// Takes the lengths of the Pomodoro cycle from the settings. A cycle
+/// already under way keeps the ones it started with.
+pub fn refresh(app: &AppHandle) {
+    let pomodoro = app.state::<Config>().settings().focus.pomodoro();
+    app.state::<Timers>().lock().timer.set_pomodoro(pomodoro);
 }
 
 /// Returns the timer as it is now.

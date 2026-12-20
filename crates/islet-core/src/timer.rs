@@ -204,6 +204,23 @@ enum Kind {
 struct Active {
     kind: Kind,
     clock: Clock,
+    /// The cycle this timer was started with, so changing the lengths
+    /// does not cut a round short that is already under way.
+    pomodoro: PomodoroConfig,
+}
+
+impl Active {
+    fn duration(&self) -> Option<Duration> {
+        match self.kind {
+            Kind::Countdown(length) => Some(length),
+            Kind::Stopwatch => None,
+            Kind::Pomodoro { phase, .. } => Some(match phase {
+                PomodoroPhase::Focus => self.pomodoro.focus,
+                PomodoroPhase::ShortBreak => self.pomodoro.short_break,
+                PomodoroPhase::LongBreak => self.pomodoro.long_break,
+            }),
+        }
+    }
 }
 
 /// The single timer the island runs.
@@ -232,6 +249,12 @@ impl Timer {
         }
     }
 
+    /// Uses `pomodoro` from the next cycle on.
+    pub fn set_pomodoro(&mut self, mut pomodoro: PomodoroConfig) {
+        pomodoro.rounds = pomodoro.rounds.max(1);
+        self.pomodoro = pomodoro;
+    }
+
     /// Whether a timer is running or paused.
     #[must_use]
     pub fn is_active(&self) -> bool {
@@ -249,11 +272,11 @@ impl Timer {
                 TimerMode::Pomodoro,
                 Some(phase),
                 Some(round),
-                Some(self.pomodoro.rounds),
+                Some(active.pomodoro.rounds),
             ),
         };
         let elapsed = active.clock.elapsed(now);
-        let duration = self.duration(active.kind);
+        let duration = active.duration();
         Some(TimerView {
             mode,
             running: active.clock.running(),
@@ -343,7 +366,7 @@ impl Timer {
         if !active.clock.running() {
             return None;
         }
-        let length = self.duration(active.kind)?;
+        let length = active.duration()?;
         Some(length.saturating_sub(active.clock.elapsed(now)))
     }
 
@@ -351,6 +374,7 @@ impl Timer {
         self.active = Some(Active {
             kind,
             clock: Clock::started(now),
+            pomodoro: self.pomodoro,
         });
         true
     }
@@ -359,8 +383,8 @@ impl Timer {
     /// it paused if the timer was paused. Returns the new phase, or `None`
     /// if the timer is not a Pomodoro timer.
     fn next_phase(&mut self, now: Instant) -> Option<PomodoroPhase> {
-        let rounds = self.pomodoro.rounds;
         let active = self.active.as_mut()?;
+        let rounds = active.pomodoro.rounds;
         let Kind::Pomodoro { phase, round } = active.kind else {
             return None;
         };
@@ -376,18 +400,6 @@ impl Timer {
             since: active.clock.running().then_some(now),
         };
         Some(phase)
-    }
-
-    fn duration(&self, kind: Kind) -> Option<Duration> {
-        match kind {
-            Kind::Countdown(length) => Some(length),
-            Kind::Stopwatch => None,
-            Kind::Pomodoro { phase, .. } => Some(match phase {
-                PomodoroPhase::Focus => self.pomodoro.focus,
-                PomodoroPhase::ShortBreak => self.pomodoro.short_break,
-                PomodoroPhase::LongBreak => self.pomodoro.long_break,
-            }),
-        }
     }
 
     fn change(&self, now: Instant, alert: Option<TimerAlert>) -> TimerChange {
@@ -635,6 +647,22 @@ mod tests {
         run(&mut timer, TimerCommand::StartPomodoro, t0);
         let change = timer.apply(TimerCommand::Skip, t0).expect("valid");
         assert_eq!(phase_of(change), Some((PomodoroPhase::LongBreak, 1)));
+    }
+
+    #[test]
+    fn new_lengths_wait_for_the_next_cycle() {
+        let mut timer = short_cycle();
+        let t0 = Instant::now();
+        run(&mut timer, TimerCommand::StartPomodoro, t0);
+        let length = |timer: &Timer| timer.view(t0).and_then(|view| view.duration_ms);
+        timer.set_pomodoro(PomodoroConfig {
+            focus: SEC,
+            ..PomodoroConfig::default()
+        });
+        assert_eq!(length(&timer), Some(10_000), "the round under way");
+        assert_eq!(timer.advance(t0 + SEC * 2), None, "not cut short");
+        run(&mut timer, TimerCommand::StartPomodoro, t0);
+        assert_eq!(length(&timer), Some(1_000));
     }
 
     #[test]

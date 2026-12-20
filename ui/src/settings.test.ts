@@ -31,17 +31,28 @@ describe("applyChange", () => {
       { type: "shortcut", on: false },
       { type: "checkUpdates", on: false },
       { type: "lyrics", on: true },
+      { type: "colorMode", mode: "dark" },
+      { type: "particles", on: false },
+      { type: "clockHours", hours: "twentyFour" },
+      { type: "clockDate", on: true },
+      { type: "popupStay", stay: "long" },
+      { type: "focus", part: "work", minutes: 50 },
     ];
     const changed = changes.reduce(applyChange, DEFAULT_SETTINGS);
     expect(changed).toEqual({
       taskbar: { takeOver: false, hideCompletely: true },
       theme: { id: "winter", auto: false },
+      look: { mode: "dark", particles: false },
       island: { edge: "bottom", place: "right", dock: true, slideAway: false, hideInFullscreen: false },
       show: DEFAULT_SETTINGS.show,
+      clock: { hours: "twentyFour", date: true },
+      popups: { stay: "long" },
+      focus: { work: 50, shortBreak: 5, longBreak: 15 },
       launcher: { shortcut: false },
       updates: { check: false },
       lyrics: { find: true },
     });
+    expect(applyChange(changed, { type: "reset" })).toEqual(DEFAULT_SETTINGS);
   });
 });
 
