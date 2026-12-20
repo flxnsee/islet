@@ -51,11 +51,26 @@ impl Default for Settings {
 pub struct TaskbarSettings {
     /// Whether Islet auto-hides the native taskbar while it runs.
     pub take_over: bool,
+    /// Whether it then stays hidden when the pointer reaches its screen
+    /// edge, instead of sliding in.
+    pub hide_completely: bool,
+}
+
+impl TaskbarSettings {
+    /// Whether the taskbar never shows. Only while Islet takes over, since
+    /// nothing would do its job otherwise.
+    #[must_use]
+    pub fn hides_completely(&self) -> bool {
+        self.take_over && self.hide_completely
+    }
 }
 
 impl Default for TaskbarSettings {
     fn default() -> Self {
-        Self { take_over: true }
+        Self {
+            take_over: true,
+            hide_completely: false,
+        }
     }
 }
 
@@ -206,6 +221,8 @@ pub enum ShowItem {
 pub enum SettingsChange {
     /// Whether Islet auto-hides the native taskbar.
     TakeOver { on: bool },
+    /// Whether the auto-hidden taskbar never slides in either.
+    HideCompletely { on: bool },
     /// Which theme the island wears: both `theme` settings at once, since
     /// choosing one decides the other.
     Theme { id: Option<String>, auto: bool },
@@ -234,6 +251,7 @@ impl Settings {
     pub fn apply(&mut self, change: SettingsChange) {
         match change {
             SettingsChange::TakeOver { on } => self.taskbar.take_over = on,
+            SettingsChange::HideCompletely { on } => self.taskbar.hide_completely = on,
             SettingsChange::Theme { id, auto } => self.theme = ThemeSettings { id, auto },
             SettingsChange::Edge { edge } => self.island.edge = edge,
             SettingsChange::Place { place } => self.island.place = place,
@@ -413,6 +431,20 @@ mod tests {
     }
 
     #[test]
+    fn the_taskbar_slides_in_unless_hidden_completely() {
+        assert!(!Settings::default().taskbar.hides_completely());
+        // Files from before the setting existed keep it within reach.
+        let old = Settings::from_json(r#"{ "taskbar": { "takeOver": true } }"#).expect("old");
+        assert!(!old.taskbar.hides_completely());
+        let mut on =
+            Settings::from_json(r#"{ "taskbar": { "hideCompletely": true } }"#).expect("on");
+        assert!(on.taskbar.hides_completely());
+        on.apply(SettingsChange::TakeOver { on: false });
+        assert!(!on.taskbar.hides_completely(), "nothing stands in for it");
+        assert!(on.taskbar.hide_completely, "kept for the next takeover");
+    }
+
+    #[test]
     fn floats_unless_docked() {
         assert!(!Settings::default().island.dock);
         // Files from before the setting existed keep the island floating.
@@ -467,7 +499,7 @@ mod tests {
             serde_json::from_str::<serde_json::Value>(&text).expect("value"),
             serde_json::json!({
                 "version": 1,
-                "taskbar": { "takeOver": true },
+                "taskbar": { "takeOver": true, "hideCompletely": false },
                 "theme": { "id": null, "auto": true },
                 "island": {
                     "edge": "top",
@@ -503,6 +535,7 @@ mod tests {
         let mut settings = Settings::default();
         for json in [
             r#"{ "type": "takeOver", "on": false }"#,
+            r#"{ "type": "hideCompletely", "on": true }"#,
             r#"{ "type": "theme", "id": "winter", "auto": false }"#,
             r#"{ "type": "edge", "edge": "bottom" }"#,
             r#"{ "type": "place", "place": "right" }"#,
@@ -521,6 +554,7 @@ mod tests {
             settings
         );
         assert!(!settings.taskbar.take_over);
+        assert!(settings.taskbar.hide_completely);
         assert_eq!(settings.theme.id.as_deref(), Some("winter"));
         assert!(!settings.theme.auto);
         assert_eq!(

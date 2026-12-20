@@ -12,6 +12,9 @@
 //! way Islet set it. If the user changed the taskbar setting in the
 //! meantime, their choice stays.
 //!
+//! The file also says whether Islet hid the taskbar completely, since
+//! Windows does not show it again by itself after a crash.
+//!
 //! Several Islets with config folders of their own can run in one session.
 //! A later one takes the user's state from the first one's record, and
 //! only the last one to let go puts it back.
@@ -42,6 +45,24 @@ impl TaskbarState {
     /// default, an always visible taskbar. Guessing wrong this way only
     /// leaves the taskbar visible, never hidden for good.
     pub const FALLBACK: Self = Self { auto_hide: false };
+}
+
+/// What a run leaves behind until it has put the taskbar back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SavedTaskbar {
+    /// The user's own taskbar state.
+    pub original: TaskbarState,
+    /// Whether Islet also hid the taskbar's windows.
+    pub hidden: bool,
+}
+
+impl SavedTaskbar {
+    /// What is assumed when the file cannot be read. Showing a taskbar
+    /// that was never hidden changes nothing.
+    pub const FALLBACK: Self = Self {
+        original: TaskbarState::FALLBACK,
+        hidden: true,
+    };
 }
 
 /// What to do with the taskbar at startup.
@@ -123,6 +144,9 @@ pub fn release_to(
 struct SavedFile {
     version: u32,
     original: TaskbarState,
+    /// Missing in files from before Islet could hide the taskbar.
+    #[serde(default)]
+    hidden: bool,
 }
 
 /// Errors from reading or writing the saved taskbar state.
@@ -158,25 +182,29 @@ impl TaskbarStore {
     /// # Errors
     ///
     /// Returns an error if the file exists but cannot be read or is not
-    /// valid. The caller should then assume [`TaskbarState::FALLBACK`].
-    pub fn load(&self) -> Result<Option<TaskbarState>, TaskbarStoreError> {
+    /// valid. The caller should then assume [`SavedTaskbar::FALLBACK`].
+    pub fn load(&self) -> Result<Option<SavedTaskbar>, TaskbarStoreError> {
         let Some(text) = file::read_optional(&self.path).map_err(TaskbarStoreError::Read)? else {
             return Ok(None);
         };
         let saved: SavedFile =
             serde_json::from_str(file::strip_bom(&text)).map_err(TaskbarStoreError::Parse)?;
-        Ok(Some(saved.original))
+        Ok(Some(SavedTaskbar {
+            original: saved.original,
+            hidden: saved.hidden,
+        }))
     }
 
-    /// Saves `original`, the state to put back when the takeover ends.
+    /// Saves what to put back when the takeover ends.
     ///
     /// # Errors
     ///
     /// Returns an error if the folder or file cannot be written.
-    pub fn save(&self, original: TaskbarState) -> Result<(), TaskbarStoreError> {
+    pub fn save(&self, saved: SavedTaskbar) -> Result<(), TaskbarStoreError> {
         let text = serde_json::to_string_pretty(&SavedFile {
             version: FILE_VERSION,
-            original,
+            original: saved.original,
+            hidden: saved.hidden,
         })
         .map_err(TaskbarStoreError::Parse)?;
         file::write_atomic(&self.path, &text).map_err(TaskbarStoreError::Write)
@@ -335,10 +363,18 @@ mod tests {
         let dir = TempDir::new("store");
         let store = TaskbarStore::new(dir.0.join("nested").join("taskbar.json"));
         assert_eq!(store.load().expect("no file yet"), None);
-        store.save(VISIBLE).expect("save");
-        assert_eq!(store.load().expect("load"), Some(VISIBLE));
-        store.save(HIDDEN).expect("save again");
-        assert_eq!(store.load().expect("load again"), Some(HIDDEN));
+        let first = SavedTaskbar {
+            original: VISIBLE,
+            hidden: false,
+        };
+        store.save(first).expect("save");
+        assert_eq!(store.load().expect("load"), Some(first));
+        let second = SavedTaskbar {
+            original: HIDDEN,
+            hidden: true,
+        };
+        store.save(second).expect("save again");
+        assert_eq!(store.load().expect("load again"), Some(second));
         assert!(!dir.0.join("nested").join("taskbar.json.tmp").exists());
         store.clear().expect("clear");
         assert_eq!(store.load().expect("cleared"), None);
@@ -350,17 +386,29 @@ mod tests {
         let dir = TempDir::new("format");
         fs::create_dir_all(&dir.0).expect("dir");
         let store = TaskbarStore::new(dir.0.join("taskbar.json"));
-        store.save(VISIBLE).expect("save");
+        store
+            .save(SavedTaskbar {
+                original: VISIBLE,
+                hidden: true,
+            })
+            .expect("save");
         let text = fs::read_to_string(store.path()).expect("read");
         assert!(text.contains("\"version\": 1"));
         assert!(text.contains("\"autoHide\": false"));
+        assert!(text.contains("\"hidden\": true"));
 
         fs::write(
             store.path(),
             "\u{feff}{ \"version\": 1, \"original\": { \"autoHide\": true }, \"future\": 1 }",
         )
         .expect("write");
-        assert_eq!(store.load().expect("bom and unknown fields"), Some(HIDDEN));
+        assert_eq!(
+            store.load().expect("bom, unknown fields and an older file"),
+            Some(SavedTaskbar {
+                original: HIDDEN,
+                hidden: false
+            })
+        );
 
         fs::write(store.path(), "{ broken").expect("write");
         assert!(matches!(store.load(), Err(TaskbarStoreError::Parse(_))));

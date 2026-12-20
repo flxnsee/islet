@@ -269,6 +269,10 @@ const takeOver = byId("take-over");
 takeOver.addEventListener("click", () => {
   change({ type: "takeOver", on: !model.current.taskbar.takeOver });
 });
+const hideCompletely = byId("hide-completely") as HTMLButtonElement;
+hideCompletely.addEventListener("click", () => {
+  change({ type: "hideCompletely", on: !model.current.taskbar.hideCompletely });
+});
 const shortcutSwitch = byId("shortcut");
 shortcutSwitch.addEventListener("click", () => {
   change({ type: "shortcut", on: !model.current.launcher.shortcut });
@@ -342,6 +346,13 @@ function render(settings: Settings): void {
     chip.setAttribute("aria-pressed", String(show[item]));
   }
   setChecked(takeOver, taskbar.takeOver);
+  byId("take-over-hint").textContent =
+    taskbar.takeOver && taskbar.hideCompletely
+      ? "It comes back when you quit Islet"
+      : "It still slides in from its screen edge";
+  setChecked(hideCompletely, taskbar.hideCompletely);
+  // A taskbar Islet leaves alone stays in sight.
+  hideCompletely.disabled = !taskbar.takeOver;
   setChecked(shortcutSwitch, settings.launcher.shortcut);
   setChecked(dockSwitch, island.dock);
   setChecked(slideAway, island.slideAway);

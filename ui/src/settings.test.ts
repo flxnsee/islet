@@ -21,6 +21,7 @@ describe("applyChange", () => {
   it("makes every kind of change", () => {
     const changes: SettingsChange[] = [
       { type: "takeOver", on: false },
+      { type: "hideCompletely", on: true },
       { type: "theme", id: "winter", auto: false },
       { type: "edge", edge: "bottom" },
       { type: "place", place: "right" },
@@ -33,7 +34,7 @@ describe("applyChange", () => {
     ];
     const changed = changes.reduce(applyChange, DEFAULT_SETTINGS);
     expect(changed).toEqual({
-      taskbar: { takeOver: false },
+      taskbar: { takeOver: false, hideCompletely: true },
       theme: { id: "winter", auto: false },
       island: { edge: "bottom", place: "right", dock: true, slideAway: false, hideInFullscreen: false },
       show: DEFAULT_SETTINGS.show,

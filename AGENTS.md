@@ -85,7 +85,7 @@ Follow **Conventional Commits**:
 2. **Live activities.** Media, timers, battery, volume and brightness, and more, shown in the pill as they happen.
 3. **Seasonal themes.** Themes that change the island's look by date.
 
-Everything opens in the island itself, never in the native taskbar or its flyouts. The native taskbar is auto-hidden, not removed, so it still slides in from its screen edge. Islet receives tray icons the way the taskbar does, as the messages apps send it, and forwards every message to the real taskbar, so nothing is hooked or injected (see 1.6).
+Everything opens in the island itself, never in the native taskbar or its flyouts. The native taskbar is auto-hidden, not removed, so it still slides in from its screen edge, unless the user chooses to hide it completely. Islet receives tray icons the way the taskbar does, as the messages apps send it, and forwards every message to the real taskbar, so nothing is hooked or injected (see 1.6).
 
 ### Target users
 Windows users who want a polished, minimal desktop with more screen space, streamers and creators, and productivity fans (Pomodoro, timers).
