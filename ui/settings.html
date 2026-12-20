@@ -11,87 +11,200 @@
   <body>
     <main class="window">
       <div id="sheet" class="sheet">
-        <div id="parts" class="parts">
+        <div class="stub" data-tauri-drag-region>
+          <h1 data-tauri-drag-region>Settings</h1>
+          <label class="find">
+            <span data-icon="search"></span>
+            <input id="find" type="text" placeholder="Search" aria-label="Search the settings" autocomplete="off" spellcheck="false" />
+          </label>
+          <div id="tabs" class="tabs" role="tablist" aria-label="Settings" aria-orientation="vertical">
+            <span id="mark" class="mark" aria-hidden="true"></span>
+            <button id="tab-island" class="tab" type="button" role="tab" data-tint="lilac" aria-controls="island"><span data-icon="island"></span><b>Island</b></button>
+            <button id="tab-look" class="tab" type="button" role="tab" data-tint="peach" aria-controls="look"><span data-icon="sparkle"></span><b>Look</b></button>
+            <button id="tab-line" class="tab" type="button" role="tab" data-tint="sky" aria-controls="in-line"><span data-icon="sliders"></span><b>In the line</b></button>
+            <button id="tab-taskbar" class="tab" type="button" role="tab" data-tint="butter" aria-controls="taskbar"><span data-icon="display"></span><b>Taskbar and startup</b></button>
+            <button id="tab-activities" class="tab" type="button" role="tab" data-tint="rose" aria-controls="activities"><span data-icon="music"></span><b>Music and focus</b></button>
+            <button id="tab-about" class="tab" type="button" role="tab" data-tint="mint" aria-controls="about"><span data-icon="info"></span><b>About</b></button>
+          </div>
+          <button id="version" class="version" type="button" hidden></button>
+        </div>
+
+        <div class="tear" aria-hidden="true"></div>
+
+        <div class="body">
           <div class="bar" data-tauri-drag-region>
-            <h1 data-tauri-drag-region>Settings</h1>
+            <h2 id="title" data-tauri-drag-region></h2>
             <button id="close" class="round" type="button" aria-label="Close" data-icon="close"></button>
           </div>
 
-          <div class="placement">
-            <h2 id="edge-label">Screen edge</h2>
-            <div id="edge" role="radiogroup" aria-labelledby="edge-label">
-              <button type="button" role="radio" data-value="top">Top</button>
-              <button type="button" role="radio" data-value="bottom">Bottom</button>
-            </div>
-          </div>
-          <div id="screen" class="screen" role="radiogroup" aria-label="Horizontal alignment">
-            <div class="mini-dock" aria-hidden="true"></div>
-            <button class="spot" type="button" role="radio" data-value="left" aria-label="Left"></button>
-            <button class="spot" type="button" role="radio" data-value="center" aria-label="Center"></button>
-            <button class="spot" type="button" role="radio" data-value="right" aria-label="Right"></button>
-            <div id="screen-island" class="screen-island" aria-hidden="true"></div>
-            <div class="mini-taskbar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-          </div>
+          <div id="pages" class="pages">
+            <p id="nothing" class="nothing" role="status" hidden></p>
 
-          <div class="tear" aria-hidden="true"></div>
+            <section id="island" class="page" role="tabpanel" aria-labelledby="tab-island">
+              <h3 class="page-name">Island</h3>
+              <div class="item" data-words="place position move screen edge top bottom left right center middle corner">
+                <div id="screen" class="screen" role="radiogroup" aria-label="Where the island sits">
+                  <div class="mini-dock" aria-hidden="true"></div>
+                  <button class="spot" type="button" role="radio" data-value="top-left" aria-label="Top left"></button>
+                  <button class="spot" type="button" role="radio" data-value="top-center" aria-label="Top center"></button>
+                  <button class="spot" type="button" role="radio" data-value="top-right" aria-label="Top right"></button>
+                  <button class="spot" type="button" role="radio" data-value="bottom-left" aria-label="Bottom left"></button>
+                  <button class="spot" type="button" role="radio" data-value="bottom-center" aria-label="Bottom center"></button>
+                  <button class="spot" type="button" role="radio" data-value="bottom-right" aria-label="Bottom right"></button>
+                  <div class="mini-taskbar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                  <div id="screen-island" class="screen-island" aria-hidden="true"></div>
+                </div>
+                <p class="caption">This is your screen. Click where the island should sit.</p>
+              </div>
+              <div class="group">
+                <button id="dock" class="opt" type="button" role="switch" data-words="reserve space maximize">
+                  <span class="t">Dock the island<small>Maximized windows stop at it instead of going under it</small></span><span class="sw"></span>
+                </button>
+                <button id="slide-away" class="opt" type="button" role="switch" data-words="auto hide tuck cover">
+                  <span class="t">Slide away from windows<small id="slide-hint"></small></span><span class="sw"></span>
+                </button>
+                <button id="fullscreen" class="opt" type="button" role="switch" data-words="full screen video movie gaming">
+                  <span class="t">Hide in fullscreen apps and games<small>Nothing covers your film or your match</small></span><span class="sw"></span>
+                </button>
+              </div>
+            </section>
 
-          <button id="seasons" class="opt" type="button" role="switch">
-            <span class="t">Change with the seasons</span><span class="sw"></span>
-          </button>
-          <div id="themes" class="themes" role="radiogroup" aria-label="Theme">
-            <button id="add-theme" class="theme add" type="button">
-              <span class="pic" data-icon="plus"></span><span class="name">Add your own</span>
-            </button>
-          </div>
+            <section id="look" class="page" role="tabpanel" aria-labelledby="tab-look" hidden>
+              <h3 class="page-name">Look</h3>
+              <div class="group">
+                <div class="item" data-words="color colour mode theme appearance night windows">
+                  <span id="mode-label" class="t">Light or dark</span>
+                  <div id="mode" class="pick" role="radiogroup" aria-labelledby="mode-label">
+                    <button type="button" role="radio" data-value="system">Like Windows</button>
+                    <button type="button" role="radio" data-value="light">Light</button>
+                    <button type="button" role="radio" data-value="dark">Dark</button>
+                  </div>
+                </div>
+              </div>
+              <h4 id="themes-label">Theme</h4>
+              <div class="group">
+                <button id="seasons" class="opt" type="button" role="switch" data-words="theme automatic date winter halloween spring christmas">
+                  <span class="t">Change with the seasons<small id="seasons-hint"></small></span><span class="sw"></span>
+                </button>
+                <div class="item is-tall" data-words="theme winter halloween spring skin style custom own folder">
+                  <div id="themes" class="themes" role="radiogroup" aria-labelledby="themes-label">
+                    <button id="add-theme" class="theme add" type="button">
+                      <span class="pic" data-icon="plus"></span><span class="name">Add your own</span>
+                    </button>
+                  </div>
+                </div>
+                <button id="particles-on" class="opt" type="button" role="switch" data-words="particles animation confetti leaves effects">
+                  <span class="t">Snow, petals and embers<small>They drift through the line when a theme has them</small></span><span class="sw"></span>
+                </button>
+              </div>
+            </section>
 
-          <div class="tear" aria-hidden="true"></div>
+            <section id="in-line" class="page" role="tabpanel" aria-labelledby="tab-line" hidden>
+              <h3 class="page-name">In the line</h3>
+              <div id="sample" class="sample" aria-hidden="true">
+                <div class="sample-line">
+                  <span class="sample-start" data-icon="start"></span>
+                  <i style="background: #f3c77c"></i><i style="background: #7fb2e8"></i><i style="background: #8b8fd8"></i>
+                  <div id="sample-caps" class="sample-caps"></div>
+                  <span id="sample-day" class="sample-day"></span><b id="sample-time"></b>
+                </div>
+              </div>
+              <div id="show" class="group"></div>
+              <h4>Clock</h4>
+              <div class="group">
+                <div class="item" data-words="time format 12 24 am pm">
+                  <span id="hours-label" class="t">Hours</span>
+                  <div id="hours" class="pick" role="radiogroup" aria-labelledby="hours-label">
+                    <button type="button" role="radio" data-value="system">Auto</button>
+                    <button type="button" role="radio" data-value="twelve">12-hour</button>
+                    <button type="button" role="radio" data-value="twentyFour">24-hour</button>
+                  </div>
+                </div>
+                <button id="clock-date" class="opt" type="button" role="switch" data-words="date weekday calendar">
+                  <span class="t">Show the day<small>Beside the time, so you can see it without a click</small></span><span class="sw"></span>
+                </button>
+              </div>
+              <h4>Popups</h4>
+              <div class="group">
+                <div class="item" data-words="duration seconds longer shorter notification alert">
+                  <span id="stay-label" class="t">How long they stay<small>Volume, charging, notifications and the rest</small></span>
+                  <div id="stay" class="pick" role="radiogroup" aria-labelledby="stay-label">
+                    <button type="button" role="radio" data-value="short">Short</button>
+                    <button type="button" role="radio" data-value="normal">Normal</button>
+                    <button type="button" role="radio" data-value="long">Long</button>
+                  </div>
+                </div>
+              </div>
+            </section>
 
-          <h2 id="show-title">Show in the line</h2>
-          <div id="chips" class="chips" role="group" aria-labelledby="show-title"></div>
+            <section id="taskbar" class="page" role="tabpanel" aria-labelledby="tab-taskbar" hidden>
+              <h3 class="page-name">Taskbar and startup</h3>
+              <div class="group">
+                <button id="autostart" class="opt" type="button" role="switch" data-words="launch login boot sign in" hidden>
+                  <span class="t">Start with Windows<small id="autostart-hint"></small></span><span class="sw"></span>
+                </button>
+                <button id="shortcut" class="opt" type="button" role="switch" data-words="launcher hotkey keyboard start menu open">
+                  <span class="t">Search apps with <kbd>Alt</kbd> <kbd>Space</kbd><small id="shortcut-hint" aria-live="polite"></small></span><span class="sw"></span>
+                </button>
+              </div>
+              <h4>Windows taskbar</h4>
+              <div class="group">
+                <button id="take-over" class="opt" type="button" role="switch" data-words="auto hide native">
+                  <span class="t">Hide the Windows taskbar<small id="take-over-hint"></small></span><span class="sw"></span>
+                </button>
+                <button id="hide-completely" class="opt" type="button" role="switch" data-words="native never slide edge">
+                  <span class="t">Hide the taskbar completely<small>Keep it from sliding in at the screen edge</small></span><span class="sw"></span>
+                </button>
+              </div>
+            </section>
 
-          <div class="tear" aria-hidden="true"></div>
+            <section id="activities" class="page" role="tabpanel" aria-labelledby="tab-activities" hidden>
+              <h3 class="page-name">Music and focus</h3>
+              <div class="group">
+                <button id="lyrics" class="opt" type="button" role="switch" data-words="music karaoke lrclib privacy">
+                  <span class="t">Find song lyrics<small>Shares the title, artist, album and duration with lrclib.net</small></span><span class="sw"></span>
+                </button>
+              </div>
+              <h4>Focus timer</h4>
+              <div class="group">
+                <div class="item" data-words="pomodoro minutes length round timer work">
+                  <span id="work-label" class="t">Focus<small>Four rounds make a cycle</small></span>
+                  <div class="stepper" data-part="work" data-step="5" data-min="5" data-max="180"></div>
+                </div>
+                <div class="item" data-words="pomodoro minutes length timer pause rest">
+                  <span id="shortBreak-label" class="t">Short break<small>Between rounds</small></span>
+                  <div class="stepper" data-part="shortBreak" data-step="1" data-min="1" data-max="60"></div>
+                </div>
+                <div class="item" data-words="pomodoro minutes length timer pause rest">
+                  <span id="longBreak-label" class="t">Long break<small>After the fourth round</small></span>
+                  <div class="stepper" data-part="longBreak" data-step="5" data-min="5" data-max="120"></div>
+                </div>
+              </div>
+              <p class="caption">Click the clock and pick Focus to start. A cycle already running keeps its lengths.</p>
+            </section>
 
-          <button id="autostart" class="opt" type="button" role="switch" hidden>
-            <span class="t">Start with Windows<small id="autostart-blocked" hidden>Turned off in Windows settings, click to open them</small></span>
-            <span class="sw"></span>
-          </button>
-          <button id="take-over" class="opt" type="button" role="switch">
-            <span class="t">Hide the Windows taskbar<small id="take-over-hint">It still slides in from its screen edge</small></span>
-            <span class="sw"></span>
-          </button>
-          <button id="hide-completely" class="opt" type="button" role="switch">
-            <span class="t">Hide the taskbar completely<small>Keep it from sliding in at the screen edge</small></span>
-            <span class="sw"></span>
-          </button>
-          <button id="shortcut" class="opt" type="button" role="switch">
-            <span class="t">Search apps with Alt+Space<small id="shortcut-hint" aria-live="polite"></small></span>
-            <span class="sw"></span>
-          </button>
-          <button id="dock" class="opt" type="button" role="switch">
-            <span class="t">Dock the island<small>Reserve space so maximized windows stop at the island</small></span>
-            <span class="sw"></span>
-          </button>
-          <button id="slide-away" class="opt" type="button" role="switch">
-            <span class="t">Slide away from windows<small id="slide-hint">Point at the top edge to bring it back</small></span>
-            <span class="sw"></span>
-          </button>
-          <button id="fullscreen" class="opt" type="button" role="switch">
-            <span class="t">Hide in fullscreen apps and games</span><span class="sw"></span>
-          </button>
-
-          <div class="tear" aria-hidden="true"></div>
-
-          <button id="lyrics" class="opt" type="button" role="switch">
-            <span class="t">Find song lyrics<small>Shares the title, artist, album and duration with lrclib.net</small></span>
-            <span class="sw"></span>
-          </button>
-          <button id="check-updates" class="opt" type="button" role="switch">
-            <span class="t">Look for updates<small>Islet asks before it installs one</small></span>
-            <span class="sw"></span>
-          </button>
-          <div id="update" class="update" hidden>
-            <span id="update-text" class="t" aria-live="polite"></span>
-            <button id="update-button" type="button"></button>
+            <section id="about" class="page" role="tabpanel" aria-labelledby="tab-about" hidden>
+              <h3 class="page-name">About</h3>
+              <div class="group">
+                <div id="update" class="item" data-words="version release new install" hidden>
+                  <span id="update-text" class="t" aria-live="polite"></span>
+                  <button id="whats-new" class="push" type="button">What's new</button>
+                  <button id="update-button" class="push" type="button"></button>
+                </div>
+                <button id="check-updates" class="opt" type="button" role="switch" data-words="version automatic">
+                  <span class="t">Look for updates<small>Islet asks before it installs one</small></span><span class="sw"></span>
+                </button>
+              </div>
+              <h4>Start over</h4>
+              <div class="group">
+                <div class="item" data-words="default restore undo clear factory">
+                  <span id="reset-text" class="t" aria-live="polite"><span id="reset-title">Reset all settings</span><small id="reset-hint"></small></span>
+                  <button id="reset" class="push" type="button">Reset</button>
+                  <button id="reset-no" class="push" type="button" hidden>Keep mine</button>
+                  <button id="reset-yes" class="push is-firm" type="button" hidden>Reset all</button>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
       </div>

@@ -18,6 +18,8 @@ export class PopupSlot {
   private cap: HTMLElement | null = null;
   private count = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** How much longer or shorter than asked for popups stay. */
+  stay = 1;
 
   /**
    * @param slot the line's popup slot.
@@ -46,7 +48,7 @@ export class PopupSlot {
   /** Shows `content` tinted `tint` for `durationMs`, replacing any popup. */
   show(kind: string, content: HTMLElement, tint: string, durationMs: number): void {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.dismiss(), durationMs);
+    this.timer = setTimeout(() => this.dismiss(), durationMs * this.stay);
     const cap = this.cap;
     if (cap !== null && kind === this.current && content === this.content) {
       if (cap.dataset.tint !== tint) {

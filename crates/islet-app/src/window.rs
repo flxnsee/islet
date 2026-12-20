@@ -108,7 +108,8 @@ fn needs_sync(shown_by_tauri: bool, visible: bool) -> bool {
 fn make_island(app: &AppHandle) -> anyhow::Result<WebviewWindow> {
     let config = island_config(app.config())?;
     let mut builder = WebviewWindowBuilder::from_config(app, config)
-        .context("failed to read the island window's config")?;
+        .context("failed to read the island window's config")?
+        .theme(crate::look::window_theme(app));
     if let Some(dir) = crate::folders::webview() {
         builder = builder.data_directory(dir);
     }

@@ -5,6 +5,18 @@ import { listen } from "@tauri-apps/api/event";
 export type Edge = "top" | "bottom";
 export type Place = "left" | "center" | "right";
 
+/** Light, dark, or whichever Windows uses for apps. */
+export type ColorMode = "system" | "light" | "dark";
+
+/** How the clock writes the hour; `system` goes by the user's language. */
+export type ClockHours = "system" | "twelve" | "twentyFour";
+
+/** How long a popup stays in the line. */
+export type PopupStay = "short" | "normal" | "long";
+
+/** One part of a Pomodoro cycle. */
+export type FocusPart = "work" | "shortBreak" | "longBreak";
+
 /** One of the things the line can show besides the apps and the clock. */
 export type ShowItem =
   | "media"
@@ -31,6 +43,11 @@ export interface Settings {
     hideCompletely: boolean;
   };
   theme: ThemeSettings;
+  look: {
+    mode: ColorMode;
+    /** Whether a theme's snow, petals or confetti fall in the line. */
+    particles: boolean;
+  };
   island: {
     edge: Edge;
     place: Place;
@@ -40,6 +57,11 @@ export interface Settings {
     hideInFullscreen: boolean;
   };
   show: Record<ShowItem, boolean>;
+  /** `date` is whether the day shows beside the time. */
+  clock: { hours: ClockHours; date: boolean };
+  popups: { stay: PopupStay };
+  /** How long each part of a Pomodoro cycle lasts, in minutes. */
+  focus: Record<FocusPart, number>;
   /** Whether Alt+Space opens the launcher. */
   launcher: { shortcut: boolean };
   /** Whether Islet looks for a newer version by itself. */
@@ -53,15 +75,21 @@ export type SettingsChange =
   | { type: "takeOver"; on: boolean }
   | { type: "hideCompletely"; on: boolean }
   | { type: "theme"; id: string | null; auto: boolean }
-  | { type: "edge"; edge: Edge }
-  | { type: "place"; place: Place }
+  | { type: "spot"; edge: Edge; place: Place }
   | { type: "dock"; on: boolean }
   | { type: "slideAway"; on: boolean }
   | { type: "hideInFullscreen"; on: boolean }
   | { type: "show"; item: ShowItem; on: boolean }
   | { type: "shortcut"; on: boolean }
   | { type: "checkUpdates"; on: boolean }
-  | { type: "lyrics"; on: boolean };
+  | { type: "lyrics"; on: boolean }
+  | { type: "colorMode"; mode: ColorMode }
+  | { type: "particles"; on: boolean }
+  | { type: "clockHours"; hours: ClockHours }
+  | { type: "clockDate"; on: boolean }
+  | { type: "popupStay"; stay: PopupStay }
+  | { type: "focus"; part: FocusPart; minutes: number }
+  | { type: "reset" };
 
 export interface SettingsPayload {
   revision: number;
@@ -72,6 +100,7 @@ export interface SettingsPayload {
 export const DEFAULT_SETTINGS: Settings = {
   taskbar: { takeOver: true, hideCompletely: false },
   theme: { id: null, auto: true },
+  look: { mode: "system", particles: true },
   island: { edge: "top", place: "center", dock: false, slideAway: true, hideInFullscreen: true },
   show: {
     media: true,
@@ -83,6 +112,9 @@ export const DEFAULT_SETTINGS: Settings = {
     privacy: true,
     notifications: true,
   },
+  clock: { hours: "system", date: false },
+  popups: { stay: "normal" },
+  focus: { work: 25, shortBreak: 5, longBreak: 15 },
   launcher: { shortcut: true },
   updates: { check: true },
   lyrics: { find: false },
@@ -97,10 +129,11 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, taskbar: { ...settings.taskbar, hideCompletely: change.on } };
     case "theme":
       return { ...settings, theme: { id: change.id, auto: change.auto } };
-    case "edge":
-      return { ...settings, island: { ...settings.island, edge: change.edge } };
-    case "place":
-      return { ...settings, island: { ...settings.island, place: change.place } };
+    case "spot":
+      return {
+        ...settings,
+        island: { ...settings.island, edge: change.edge, place: change.place },
+      };
     case "dock":
       return { ...settings, island: { ...settings.island, dock: change.on } };
     case "slideAway":
@@ -115,6 +148,20 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, updates: { check: change.on } };
     case "lyrics":
       return { ...settings, lyrics: { find: change.on } };
+    case "colorMode":
+      return { ...settings, look: { ...settings.look, mode: change.mode } };
+    case "particles":
+      return { ...settings, look: { ...settings.look, particles: change.on } };
+    case "clockHours":
+      return { ...settings, clock: { ...settings.clock, hours: change.hours } };
+    case "clockDate":
+      return { ...settings, clock: { ...settings.clock, date: change.on } };
+    case "popupStay":
+      return { ...settings, popups: { stay: change.stay } };
+    case "focus":
+      return { ...settings, focus: { ...settings.focus, [change.part]: change.minutes } };
+    case "reset":
+      return DEFAULT_SETTINGS;
   }
 }
 
@@ -122,6 +169,9 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
 export function followsSeasons(theme: ThemeSettings): boolean {
   return theme.id === null && theme.auto;
 }
+
+/** How much longer or shorter than usual a popup stays. */
+export const STAY_FACTOR: Record<PopupStay, number> = { short: 0.6, normal: 1, long: 2 };
 
 /**
  * The settings as the settings window shows them. A change shows at once,

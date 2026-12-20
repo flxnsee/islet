@@ -127,7 +127,7 @@ Particles stay inside the line, behind its icons and text. Embers rise from
 the bottom and the other kinds fall from the top. Moving the pointer over
 the line or showing a popup brings them in for a few seconds. Drawing stops
 when the last particles leave. Turning off animations in Windows also turns
-off particles.
+off particles, and so does **Snow, petals and embers** in Islet's settings.
 
 `density` is how many there are for the line's width. Around `0.4` is
 calm; `0` shows none.

@@ -746,6 +746,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .clock:hover,
 .clock.open { background: var(--surface-2); }
 .time { font-size: 13.5px; font-weight: 600; }
+.clock .day { color: var(--ink-2); }
 
 /* The hidden icons, the input language and the notifications, before
    the clock. */

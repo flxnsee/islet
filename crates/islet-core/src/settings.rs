@@ -7,11 +7,13 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
 use crate::file;
 use crate::layout::{Edge, Place};
+use crate::timer::PomodoroConfig;
 
 /// Version of the settings file this build writes.
 const FILE_VERSION: u32 = 1;
@@ -23,8 +25,12 @@ pub struct Settings {
     version: u32,
     pub taskbar: TaskbarSettings,
     pub theme: ThemeSettings,
+    pub look: LookSettings,
     pub island: IslandSettings,
     pub show: ShowSettings,
+    pub clock: ClockSettings,
+    pub popups: PopupSettings,
+    pub focus: FocusSettings,
     pub launcher: LauncherSettings,
     pub updates: UpdateSettings,
     pub lyrics: LyricsSettings,
@@ -36,8 +42,12 @@ impl Default for Settings {
             version: FILE_VERSION,
             taskbar: TaskbarSettings::default(),
             theme: ThemeSettings::default(),
+            look: LookSettings::default(),
             island: IslandSettings::default(),
             show: ShowSettings::default(),
+            clock: ClockSettings::default(),
+            popups: PopupSettings::default(),
+            focus: FocusSettings::default(),
             launcher: LauncherSettings::default(),
             updates: UpdateSettings::default(),
             lyrics: LyricsSettings::default(),
@@ -91,6 +101,35 @@ impl Default for ThemeSettings {
         Self {
             id: None,
             auto: true,
+        }
+    }
+}
+
+/// Light or dark, for Islet alone.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ColorMode {
+    /// Whichever Windows uses for apps.
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+/// What goes over any theme.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct LookSettings {
+    pub mode: ColorMode,
+    /// Whether a theme's snow, petals or confetti fall in the line.
+    pub particles: bool,
+}
+
+impl Default for LookSettings {
+    fn default() -> Self {
+        Self {
+            mode: ColorMode::default(),
+            particles: true,
         }
     }
 }
@@ -162,6 +201,90 @@ impl Default for ShowSettings {
     }
 }
 
+/// How the clock writes the hour.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ClockHours {
+    /// As people write it in the user's language.
+    #[default]
+    System,
+    Twelve,
+    TwentyFour,
+}
+
+/// The clock at the end of the line.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ClockSettings {
+    pub hours: ClockHours,
+    /// Whether the day shows beside the time.
+    pub date: bool,
+}
+
+/// How long a popup stays in the line before it leaves by itself.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PopupStay {
+    Short,
+    #[default]
+    Normal,
+    Long,
+}
+
+/// The short popups in the line.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PopupSettings {
+    pub stay: PopupStay,
+}
+
+/// The longest focus round or break, in minutes.
+const MAX_FOCUS_MINUTES: u16 = 180;
+
+/// How long the parts of a Pomodoro cycle last, in minutes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct FocusSettings {
+    pub work: u16,
+    pub short_break: u16,
+    pub long_break: u16,
+}
+
+impl Default for FocusSettings {
+    fn default() -> Self {
+        Self {
+            work: 25,
+            short_break: 5,
+            long_break: 15,
+        }
+    }
+}
+
+impl FocusSettings {
+    /// The cycle to run. A file edited by hand can hold any number, so
+    /// each part is kept between a minute and three hours.
+    #[must_use]
+    pub fn pomodoro(&self) -> PomodoroConfig {
+        let minutes =
+            |minutes: u16| Duration::from_secs(u64::from(minutes.clamp(1, MAX_FOCUS_MINUTES)) * 60);
+        PomodoroConfig {
+            focus: minutes(self.work),
+            short_break: minutes(self.short_break),
+            long_break: minutes(self.long_break),
+            ..PomodoroConfig::default()
+        }
+    }
+}
+
+/// One part of a Pomodoro cycle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FocusPart {
+    Work,
+    ShortBreak,
+    LongBreak,
+}
+
 /// How the launcher opens, besides a click on Start.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -226,10 +349,13 @@ pub enum SettingsChange {
     /// Which theme the island wears: both `theme` settings at once, since
     /// choosing one decides the other.
     Theme { id: Option<String>, auto: bool },
-    /// Where the island sits.
-    Place { place: Place },
-    /// The screen edge, independent of horizontal alignment.
-    Edge { edge: Edge },
+    /// Light, dark, or as Windows is.
+    ColorMode { mode: ColorMode },
+    /// Whether a theme's particles fall in the line.
+    Particles { on: bool },
+    /// Where the island sits: the screen edge and the place along it at
+    /// once, so it moves there in one go.
+    Spot { edge: Edge, place: Place },
     /// Whether it docks at the chosen edge.
     Dock { on: bool },
     /// Whether it slides away from windows.
@@ -238,12 +364,22 @@ pub enum SettingsChange {
     HideInFullscreen { on: bool },
     /// Whether the line shows `item`.
     Show { item: ShowItem, on: bool },
+    /// How the clock writes the hour.
+    ClockHours { hours: ClockHours },
+    /// Whether the clock shows the day too.
+    ClockDate { on: bool },
+    /// How long popups stay.
+    PopupStay { stay: PopupStay },
+    /// How long one part of a Pomodoro cycle lasts.
+    Focus { part: FocusPart, minutes: u16 },
     /// Whether Alt+Space opens the launcher.
     Shortcut { on: bool },
     /// Whether Islet looks for updates by itself.
     CheckUpdates { on: bool },
     /// Whether Islet looks up song lyrics.
     Lyrics { on: bool },
+    /// Every setting back to how Islet came.
+    Reset,
 }
 
 impl Settings {
@@ -253,14 +389,30 @@ impl Settings {
             SettingsChange::TakeOver { on } => self.taskbar.take_over = on,
             SettingsChange::HideCompletely { on } => self.taskbar.hide_completely = on,
             SettingsChange::Theme { id, auto } => self.theme = ThemeSettings { id, auto },
-            SettingsChange::Edge { edge } => self.island.edge = edge,
-            SettingsChange::Place { place } => self.island.place = place,
+            SettingsChange::Spot { edge, place } => {
+                self.island.edge = edge;
+                self.island.place = place;
+            }
             SettingsChange::Dock { on } => self.island.dock = on,
             SettingsChange::SlideAway { on } => self.island.slide_away = on,
             SettingsChange::HideInFullscreen { on } => self.island.hide_in_fullscreen = on,
             SettingsChange::Shortcut { on } => self.launcher.shortcut = on,
             SettingsChange::CheckUpdates { on } => self.updates.check = on,
             SettingsChange::Lyrics { on } => self.lyrics.find = on,
+            SettingsChange::ColorMode { mode } => self.look.mode = mode,
+            SettingsChange::Particles { on } => self.look.particles = on,
+            SettingsChange::ClockHours { hours } => self.clock.hours = hours,
+            SettingsChange::ClockDate { on } => self.clock.date = on,
+            SettingsChange::PopupStay { stay } => self.popups.stay = stay,
+            SettingsChange::Focus { part, minutes } => {
+                let length = match part {
+                    FocusPart::Work => &mut self.focus.work,
+                    FocusPart::ShortBreak => &mut self.focus.short_break,
+                    FocusPart::LongBreak => &mut self.focus.long_break,
+                };
+                *length = minutes.clamp(1, MAX_FOCUS_MINUTES);
+            }
+            SettingsChange::Reset => *self = Self::default(),
             SettingsChange::Show { item, on } => {
                 let show = &mut self.show;
                 let shown = match item {
@@ -501,6 +653,7 @@ mod tests {
                 "version": 1,
                 "taskbar": { "takeOver": true, "hideCompletely": false },
                 "theme": { "id": null, "auto": true },
+                "look": { "mode": "system", "particles": true },
                 "island": {
                     "edge": "top",
                     "place": "center",
@@ -518,6 +671,9 @@ mod tests {
                     "privacy": true,
                     "notifications": true
                 },
+                "clock": { "hours": "system", "date": false },
+                "popups": { "stay": "normal" },
+                "focus": { "work": 25, "shortBreak": 5, "longBreak": 15 },
                 "launcher": { "shortcut": true },
                 "updates": { "check": true },
                 "lyrics": { "find": false }
@@ -537,8 +693,7 @@ mod tests {
             r#"{ "type": "takeOver", "on": false }"#,
             r#"{ "type": "hideCompletely", "on": true }"#,
             r#"{ "type": "theme", "id": "winter", "auto": false }"#,
-            r#"{ "type": "edge", "edge": "bottom" }"#,
-            r#"{ "type": "place", "place": "right" }"#,
+            r#"{ "type": "spot", "edge": "bottom", "place": "right" }"#,
             r#"{ "type": "dock", "on": true }"#,
             r#"{ "type": "slideAway", "on": false }"#,
             r#"{ "type": "hideInFullscreen", "on": false }"#,
@@ -546,6 +701,14 @@ mod tests {
             r#"{ "type": "shortcut", "on": false }"#,
             r#"{ "type": "checkUpdates", "on": false }"#,
             r#"{ "type": "lyrics", "on": true }"#,
+            r#"{ "type": "colorMode", "mode": "dark" }"#,
+            r#"{ "type": "particles", "on": false }"#,
+            r#"{ "type": "clockHours", "hours": "twentyFour" }"#,
+            r#"{ "type": "clockDate", "on": true }"#,
+            r#"{ "type": "popupStay", "stay": "long" }"#,
+            r#"{ "type": "focus", "part": "work", "minutes": 50 }"#,
+            r#"{ "type": "focus", "part": "shortBreak", "minutes": 10 }"#,
+            r#"{ "type": "focus", "part": "longBreak", "minutes": 30 }"#,
         ] {
             settings.apply(change(json));
         }
@@ -577,8 +740,55 @@ mod tests {
         assert!(!settings.launcher.shortcut);
         assert!(!settings.updates.check);
         assert!(settings.lyrics.find);
+        assert_eq!(
+            settings.look,
+            LookSettings {
+                mode: ColorMode::Dark,
+                particles: false,
+            }
+        );
+        assert_eq!(
+            settings.clock,
+            ClockSettings {
+                hours: ClockHours::TwentyFour,
+                date: true,
+            }
+        );
+        assert_eq!(settings.popups.stay, PopupStay::Long);
+        assert_eq!(
+            settings.focus,
+            FocusSettings {
+                work: 50,
+                short_break: 10,
+                long_break: 30,
+            }
+        );
         settings.apply(change(r#"{ "type": "theme", "id": null, "auto": true }"#));
         assert_eq!(settings.theme, ThemeSettings::default());
+        settings.apply(change(r#"{ "type": "reset" }"#));
+        assert_eq!(settings, Settings::default());
+    }
+
+    #[test]
+    fn focus_lengths_stay_within_reason() {
+        assert_eq!(
+            FocusSettings::default().pomodoro(),
+            PomodoroConfig::default()
+        );
+        let mut settings = Settings::default();
+        settings.apply(SettingsChange::Focus {
+            part: FocusPart::Work,
+            minutes: 0,
+        });
+        assert_eq!(settings.focus.work, 1);
+        // Nothing checks a number typed into the file until it is used.
+        let wild = Settings::from_json(r#"{ "focus": { "work": 60000, "shortBreak": 0 } }"#)
+            .expect("wild")
+            .focus
+            .pomodoro();
+        assert_eq!(wild.focus, Duration::from_secs(180 * 60));
+        assert_eq!(wild.short_break, Duration::from_secs(60));
+        assert_eq!(wild.long_break, Duration::from_secs(15 * 60));
     }
 
     #[test]

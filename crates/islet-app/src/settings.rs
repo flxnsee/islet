@@ -175,6 +175,12 @@ fn take_effect(app: &AppHandle, before: &Settings, after: &Settings) {
     if before.lyrics != after.lyrics {
         crate::lyrics::refresh(app);
     }
+    if before.look.mode != after.look.mode {
+        crate::look::refresh(app);
+    }
+    if before.focus != after.focus {
+        crate::timer::refresh(app);
+    }
 }
 
 #[cfg(test)]

@@ -70,6 +70,7 @@ import { QuickView } from "./quickView";
 import { Rest } from "./rest";
 import {
   DEFAULT_SETTINGS,
+  STAY_FACTOR,
   type Settings,
   type ShowItem,
   openSettings,
@@ -161,9 +162,13 @@ if (
   const theme = new ThemeView();
   const particles =
     particleCanvas instanceof HTMLCanvasElement ? new ParticleView(particleCanvas) : null;
+  let settings = DEFAULT_SETTINGS;
+  const showParticles = (): void => {
+    particles?.set(settings.look.particles ? (theme.current?.particles ?? null) : null);
+  };
   const wear = (chosen: ThemePayload | null): void => {
     theme.apply(chosen);
-    particles?.set(chosen?.particles ?? null);
+    showParticles();
   };
   // Wake particles on movement so a resting pointer lets the line go idle.
   line.addEventListener("pointermove", () => particles?.wake());
@@ -409,7 +414,6 @@ if (
   // Loops move while someone looks at the island, and rest otherwise.
   const rest = new Rest(host, () => dropdown.element !== null || popup.kind !== null);
 
-  let settings = DEFAULT_SETTINGS;
   const shows = (item: ShowItem): boolean => settings.show[item];
 
   let covered = false;
@@ -617,7 +621,16 @@ if (
 
   const applySettings = (next: Settings): void => {
     const themeChanged = JSON.stringify(next.theme) !== JSON.stringify(settings.theme);
+    const particlesChanged = next.look.particles !== settings.look.particles;
+    const clockChanged = JSON.stringify(next.clock) !== JSON.stringify(settings.clock);
     settings = next;
+    if (particlesChanged) {
+      showParticles();
+    }
+    if (clockChanged) {
+      clock.setStyle(next.clock.hours, next.clock.date);
+    }
+    popup.stay = STAY_FACTOR[next.popups.stay];
     if (place !== next.island.place || document.documentElement.dataset.edge !== next.island.edge) {
       document.documentElement.dataset.edge = next.island.edge;
       tooltip.hide();

@@ -23,25 +23,35 @@ describe("applyChange", () => {
       { type: "takeOver", on: false },
       { type: "hideCompletely", on: true },
       { type: "theme", id: "winter", auto: false },
-      { type: "edge", edge: "bottom" },
-      { type: "place", place: "right" },
+      { type: "spot", edge: "bottom", place: "right" },
       { type: "dock", on: true },
       { type: "slideAway", on: false },
       { type: "hideInFullscreen", on: false },
       { type: "shortcut", on: false },
       { type: "checkUpdates", on: false },
       { type: "lyrics", on: true },
+      { type: "colorMode", mode: "dark" },
+      { type: "particles", on: false },
+      { type: "clockHours", hours: "twentyFour" },
+      { type: "clockDate", on: true },
+      { type: "popupStay", stay: "long" },
+      { type: "focus", part: "work", minutes: 50 },
     ];
     const changed = changes.reduce(applyChange, DEFAULT_SETTINGS);
     expect(changed).toEqual({
       taskbar: { takeOver: false, hideCompletely: true },
       theme: { id: "winter", auto: false },
+      look: { mode: "dark", particles: false },
       island: { edge: "bottom", place: "right", dock: true, slideAway: false, hideInFullscreen: false },
       show: DEFAULT_SETTINGS.show,
+      clock: { hours: "twentyFour", date: true },
+      popups: { stay: "long" },
+      focus: { work: 50, shortBreak: 5, longBreak: 15 },
       launcher: { shortcut: false },
       updates: { check: false },
       lyrics: { find: true },
     });
+    expect(applyChange(changed, { type: "reset" })).toEqual(DEFAULT_SETTINGS);
   });
 });
 
@@ -101,8 +111,8 @@ describe("SettingsModel", () => {
   });
 
   it("continues the queue when an earlier save fails", async () => {
-    const first = model.change({ type: "place", place: "left" });
-    const last = model.change({ type: "place", place: "right" });
+    const first = model.change({ type: "spot", edge: "top", place: "left" });
+    const last = model.change({ type: "spot", edge: "top", place: "right" });
     expect(done).toHaveLength(1);
     done[0].reject(new Error("busy"));
     await first;

@@ -1,8 +1,10 @@
 import { type Month, monthDays, monthOf, monthTitle, stepMonth, weekdayNames } from "./calendar";
+import { shortDay, timeFormat } from "./clockFormat";
 import { button, element } from "./dom";
 import type { Dropdown } from "./dropdown";
 import { icon } from "./icons";
 import { roll } from "./motion";
+import type { ClockHours } from "./settings";
 import { COUNTDOWN_PRESETS, type TimerCommand } from "./timer";
 import type { UpdateButton } from "./update";
 
@@ -12,7 +14,6 @@ const CLOCK = "clock";
 /** A little past the minute, so the clock never shows the old minute. */
 const MINUTE_SLACK = 50;
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "long" });
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   calendar: "gregory",
@@ -91,6 +92,9 @@ export class ClockView {
   private readonly options: ClockOptions;
   private tick: ReturnType<typeof setTimeout> | undefined;
   private month: Month = monthOf(new Date());
+  private format = timeFormat("system");
+  /** The day beside the time, while the settings ask for it. */
+  private day: HTMLElement | null = null;
 
   /** @param opener the clock button, holding `.time`. */
   constructor(opener: HTMLElement, options: ClockOptions) {
@@ -104,13 +108,30 @@ export class ClockView {
     this.update();
   }
 
+  /** Writes the hour as `hours` says, with the day beside it if `date`. */
+  setStyle(hours: ClockHours, date: boolean): void {
+    this.format = timeFormat(hours);
+    if (date && this.day === null) {
+      this.day = element("span", "day");
+      this.time.before(this.day);
+    } else if (!date) {
+      this.day?.remove();
+      this.day = null;
+    }
+    this.update();
+  }
+
   private update(): void {
     clearTimeout(this.tick);
     const now = new Date();
-    roll(this.time, timeFormat.format(now));
+    const time = this.format.format(now);
+    roll(this.time, time);
+    if (this.day !== null) {
+      this.day.textContent = shortDay(now);
+    }
     const date = `${weekdayFormat.format(now)}, ${dateFormat.format(now)}`;
     this.button.dataset.tip = date;
-    this.button.setAttribute("aria-label", `${timeFormat.format(now)}, ${date}. Calendar`);
+    this.button.setAttribute("aria-label", `${time}, ${date}. Calendar`);
     const next = 60_000 - (now.getTime() % 60_000) + MINUTE_SLACK;
     this.tick = setTimeout(() => this.update(), next);
     this.refresh();
