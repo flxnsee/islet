@@ -6,6 +6,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-20
+
+![Islet minor update](docs/releases/minor.webp)
+
 ### Added
 
 - Settings have pages and a search that also knows other words for a
@@ -588,7 +592,8 @@ project uses [Semantic Versioning](https://semver.org/).
   cannot be read is kept as `pins.json.bak` (`islet-core` pins,
   `islet-windows` apps). The `?demo` page starts with two pins.
 
-[Unreleased]: https://github.com/flxnsee/islet/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/flxnsee/islet/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/flxnsee/islet/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/flxnsee/islet/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/flxnsee/islet/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/flxnsee/islet/compare/v0.4.2...v0.5.0
