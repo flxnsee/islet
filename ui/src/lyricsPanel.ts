@@ -3,6 +3,8 @@ import type { Dropdown } from "./dropdown";
 import { icon } from "./icons";
 import type { LyricsPayload } from "./lyrics";
 import type { MediaSession } from "./media";
+import { songHead } from "./mediaPanel";
+import { SeekBar } from "./seekBar";
 
 /** The dropdown key of the lyrics panel. */
 export const LYRICS_PANEL = "lyrics";
@@ -56,10 +58,11 @@ export interface LyricsPanelOptions {
  * further they are from it, and every change glides. The line sung stays in
  * the middle unless the user scrolls, which brings all the lines into
  * focus for a moment. A click on a line plays the song from there, if the
- * player allows it.
+ * player allows it, and so does the seek bar over them.
  */
 export class LyricsPanel {
   private readonly options: LyricsPanelOptions;
+  private readonly seekBar: SeekBar;
   private state: LyricsPanelState | null = null;
   private list: HTMLElement | null = null;
   private lines: HTMLElement[] = [];
@@ -67,6 +70,7 @@ export class LyricsPanel {
 
   constructor(options: LyricsPanelOptions) {
     this.options = options;
+    this.seekBar = new SeekBar(options.onSeek);
   }
 
   /** Whether the panel is open. */
@@ -81,9 +85,11 @@ export class LyricsPanel {
       return;
     }
     this.state = state;
+    this.seekBar.setSession(state.session);
     this.options.dropdown.open(LYRICS_PANEL, anchor, signature(state), (el) => this.fill(el), {
       onClose: () => {
         window.clearTimeout(this.browseTimer);
+        this.seekBar.setSession(null);
         this.state = null;
         this.lines = [];
         this.list = null;
@@ -99,6 +105,9 @@ export class LyricsPanel {
     }
     const before = this.state;
     this.state = state;
+    if (before?.session !== state.session) {
+      this.seekBar.setSession(state.session);
+    }
     if (before === null || signature(before) !== signature(state)) {
       this.options.dropdown.refresh(signature(state), (el) => this.fill(el));
       this.follow(false);
@@ -120,16 +129,12 @@ export class LyricsPanel {
       session !== null && payload.title === session.title && payload.artist === session.artist;
     const lyrics = ours ? payload.lyrics : null;
 
-    const head = element("div", "lyr-head", el);
-    const art = element("div", "lyr-art", head);
-    if (artwork !== null) {
-      const img = element("img", "", art);
-      img.alt = "";
-      img.src = artwork;
-    }
-    const names = element("div", "lyr-names", head);
-    element("b", "", names).textContent = session?.title ?? payload.title;
-    element("span", "", names).textContent = session?.artist ?? payload.artist;
+    const head = songHead(
+      el,
+      session?.title ?? payload.title,
+      session?.artist ?? payload.artist,
+      artwork,
+    );
     if (lyrics?.kind === "synced") {
       const pill = button("lyr-pill", head);
       pill.innerHTML = icon("lyrics");
@@ -137,6 +142,9 @@ export class LyricsPanel {
       pill.setAttribute("aria-label", pillHidden ? "Show beside the island" : "Hide beside the island");
       pill.title = pillHidden ? "Show beside the island" : "Hide beside the island";
       pill.addEventListener("click", () => this.options.onPill(!pillHidden));
+    }
+    if (session !== null && session.timeline !== null) {
+      this.seekBar.mount(el);
     }
 
     if (lyrics?.kind === "synced") {
@@ -233,6 +241,7 @@ function signature(state: LyricsPanelState): string {
     session?.title,
     session?.artist,
     session?.controls.seek,
+    session === null || session.timeline === null,
     artwork?.length,
     pillHidden,
   ]);
