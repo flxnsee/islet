@@ -6,6 +6,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-21
+
+![Islet patch update](docs/releases/patch.webp)
+
 ### Fixed
 
 - Lyrics for a new song no longer wait for a slow answer about the song
@@ -605,7 +609,8 @@ project uses [Semantic Versioning](https://semver.org/).
   cannot be read is kept as `pins.json.bak` (`islet-core` pins,
   `islet-windows` apps). The `?demo` page starts with two pins.
 
-[Unreleased]: https://github.com/flxnsee/islet/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/flxnsee/islet/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/flxnsee/islet/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/flxnsee/islet/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/flxnsee/islet/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/flxnsee/islet/compare/v0.5.0...v0.5.1
