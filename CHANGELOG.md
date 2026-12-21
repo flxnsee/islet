@@ -8,6 +8,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- New lengths for focus rounds and breaks apply from the next Pomodoro
+  cycle, without stopping and starting the timer.
 - Lyrics are found for songs whose hyphenated title starts with the
   artist's name, such as "X-Ray" by X.
 
