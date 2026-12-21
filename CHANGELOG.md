@@ -8,6 +8,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Tracks longer than an hour are searched for on LRCLIB instead of
+  showing that it could not be reached.
 - New lengths for focus rounds and breaks apply from the next Pomodoro
   cycle, without stopping and starting the timer.
 
