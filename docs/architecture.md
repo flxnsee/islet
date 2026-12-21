@@ -165,7 +165,9 @@ cache first. An exact request to LRCLIB includes title, artist, album and
 duration. LRCLIB turns down lengths of over an hour there, so longer tracks
 go straight to the search, which sends the title and artist and is also the
 fallback for songs the exact request does not find. Turning the setting
-off cancels the active request and prevents the fallback. The cache key
+off cancels the active request and prevents the fallback. So does another
+song, which then waits a moment like any new one, so skipping through songs
+only asks about the last. The cache key
 normalizes the metadata, while the UI receives the exact title and artist
 from the player, including any changes to their spelling.
 
