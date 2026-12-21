@@ -9,6 +9,7 @@
 
 use std::fs;
 use std::io;
+use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -152,6 +153,10 @@ fn strip_word_times(text: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// The song lengths LRCLIB's `/api/get` takes, in seconds. It answers
+/// others with an error rather than "not found".
+const GET_SECONDS: RangeInclusive<u64> = 1..=3_600;
+
 /// What to look for: the song playing, tidied up for the search.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Query {
@@ -208,12 +213,17 @@ impl Query {
     /// The parameters of LRCLIB's `/api/get`, which finds one song by its
     /// exact names and length.
     ///
-    /// `None` without a length or an artist, which it needs, and for names
-    /// in other scripts than Latin, which it does not find: Cyrillic ones,
-    /// for one. [`Self::search_params`] is the way then.
+    /// `None` without a length or an artist, which it needs, for a length
+    /// it turns down, such as a mix of over an hour, and for names in other
+    /// scripts than Latin, which it does not find: Cyrillic ones, for one.
+    /// [`Self::search_params`] is the way then.
     #[must_use]
     pub fn get_params(&self) -> Option<Vec<(&'static str, String)>> {
-        let duration = self.duration_ms?;
+        // In whole seconds, rounded.
+        let duration = (self.duration_ms? + 500) / 1_000;
+        if !GET_SECONDS.contains(&duration) {
+            return None;
+        }
         let latin = |text: &str| {
             text.chars()
                 .filter(|c| c.is_alphabetic())
@@ -226,8 +236,7 @@ impl Query {
             ("track_name", self.title.clone()),
             ("artist_name", self.artist.clone()),
             ("album_name", self.album.clone()),
-            // In whole seconds, rounded.
-            ("duration", ((duration + 500) / 1_000).to_string()),
+            ("duration", duration.to_string()),
         ])
     }
 
@@ -664,6 +673,21 @@ mod tests {
             query("Внешность", "4n Way", None).search_params(),
             vec![("q", "4n Way Внешность".to_owned())]
         );
+    }
+
+    #[test]
+    fn get_only_takes_lengths_lrclib_accepts() {
+        let duration = |ms| {
+            let params = query("Song", "Band", Some(ms)).get_params()?;
+            params.into_iter().find(|(name, _)| *name == "duration")
+        };
+        // The limits are on the rounded length.
+        assert_eq!(duration(0), None);
+        assert_eq!(duration(499), None);
+        assert_eq!(duration(500), Some(("duration", "1".to_owned())));
+        assert_eq!(duration(3_600_499), Some(("duration", "3600".to_owned())));
+        assert_eq!(duration(3_600_500), None);
+        assert_eq!(duration(4_000_000), None);
     }
 
     #[test]

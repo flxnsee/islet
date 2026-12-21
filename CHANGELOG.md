@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Tracks longer than an hour are searched for on LRCLIB instead of
+  showing that it could not be reached.
+
 ## [0.6.0] - 2026-12-20
 
 ![Islet minor update](docs/releases/minor.webp)
