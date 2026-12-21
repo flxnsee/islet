@@ -180,9 +180,7 @@ impl Query {
                 let (front, back) = (front.trim().to_owned(), back.trim().to_owned());
                 return Self::from_parts(back, front, track, duration_ms);
             }
-        } else if let Some(back) = strip_prefix_ignore_case(&title, artist)
-            .and_then(|rest| rest.trim_start().strip_prefix('-'))
-        {
+        } else if let Some(back) = strip_prefix_ignore_case(&title, artist).and_then(after_dash) {
             title = back.trim().to_owned();
         }
         Self::from_parts(title, artist.to_owned(), track, duration_ms)
@@ -306,6 +304,13 @@ fn strip_prefix_ignore_case<'a>(text: &'a str, prefix: &str) -> Option<&'a str> 
     head.eq_ignore_ascii_case(prefix)
         .then(|| &text[prefix.len()..])
         .or_else(|| (head.to_lowercase() == prefix.to_lowercase()).then(|| &text[prefix.len()..]))
+}
+
+/// What follows the dash that `text` starts with, if it has a space on
+/// either side. One without is a hyphen inside a word, as in "X-Ray".
+fn after_dash(text: &str) -> Option<&str> {
+    let back = text.trim_start().strip_prefix('-')?;
+    (text.starts_with(' ') || back.starts_with(' ')).then_some(back)
 }
 
 /// A title without anything in brackets, normalized.
@@ -642,6 +647,18 @@ mod tests {
         assert_eq!((q.title.as_str(), q.artist.as_str()), ("Song", "Band"));
         let q = query("МАЙОТ - Пісня", "майот", None);
         assert_eq!(q.title, "Пісня");
+        assert_eq!(query("Band- Song", "Band", None).title, "Song");
+        assert_eq!(query("Band -Song", "Band", None).title, "Song");
+    }
+
+    #[test]
+    fn keeps_a_hyphenated_title_that_starts_like_the_artist() {
+        let q = query("X-Ray", "X", Some(200_000));
+        assert_eq!(q.title, "X-Ray");
+        let records = [record("X-Ray", "X", 200.0, true)];
+        assert_eq!(pick(&records, &q), Some(&records[0]));
+        // With the artist in front as well, only that goes.
+        assert_eq!(query("X - X-Ray", "X", None).title, "X-Ray");
     }
 
     #[test]

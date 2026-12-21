@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Lyrics are found for songs whose hyphenated title starts with the
+  artist's name, such as "X-Ray" by X.
+
 ## [0.6.0] - 2026-12-20
 
 ![Islet minor update](docs/releases/minor.webp)
