@@ -16,6 +16,8 @@ project uses [Semantic Versioning](https://semver.org/).
   cycle, without stopping and starting the timer.
 - Lyrics are found for songs whose hyphenated title starts with the
   artist's name, such as "X-Ray" by X.
+- The taskbar always comes back when **Hide the taskbar completely** is
+  turned off, even if Windows was still busy hiding it.
 
 ## [0.6.0] - 2026-12-20
 

@@ -111,13 +111,19 @@ impl Drop for TaskbarHider {
 /// by one that crashed. An auto-hidden taskbar then slides in from its
 /// edge again. Returns once Explorer has shown them.
 pub fn show_taskbars() {
-    for window in taskbars() {
-        // SAFETY: showing a window without activating it. A stale handle
-        // fails harmlessly.
-        unsafe {
-            if !IsWindowVisible(window).as_bool() {
-                let _ = ShowWindow(window, SW_SHOWNA);
-            }
+    taskbars().into_iter().for_each(show);
+}
+
+fn show(window: HWND) {
+    // SAFETY: showing a window without activating it. A stale handle
+    // fails harmlessly.
+    unsafe {
+        // One that Explorer has yet to hide still counts as visible. This
+        // waits in the same queue, behind the hide, and so has the last
+        // word.
+        let _ = ShowWindowAsync(window, SW_SHOWNA);
+        if !IsWindowVisible(window).as_bool() {
+            let _ = ShowWindow(window, SW_SHOWNA);
         }
     }
 }
@@ -268,6 +274,60 @@ unsafe extern "system" fn on_win_event(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, PM_REMOVE, WS_EX_TOOLWINDOW, WS_POPUP, WS_VISIBLE,
+    };
+
+    /// Runs `act` on a window whose thread is too busy to handle messages,
+    /// then returns whether the window is visible once it caught up.
+    fn visible_after(act: impl FnOnce(HWND)) -> bool {
+        let (window_tx, window_rx) = mpsc::channel();
+        let (go_tx, go_rx) = mpsc::channel::<()>();
+        let owner = thread::spawn(move || {
+            // SAFETY: a plain window without a size, used and destroyed on
+            // this thread; `msg` outlives the calls.
+            unsafe {
+                let window = CreateWindowExW(
+                    WS_EX_TOOLWINDOW,
+                    w!("Static"),
+                    None,
+                    WS_POPUP | WS_VISIBLE,
+                    0,
+                    0,
+                    0,
+                    0,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+                .expect("window");
+                window_tx.send(window.0 as isize).expect("send");
+                // Busy, like an Explorer that lags behind.
+                go_rx.recv().expect("go");
+                let mut msg = MSG::default();
+                while PeekMessageW(&raw mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                    DispatchMessageW(&raw const msg);
+                }
+                let visible = IsWindowVisible(window).as_bool();
+                let _ = DestroyWindow(window);
+                visible
+            }
+        });
+        let window = window_rx.recv().expect("window");
+        act(HWND(window as *mut _));
+        go_tx.send(()).expect("go");
+        owner.join().expect("window thread")
+    }
+
+    #[test]
+    fn showing_wins_over_a_hide_that_is_still_queued() {
+        assert!(!visible_after(hide), "hides a window that is busy");
+        assert!(visible_after(|window| {
+            hide(window);
+            show(window);
+        }));
+    }
 
     #[test]
     fn knows_the_taskbars_on_every_monitor() {
