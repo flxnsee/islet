@@ -607,7 +607,9 @@ the strip, the island follows the usual auto-hide setting.
    `TaskbarCreated` it follows the new Explorer.
    Windows does not undo this when Islet ends, so `taskbar.json` says
    `hidden` before anything is hidden. Whatever ends the takeover shows
-   the windows first and then puts the auto-hide setting back. After a
+   the windows first and then puts the auto-hide setting back. Showing
+   waits in the same queue as hiding, so a hide that a busy Explorer has
+   yet to carry out cannot come last. After a
    crash, the next launch or `--clean-up` shows them, and so does
    restarting Explorer, whose new windows are visible. A `taskbar.json`
    that cannot be read counts as hidden, since showing a visible taskbar
