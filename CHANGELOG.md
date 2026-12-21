@@ -12,6 +12,8 @@ project uses [Semantic Versioning](https://semver.org/).
   showing that it could not be reached.
 - New lengths for focus rounds and breaks apply from the next Pomodoro
   cycle, without stopping and starting the timer.
+- Lyrics are found for songs whose hyphenated title starts with the
+  artist's name, such as "X-Ray" by X.
 
 ## [0.6.0] - 2026-12-20
 
