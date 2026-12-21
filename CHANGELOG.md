@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- New lengths for focus rounds and breaks apply from the next Pomodoro
+  cycle, without stopping and starting the timer.
+
 ## [0.6.0] - 2026-12-20
 
 ![Islet minor update](docs/releases/minor.webp)

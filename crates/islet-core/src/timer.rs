@@ -204,8 +204,8 @@ enum Kind {
 struct Active {
     kind: Kind,
     clock: Clock,
-    /// The cycle this timer was started with, so changing the lengths
-    /// does not cut a round short that is already under way.
+    /// The lengths of the cycle under way, so changing them does not cut
+    /// a round short. Each new cycle takes the latest ones.
     pomodoro: PomodoroConfig,
 }
 
@@ -392,7 +392,11 @@ impl Timer {
             PomodoroPhase::Focus if round >= rounds => (PomodoroPhase::LongBreak, round),
             PomodoroPhase::Focus => (PomodoroPhase::ShortBreak, round),
             PomodoroPhase::ShortBreak => (PomodoroPhase::Focus, round + 1),
-            PomodoroPhase::LongBreak => (PomodoroPhase::Focus, 1),
+            PomodoroPhase::LongBreak => {
+                // A new cycle: lengths changed during the last one apply.
+                active.pomodoro = self.pomodoro;
+                (PomodoroPhase::Focus, 1)
+            }
         };
         active.kind = Kind::Pomodoro { phase, round };
         active.clock = Clock {
@@ -663,6 +667,35 @@ mod tests {
         assert_eq!(timer.advance(t0 + SEC * 2), None, "not cut short");
         run(&mut timer, TimerCommand::StartPomodoro, t0);
         assert_eq!(length(&timer), Some(1_000));
+    }
+
+    #[test]
+    fn new_lengths_reach_a_timer_that_keeps_running() {
+        let mut timer = short_cycle();
+        let mut now = Instant::now();
+        run(&mut timer, TimerCommand::StartPomodoro, now);
+        timer.set_pomodoro(PomodoroConfig {
+            focus: SEC * 20,
+            short_break: SEC * 3,
+            long_break: SEC * 6,
+            rounds: 1,
+        });
+
+        let expected = [
+            // The rest of the cycle under way keeps its lengths and rounds.
+            (SEC * 10, PomodoroPhase::ShortBreak, 1),
+            (SEC * 2, PomodoroPhase::Focus, 2),
+            (SEC * 10, PomodoroPhase::LongBreak, 2),
+            // The next one uses the new ones.
+            (SEC * 5, PomodoroPhase::Focus, 1),
+            (SEC * 20, PomodoroPhase::LongBreak, 1),
+            (SEC * 6, PomodoroPhase::Focus, 1),
+        ];
+        for (wait, phase, round) in expected {
+            assert_eq!(timer.next_deadline(now), Some(wait));
+            now += wait;
+            assert_eq!(phase_of(timer.advance(now)), Some((phase, round)));
+        }
     }
 
     #[test]
