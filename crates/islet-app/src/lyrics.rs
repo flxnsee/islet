@@ -8,7 +8,8 @@
 //! time and in order. It sleeps while nothing changes. A new song waits a
 //! moment before it is looked up, since players report the title and the
 //! length one after the other. If the song changes while a lookup runs,
-//! its answer is cached but not shown.
+//! the lookup is dropped, so the new song does not wait for a slow answer
+//! about the old one.
 //!
 //! Changes reach the UI as the `lyrics-changed` event, and the UI calls
 //! `lyrics_state` once when it loads. Every change gets a higher revision.
@@ -89,19 +90,54 @@ enum Message {
     SettingChanged,
 }
 
+/// The lookup that runs, and the song it has to be for.
+#[derive(Debug, Default)]
+struct Lookups {
+    /// The [`Query::cache_key`] of the song playing, which can be ahead of
+    /// the worker while it waits for an answer.
+    playing: Option<String>,
+    job: Option<AbortHandle>,
+}
+
+impl Lookups {
+    /// Follows the song playing, dropping a lookup for another one.
+    fn play(&mut self, key: Option<String>) {
+        if self.playing != key {
+            self.playing = key;
+            self.cancel();
+        }
+    }
+
+    /// Lets `job` look up the song with `key`, unless another one plays by
+    /// now.
+    fn admit(&mut self, key: &str, job: &AbortHandle) -> bool {
+        let playing = self.playing.as_deref() == Some(key);
+        if playing {
+            self.job = Some(job.clone());
+        }
+        playing
+    }
+
+    fn cancel(&mut self) {
+        if let Some(job) = self.job.take() {
+            job.abort();
+        }
+    }
+}
+
 /// Lyrics state shared between the worker and Tauri commands.
 #[derive(Debug)]
 pub struct LyricsState {
     tx: Mutex<Option<Sender<Message>>>,
     current: Mutex<LyricsPayload>,
-    pending: Mutex<Option<AbortHandle>>,
+    lookups: Mutex<Lookups>,
 }
 
 impl Default for LyricsState {
     fn default() -> Self {
         Self {
             tx: Mutex::new(None),
-            pending: Mutex::new(None),
+            lookups: Mutex::new(Lookups::default()),
             current: Mutex::new(LyricsPayload::off(0)),
         }
     }
@@ -148,7 +184,13 @@ pub fn start(app: &AppHandle) {
 
 /// Follows the song playing. Called with every media change.
 pub fn follow(app: &AppHandle, session: Option<MediaSession>) {
-    app.state::<LyricsState>().send(Message::Song(session));
+    let state = app.state::<LyricsState>();
+    let key = session.as_ref().and_then(query_for).map(|q| q.cache_key());
+    let mut lookups = state.lookups.lock().unwrap_or_else(PoisonError::into_inner);
+    lookups.play(key);
+    // Sent under the lock, so the worker gets songs in the order they are
+    // noted here.
+    state.send(Message::Song(session));
 }
 
 /// Turns lookups on or off, after the setting changed.
@@ -156,13 +198,11 @@ pub fn refresh(app: &AppHandle) {
     let state = app.state::<LyricsState>();
     // Wake a blocked lookup immediately, including while /get is pending.
     // Read the current setting under the same lock as request admission.
-    let mut pending = state.pending.lock().unwrap_or_else(PoisonError::into_inner);
-    if !app.state::<Config>().settings().lyrics.find
-        && let Some(job) = pending.take()
-    {
-        job.abort();
+    let mut lookups = state.lookups.lock().unwrap_or_else(PoisonError::into_inner);
+    if !app.state::<Config>().settings().lyrics.find {
+        lookups.cancel();
     }
-    drop(pending);
+    drop(lookups);
     state.send(Message::SettingChanged);
 }
 
@@ -174,6 +214,11 @@ pub fn lyrics_state(state: State<'_, LyricsState>) -> LyricsPayload {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .clone()
+}
+
+/// What to look for while `song` plays.
+fn query_for(song: &MediaSession) -> Option<Query> {
+    Query::new(&song.track, song.timeline.map(|t| t.duration_ms))
 }
 
 /// A cache hit may still need a fresh UI event when the player edits
@@ -220,15 +265,22 @@ impl Worker {
     fn run(mut self, rx: &Receiver<Message>) {
         while let Ok(message) = rx.recv() {
             self.take(message);
-            // Wait for the rest of what the player reports.
-            loop {
-                match rx.recv_timeout(SETTLE) {
-                    Ok(message) => self.take(message),
-                    Err(RecvTimeoutError::Timeout) => break,
-                    Err(RecvTimeoutError::Disconnected) => return,
-                }
+            if !self.take_rest(rx) {
+                return;
             }
             self.settle(rx);
+        }
+    }
+
+    /// Waits for the rest of what the player reports. Returns whether the
+    /// app still runs.
+    fn take_rest(&mut self, rx: &Receiver<Message>) -> bool {
+        loop {
+            match rx.recv_timeout(SETTLE) {
+                Ok(message) => self.take(message),
+                Err(RecvTimeoutError::Timeout) => return true,
+                Err(RecvTimeoutError::Disconnected) => return false,
+            }
         }
     }
 
@@ -244,8 +296,7 @@ impl Worker {
         if !self.app.state::<Config>().settings().lyrics.find {
             return None;
         }
-        let song = self.song.as_ref()?;
-        Query::new(&song.track, song.timeline.map(|t| t.duration_ms))
+        query_for(self.song.as_ref()?)
     }
 
     /// Brings the UI to the song playing, looking it up if needed.
@@ -268,8 +319,10 @@ impl Worker {
                 None => {
                     self.publish_song(LyricsStatus::Looking, None);
                     let Some(result) = self.look_up(&query) else {
-                        while let Ok(message) = rx.try_recv() {
-                            self.take(message);
+                        // Skipping through songs asks only about the one
+                        // it stops at.
+                        if !self.take_rest(rx) {
+                            return;
                         }
                         continue;
                     };
@@ -294,6 +347,7 @@ impl Worker {
 
     /// Asks LRCLIB about `query`'s song and caches what it says. A failed
     /// request is not cached, so the song is asked about again next time.
+    /// `None` if the lookup was dropped, for another song or the setting.
     fn look_up(&mut self, query: &Query) -> Option<(LyricsStatus, Option<Lyrics>)> {
         let client = match self.client() {
             Ok(client) => client,
@@ -305,21 +359,22 @@ impl Worker {
         let state = self.app.state::<LyricsState>();
         let (job, registration) = AbortHandle::new_pair();
         {
-            let mut pending = state.pending.lock().unwrap_or_else(PoisonError::into_inner);
-            if !self.app.state::<Config>().settings().lyrics.find {
+            let mut lookups = state.lookups.lock().unwrap_or_else(PoisonError::into_inner);
+            if !self.app.state::<Config>().settings().lyrics.find
+                || !lookups.admit(&query.cache_key(), &job)
+            {
                 return None;
             }
-            *pending = Some(job.clone());
         }
         let result = tauri::async_runtime::block_on(Abortable::new(
             request(&client, query, &job, LRCLIB),
             registration,
         ));
         state
-            .pending
+            .lookups
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .take();
+            .job = None;
         if job.is_aborted() {
             return None;
         }
@@ -433,7 +488,7 @@ async fn request(
 }
 
 fn ensure_allowed(job: &AbortHandle) -> anyhow::Result<()> {
-    anyhow::ensure!(!job.is_aborted(), "lyrics disabled");
+    anyhow::ensure!(!job.is_aborted(), "lookup dropped");
     Ok(())
 }
 
@@ -478,6 +533,41 @@ mod tests {
     }
 
     #[test]
+    fn another_song_drops_a_lookup_that_is_still_waiting() {
+        let lookups = Mutex::new(Lookups::default());
+        let (job, registration) = AbortHandle::new_pair();
+        let mut current = lookups.lock().expect("lock");
+        current.play(Some("a".to_owned()));
+        assert!(current.admit("a", &job));
+        // The same song again, such as after a pause, changes nothing.
+        current.play(Some("a".to_owned()));
+        assert!(!job.is_aborted());
+        drop(current);
+
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                thread::sleep(Duration::from_millis(50));
+                lookups.lock().expect("lock").play(Some("b".to_owned()));
+            });
+            // An answer that never comes: this only ends if it is dropped.
+            let waiting = Abortable::new(std::future::pending::<()>(), registration);
+            assert!(tauri::async_runtime::block_on(waiting).is_err());
+        });
+    }
+
+    #[test]
+    fn a_lookup_does_not_start_for_a_song_that_was_skipped() {
+        let mut lookups = Lookups::default();
+        let (job, _) = AbortHandle::new_pair();
+        lookups.play(Some("a".to_owned()));
+        lookups.play(Some("b".to_owned()));
+        assert!(!lookups.admit("a", &job));
+        assert!(lookups.admit("b", &job));
+        lookups.play(None);
+        assert!(job.is_aborted(), "nothing plays");
+    }
+
+    #[test]
     fn revoking_access_during_exact_lookup_prevents_fallback() -> anyhow::Result<()> {
         crate::install_crypto_provider();
         let server = TcpListener::bind("127.0.0.1:0")?;
@@ -507,10 +597,7 @@ mod tests {
         // Exercise the guard even when the HTTP future itself isn't dropped.
         let result = tauri::async_runtime::block_on(request(&client, &query, &job, &base));
         responder.join().expect("server")?;
-        assert_eq!(
-            result.expect_err("cancelled").to_string(),
-            "lyrics disabled"
-        );
+        assert_eq!(result.expect_err("cancelled").to_string(), "lookup dropped");
         Ok(())
     }
 

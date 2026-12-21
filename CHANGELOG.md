@@ -8,6 +8,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Lyrics for a new song no longer wait for a slow answer about the song
+  before it.
 - Tracks longer than an hour are searched for on LRCLIB instead of
   showing that it could not be reached.
 - New lengths for focus rounds and breaks apply from the next Pomodoro
