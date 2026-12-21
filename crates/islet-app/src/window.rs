@@ -103,7 +103,6 @@ fn needs_sync(shown_by_tauri: bool, visible: bool) -> bool {
     visible && !shown_by_tauri
 }
 
-/// The island window declared in `tauri.conf.json`.
 /// Makes the island window as `tauri.conf.json` declares it, hidden.
 fn make_island(app: &AppHandle) -> anyhow::Result<WebviewWindow> {
     let config = island_config(app.config())?;

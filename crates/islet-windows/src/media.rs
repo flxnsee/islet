@@ -474,7 +474,6 @@ fn timeline_from_ticks(
     })
 }
 
-/// The clock in Unix milliseconds.
 /// Asks the app to play from `position_ms` into the track. The player
 /// counts from the track's start time, which is almost always zero.
 fn seek(session: &Session, position_ms: u64) -> windows::core::Result<IAsyncOperation<bool>> {
@@ -485,6 +484,7 @@ fn seek(session: &Session, position_ms: u64) -> windows::core::Result<IAsyncOper
     session.TryChangePlaybackPositionAsync(start.saturating_add(into))
 }
 
+/// The clock in Unix milliseconds.
 fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
