@@ -1439,11 +1439,13 @@ body.is-demo {
   }
 }
 
+/* No transitions at all, not even very short ones: the island measures
+   itself once after a change and would find things where they started. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation: none !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
   }
 }
