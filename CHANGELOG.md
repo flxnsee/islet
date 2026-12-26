@@ -11,6 +11,9 @@ project uses [Semantic Versioning](https://semver.org/).
 - **End task** in an app's menu ends an app that no longer responds. It
   takes a second click, since unsaved work is lost, and is left out for
   File Explorer (#180).
+- Pick the **Accent colour** under **Look** in Settings: the theme's, the
+  one Windows uses, or one of your own. Yours goes over every theme, a
+  little darker or lighter where it would be hard to read (#181).
 
 ### Fixed
 

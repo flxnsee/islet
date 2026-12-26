@@ -10,6 +10,7 @@ import {
   sendAppsCommand,
   watchApps,
 } from "./apps";
+import { AccentView, watchAccent } from "./accent";
 import { installAppScroll } from "./appScroll";
 import { AppsView } from "./appsView";
 import {
@@ -161,6 +162,7 @@ if (
 ) {
   installEasings();
   const theme = new ThemeView();
+  const accent = new AccentView();
   const particles =
     particleCanvas instanceof HTMLCanvasElement ? new ParticleView(particleCanvas) : null;
   let settings = DEFAULT_SETTINGS;
@@ -632,6 +634,7 @@ if (
     const particlesChanged = next.look.particles !== settings.look.particles;
     const clockChanged = JSON.stringify(next.clock) !== JSON.stringify(settings.clock);
     settings = next;
+    accent.set(next.look.accent);
     if (particlesChanged) {
       showParticles();
     }
@@ -677,6 +680,10 @@ if (
     }
   }).catch((err: unknown) => {
     console.error("failed to watch the settings", err);
+  });
+
+  watchAccent((payload) => accent.receive(payload)).catch((err: unknown) => {
+    console.error("failed to watch the accent colour", err);
   });
 
   watchCover((now) => {

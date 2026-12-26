@@ -283,6 +283,49 @@ kbd {
 .pick button:hover { color: var(--ink); }
 .pick button[aria-checked="true"] { background: var(--glide); color: var(--ink); font-weight: 600; }
 
+/* The accent colour: two words, a few colours, and any other. */
+.accents { display: flex; align-items: center; flex: none; gap: 8px; }
+.accents .pick { align-items: center; }
+.pick .dot { width: 24px; height: 26px; padding: 0; background: none !important; }
+.pick .dot + .dot { margin-left: 1px; }
+
+.dot::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--dot);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: transform var(--pop-ms) var(--pop), outline-color 0.2s ease;
+}
+
+.dot:hover::before { transform: scale(1.12); }
+.dot[aria-checked="true"]::before { outline-color: var(--ink); }
+
+/* Every colour at once, until one is picked. */
+.own {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  appearance: none;
+  overflow: hidden;
+  background: conic-gradient(#e0664f, #d98a1f, #3f9a5f, #14909a, #3f7fd6, #d85a8f, #e0664f);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.own::-webkit-color-swatch-wrapper { padding: 0; }
+.own::-webkit-color-swatch { border: 0; opacity: 0; }
+.own.is-chosen { outline-color: var(--ink); }
+.own.is-chosen::-webkit-color-swatch { opacity: 1; }
+.own:focus-visible { outline-color: var(--accent); }
+
 /* A number to nudge. */
 .stepper { display: flex; align-items: center; flex: none; padding: 3px; border-radius: 16px; background: var(--surface); }
 
@@ -312,7 +355,7 @@ kbd {
 }
 
 .push[hidden] { display: none; }
-.push:is(.is-firm, [data-command="install"]) { background: var(--accent); color: light-dark(#2b2546, var(--surface)); }
+.push:is(.is-firm, [data-command="install"]) { background: var(--accent); color: var(--on-accent, light-dark(#2b2546, var(--surface))); }
 .push:hover:enabled { transform: translateY(-1px); }
 .push:active:enabled { transform: scale(0.94); transition-duration: 0.1s; }
 .push:disabled { cursor: default; opacity: 0.6; }
@@ -485,6 +528,9 @@ kbd {
   .tab { justify-content: center; padding: 0; }
   /* Out of sight, but still what a screen reader says. */
   .tab b { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  /* The colours go under their name when they do not fit beside it. */
+  .item:has(> .accents) { flex-wrap: wrap; }
+  .item:has(> .accents) .t { flex-basis: 150px; }
 }
 
 /* `npm run dev` in a normal browser. */

@@ -1,5 +1,6 @@
 //! Islet desktop app: Tauri shell, window management and IPC.
 
+mod accent;
 mod apps;
 mod autostart;
 mod battery;
@@ -65,6 +66,7 @@ pub fn run() -> anyhow::Result<()> {
         .manage(hit_area::LastHitArea::default())
         .manage(media::Media::default())
         .manage(lyrics::LyricsState::default())
+        .manage(accent::WindowsAccent::default())
         .manage(battery::Battery::default())
         .manage(level::Levels::default())
         .manage(fullscreen::Fullscreen::default())
@@ -82,6 +84,7 @@ pub fn run() -> anyhow::Result<()> {
         .manage(update::Updates::default())
         .manage(whats_new::WhatsNew::default())
         .invoke_handler(tauri::generate_handler![
+            accent::accent_state,
             hit_area::set_hit_area,
             media::media_state,
             media::media_command,
@@ -142,6 +145,7 @@ pub fn run() -> anyhow::Result<()> {
             app.manage(theme::Themes::new(app.handle(), &config));
             app.manage(config);
             window::show_island(app.handle())?;
+            accent::start(app.handle());
             // Before media, so it hears about the first song.
             lyrics::start(app.handle());
             media::start(app.handle());

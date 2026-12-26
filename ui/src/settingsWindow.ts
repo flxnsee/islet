@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { type Accent, AccentView, watchAccent } from "./accent";
 import { AutostartModel, autostartCalls } from "./autostart";
 import { shortDay, timeFormat } from "./clockFormat";
 import { button, element } from "./dom";
@@ -18,7 +19,7 @@ import {
 import { matches } from "./settingsSearch";
 import { NO_SHORTCUT, applyShortcutPayload, shortcutHint, watchShortcut } from "./shortcut";
 import { type ThemePayload, ThemeView, loadTheme, watchDay } from "./theme";
-import { themePreview } from "./themePreview";
+import { accentPreviews, themePreview } from "./themePreview";
 import {
   NO_UPDATE,
   type UpdatePayload,
@@ -126,6 +127,7 @@ const screenIsland = byId("screen-island");
 const themesBox = byId("themes");
 const addTheme = byId("add-theme");
 const themeView = new ThemeView();
+const accentView = new AccentView(accentPreviews);
 const spotRadios = radioGroup(screenBox, 3);
 const themeRadios = radioGroup(themesBox);
 
@@ -263,6 +265,49 @@ for (const spot of screenBox.querySelectorAll<HTMLElement>(".spot")) {
 /* ---------- Theme ---------- */
 
 const showMode = pick("mode", (mode: Settings["look"]["mode"]) => change({ type: "colorMode", mode }));
+const pickAccent = pick("accent", (accent: Accent) => change({ type: "accent", accent }));
+const ownAccent = byId("accent-own") as HTMLInputElement;
+/** How often the island follows a drag through the colours: each step is saved. */
+const OWN_ACCENT_MS = 120;
+let ownTimer: ReturnType<typeof setTimeout> | undefined;
+
+function sendOwnAccent(): void {
+  clearTimeout(ownTimer);
+  ownTimer = undefined;
+  // A colour field always holds a colour written `#rrggbb`.
+  const accent = ownAccent.value as Accent;
+  if (accent !== model.current.look.accent) {
+    change({ type: "accent", accent });
+  }
+}
+
+ownAccent.addEventListener("input", () => {
+  ownTimer ??= setTimeout(sendOwnAccent, OWN_ACCENT_MS);
+});
+ownAccent.addEventListener("change", sendOwnAccent);
+
+/** Shows which accent colour is chosen, and wears it. */
+function showAccent(accent: Accent): void {
+  accentView.set(accent);
+  pickAccent(accent);
+  const offered = byId("accent").querySelector(`[data-value="${accent}"]`) !== null;
+  ownAccent.classList.toggle("is-chosen", !offered);
+  ownAccent.setAttribute("aria-label", offered ? "Another colour" : `Your own colour, ${accent}`);
+  const color = accent === "windows" ? accentView.windowsColor : accent === "theme" ? null : accent;
+  // The user may have moved on already while an earlier step was saved.
+  if (color !== null && ownTimer === undefined) {
+    ownAccent.value = color;
+  }
+  byId("accent-hint").textContent =
+    accent === "theme"
+      ? "Comes with the theme"
+      : accent !== "windows"
+        ? "Goes over every theme"
+        : color === null
+          ? "Windows gives none"
+          : "From Windows' settings";
+}
+
 const showParticles = toggle("particles-on", (on) => ({ type: "particles", on }));
 
 /** Says which theme the season brought. */
@@ -584,6 +629,7 @@ function render(settings: Settings): void {
   showFullscreen(island.hideInFullscreen);
 
   showMode(look.mode);
+  showAccent(look.accent);
   showParticles(look.particles);
   setChecked(byId("seasons"), followsSeasons(theme));
   showSeason();
@@ -700,6 +746,10 @@ async function start(): Promise<void> {
     autostartModel.refresh(),
     followShortcut(),
     watchUpdate(showUpdate),
+    watchAccent((payload) => {
+      accentView.receive(payload);
+      showAccent(model.current.look.accent);
+    }),
     document.fonts.ready,
   ]);
 }
