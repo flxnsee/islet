@@ -106,6 +106,24 @@ pub struct WindowSnapshot {
     /// The window's title. May be empty.
     pub title: String,
     pub minimized: bool,
+    /// The app's process, if it is known and may be ended (see
+    /// [`may_end`]).
+    pub process: Option<u32>,
+}
+
+/// Executables whose windows are part of Windows itself: File Explorer,
+/// which is also the desktop and the taskbar, the host all store apps
+/// share, and the window manager.
+const NEVER_ENDED: [&str; 3] = ["explorer.exe", "applicationframehost.exe", "dwm.exe"];
+
+/// Whether the island may end a process running the executable at `path`.
+#[must_use]
+pub fn may_end(path: &str) -> bool {
+    let name = path.rsplit(['\\', '/']).next().unwrap_or(path);
+    !name.is_empty()
+        && !NEVER_ENDED
+            .iter()
+            .any(|never| name.eq_ignore_ascii_case(never))
 }
 
 /// A window of a [`RunningApp`], as the UI shows it.
@@ -134,6 +152,11 @@ pub struct RunningApp {
     pub attention: bool,
     /// The app's windows, in the order they appeared.
     pub windows: Vec<AppWindow>,
+    /// Whether the app can be ended (see [`RunningApps::to_end`]).
+    pub can_end: bool,
+    /// The names of the other listed apps that end with it, since they run
+    /// in the same process, such as a browser and its web apps.
+    pub also_ends: Vec<String>,
 }
 
 /// What the UI asks for.
@@ -275,10 +298,51 @@ impl RunningApps {
                     active: view.active,
                     attention: view.attention,
                     windows: vec![view],
+                    can_end: false,
+                    also_ends: Vec::new(),
                 }),
             }
         }
+        for app in &mut apps {
+            app.can_end = self.to_end(&app.id).is_some();
+            app.also_ends = self.sharing_process(&app.id);
+        }
         apps
+    }
+
+    /// The windows whose processes to end to end `app`: all of its own.
+    /// Returns `None` if the app is not listed, or if the process behind
+    /// any of its windows is unknown or must keep running.
+    #[must_use]
+    pub fn to_end(&self, app: &AppKey) -> Option<Vec<WindowId>> {
+        let windows: Vec<WindowId> = self
+            .windows
+            .iter()
+            .filter(|w| &w.app == app)
+            .map(|w| w.process.map(|_| w.id))
+            .collect::<Option<_>>()?;
+        (!windows.is_empty()).then_some(windows)
+    }
+
+    /// The names of the other listed apps with a window of one of `app`'s
+    /// processes.
+    fn sharing_process(&self, app: &AppKey) -> Vec<String> {
+        let own: HashSet<u32> = self
+            .windows
+            .iter()
+            .filter(|w| &w.app == app)
+            .filter_map(|w| w.process)
+            .collect();
+        let mut names: Vec<String> = Vec::new();
+        for window in &self.windows {
+            if &window.app != app
+                && window.process.is_some_and(|process| own.contains(&process))
+                && !names.contains(&window.app_name)
+            {
+                names.push(window.app_name.clone());
+            }
+        }
+        names
     }
 
     /// Whether `app` has listed windows.
@@ -353,6 +417,7 @@ mod tests {
             app_name: app.to_owned(),
             title: title.to_owned(),
             minimized: false,
+            process: u32::try_from(id).ok(),
         }
     }
 
@@ -368,6 +433,71 @@ mod tests {
             visible: true,
             ..WindowTraits::default()
         }
+    }
+
+    #[test]
+    fn windows_own_processes_are_never_ended() {
+        for path in [
+            r"C:\Windows\explorer.exe",
+            r"C:\WINDOWS\Explorer.EXE",
+            r"C:\Windows\System32\ApplicationFrameHost.exe",
+            r"C:\Windows\System32\dwm.exe",
+            "explorer.exe",
+            "",
+        ] {
+            assert!(!may_end(path), "{path}");
+        }
+        assert!(may_end(r"C:\Windows\System32\notepad.exe"));
+        assert!(may_end(r"C:\explorer.exe\app.exe"));
+    }
+
+    #[test]
+    fn an_app_is_ended_with_all_its_windows() {
+        let mut apps = RunningApps::default();
+        apps.update(
+            vec![
+                window(1, "a", "one"),
+                window(2, "b", ""),
+                window(3, "a", "two"),
+            ],
+            None,
+        );
+        assert_eq!(apps.to_end(&key("a")), Some(vec![WindowId(1), WindowId(3)]));
+        assert_eq!(apps.to_end(&key("gone")), None);
+        assert!(apps.apps().iter().all(|app| app.can_end));
+    }
+
+    #[test]
+    fn an_app_with_a_process_to_keep_is_not_ended() {
+        let mut apps = RunningApps::default();
+        let kept = WindowSnapshot {
+            process: None,
+            ..window(2, "a", "")
+        };
+        apps.update(vec![window(1, "a", ""), kept, window(3, "b", "")], None);
+        assert_eq!(apps.to_end(&key("a")), None);
+        let can_end: Vec<bool> = apps.apps().iter().map(|app| app.can_end).collect();
+        assert_eq!(can_end, [false, true]);
+    }
+
+    #[test]
+    fn apps_in_the_same_process_are_named() {
+        let mut apps = RunningApps::default();
+        let web_app = |id| WindowSnapshot {
+            process: Some(1),
+            ..window(id, "web app", "")
+        };
+        apps.update(
+            vec![
+                window(1, "browser", ""),
+                web_app(2),
+                web_app(3),
+                window(4, "other", ""),
+            ],
+            None,
+        );
+        let also: Vec<Vec<String>> = apps.apps().into_iter().map(|app| app.also_ends).collect();
+        assert_eq!(also, [vec!["web app"], vec!["browser"], vec![]]);
     }
 
     #[test]
@@ -756,7 +886,9 @@ mod tests {
                     "minimized": false,
                     "active": true,
                     "attention": false
-                }]
+                }],
+                "canEnd": true,
+                "alsoEnds": []
             }])
         );
     }

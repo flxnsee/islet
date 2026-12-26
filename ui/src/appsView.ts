@@ -6,6 +6,7 @@ import {
   type TaskbarItem,
   attentionWindow,
   dropCommand,
+  endQuestion,
   findApp,
   findItem,
   itemTooltip,
@@ -14,7 +15,7 @@ import {
   taskbarItems,
   windowTitle,
 } from "./apps";
-import { listRow } from "./dom";
+import { button as addButton, listRow } from "./dom";
 import type { Dropdown } from "./dropdown";
 import { layoutRect } from "./hitArea";
 import { icon } from "./icons";
@@ -40,6 +41,12 @@ const FIRST_STAGGER = 26;
 
 /** How long an app's menu waits for its recent files before opening without. */
 const RECENT_WAIT = 200;
+
+/** How long End task waits for the second click, in milliseconds. */
+const SURE_DURATION = 3000;
+
+/** A second click sooner than this is a double click, not an answer. */
+const SURE_PAUSE = 400;
 
 /** Key of the divider between pinned apps and other running apps. */
 const DIVIDER = "~divider";
@@ -89,6 +96,8 @@ export interface AppsViewOptions {
   loadRecent: (app: string) => Promise<RecentFile[]>;
   /** Opens one of them. */
   onRecent: (path: string) => void;
+  /** Ends an app at once, once the user confirmed it. */
+  onEnd: (app: RunningApp) => void;
 }
 
 /**
@@ -99,9 +108,9 @@ export interface AppsViewOptions {
  * pinned app that is not running, switches to an app, or minimizes it if
  * it is already in front. A group of windows opens a menu of them instead.
  * A middle or Shift click opens a new window, a right click opens the
- * menu with recent files, pin and new window actions, and icons can be dragged to
- * reorder the pins; a running app dragged among them is pinned. Resting
- * on a running app shows live previews of its windows, and once they are
+ * menu with recent files, pin, new window and end task actions, and icons
+ * can be dragged to reorder the pins; a running app dragged among them is
+ * pinned. Resting on a running app shows live previews of its windows, and once they are
  * open, they follow the pointer from app to app.
  *
  * Icons spring in and out as apps start and quit, and one soft highlight
@@ -122,6 +131,9 @@ export class AppsView {
   private hoverTimer: ReturnType<typeof setTimeout> | undefined;
   /** The recent files of the app whose menu is open. */
   private recent: RecentFile[] = [];
+  /** The app whose End task was clicked once, and when. */
+  private ending: { id: string; at: number } | null = null;
+  private endTimer: ReturnType<typeof setTimeout> | undefined;
   /** When the previews last opened, for fading their thumbnails in. */
   private previewsAt = 0;
 
@@ -166,6 +178,15 @@ export class AppsView {
     this.fillArt(element("div", "app-art", face), app);
     element("b", "", face).textContent = app.name;
     element("span", "", face).textContent = "needs you";
+    return face;
+  }
+
+  /** The popup content for an app that Windows did not let the island end. */
+  endFailedContent(app: RunningApp): HTMLElement {
+    const face = element("div", "pop-face attention");
+    this.fillArt(element("div", "app-art", face), app);
+    element("b", "", face).textContent = app.name;
+    element("span", "", face).textContent = "could not be ended";
     return face;
   }
 
@@ -329,6 +350,7 @@ export class AppsView {
       const item = findItem(this.items, id);
       if (item !== undefined) {
         this.recent = recent;
+        this.ending = null;
         this.options.dropdown.open(key, anchor, this.menuSignature(item), (el) =>
           this.fillMenu(el, id),
         );
@@ -343,7 +365,15 @@ export class AppsView {
 
   /** Describes what the menu of `item` shows, to skip rebuilding it needlessly. */
   private menuSignature(item: TaskbarItem): string {
-    return JSON.stringify([item.name, item.pinned, item.app?.windows ?? null, this.recent]);
+    const app = item.app;
+    return JSON.stringify([
+      item.name,
+      item.pinned,
+      app?.windows ?? null,
+      app?.canEnd ?? false,
+      app?.alsoEnds ?? null,
+      this.recent,
+    ]);
   }
 
   /** Keeps an open menu or previews in step with the app's windows. */
@@ -441,6 +471,49 @@ export class AppsView {
     action(item.pinned ? "Unpin" : "Pin", icon(item.pinned ? "unpin" : "pin"), () =>
       this.options.onCommand({ type: item.pinned ? "unpin" : "pin", app: id }),
     );
+    if (app?.canEnd === true) {
+      this.addEndTask(el, app);
+    }
+  }
+
+  /**
+   * End task, on a line of its own below the other actions. The app cannot
+   * save anything, so it takes a second click, which the menu still waits
+   * for when it is rebuilt in between, such as for a new window title.
+   */
+  private addEndTask(el: HTMLElement, app: RunningApp): void {
+    const button = addButton("end-task", el);
+    button.setAttribute("role", "menuitem");
+    button.dataset.tint = "rose";
+    button.innerHTML = icon("stop");
+    const text = element("span", "", button);
+    const show = (): void => {
+      const sure = this.ending?.id === app.id;
+      button.classList.toggle("is-sure", sure);
+      text.textContent = sure ? endQuestion(app) : "End task";
+    };
+    show();
+    button.addEventListener("click", () => {
+      const now = performance.now();
+      if (this.ending?.id !== app.id) {
+        this.ending = { id: app.id, at: now };
+        clearTimeout(this.endTimer);
+        this.endTimer = setTimeout(() => {
+          this.ending = null;
+          this.refreshMenu(true);
+        }, SURE_DURATION);
+        show();
+        this.options.dropdown.follow();
+        return;
+      }
+      if (now - this.ending.at < SURE_PAUSE) {
+        return;
+      }
+      clearTimeout(this.endTimer);
+      this.ending = null;
+      this.options.dropdown.close();
+      this.options.onEnd(app);
+    });
   }
 
   /* ---------- Window previews ---------- */

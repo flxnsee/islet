@@ -6,6 +6,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **End task** in an app's menu ends an app that no longer responds. It
+  takes a second click, since unsaved work is lost, and is left out for
+  File Explorer (#180).
+
 ### Fixed
 
 - A maximized window is no longer taken for a fullscreen app while the

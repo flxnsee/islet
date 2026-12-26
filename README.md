@@ -48,7 +48,7 @@ start using your camera or microphone pop up the same way.
 ## Everything the taskbar did
 
 - **Apps:** switch, minimize and close windows, with live previews. Right-click
-  an app for its recent files.
+  an app for its recent files, or to end it when it no longer responds.
 - **Clock:** a calendar and timers.
 - **Notifications:** the bell beside the clock lists them, and a dot on it
   says a new one came.

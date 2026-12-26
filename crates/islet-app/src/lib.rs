@@ -93,6 +93,7 @@ pub fn run() -> anyhow::Result<()> {
             privacy::privacy_state,
             apps::apps_state,
             apps::apps_command,
+            apps::end_app,
             apps::app_icon,
             preview::set_previews,
             launcher::launcher_apps,

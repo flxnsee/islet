@@ -21,6 +21,10 @@ export interface RunningApp {
   attention: boolean;
   /** In the order they appeared; never empty. */
   windows: AppWindow[];
+  /** Whether the app can be ended without asking it. */
+  canEnd: boolean;
+  /** The other apps that end with it, as they run in the same process. */
+  alsoEnds: string[];
 }
 
 /** A pinned app, as Rust sends it. */
@@ -201,6 +205,15 @@ export function clampWindow(app: RunningApp, index: number): number {
   return Math.min(Math.max(index, 0), app.windows.length - 1);
 }
 
+/** What ending `app` costs, for its button to ask before it does. */
+export function endQuestion(app: RunningApp): string {
+  const others = app.alsoEnds;
+  if (others.length === 0) {
+    return "Sure? Unsaved work is lost";
+  }
+  return `Sure? Also ends ${others.length === 1 ? others[0] : `${others.length} other apps`}`;
+}
+
 /** A stable hue from 0 to 359 for an app without an icon yet. */
 export function placeholderHue(id: string): number {
   let hash = 0;
@@ -325,6 +338,13 @@ export async function watchApps(onPayload: (payload: AppsPayload) => void): Prom
   // Listen first so no change between the two calls is lost.
   await listen<AppsPayload>("apps-changed", (event) => onPayload(event.payload));
   onPayload(await invoke<AppsPayload>("apps_state"));
+}
+
+/** Ends the running app `app` at once. Fails if Windows does not allow it. */
+export async function endApp(app: string): Promise<void> {
+  if (isTauri()) {
+    await invoke("end_app", { app });
+  }
 }
 
 /** Sends `command` to Rust. */

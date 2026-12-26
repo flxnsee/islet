@@ -149,6 +149,23 @@ pub fn apps_command(apps: State<'_, Apps>, command: AppsCommand) -> Result<(), S
     })
 }
 
+/// Ends a running app at once, without asking it, after the user confirmed
+/// it in the app's menu.
+#[tauri::command]
+pub async fn end_app(apps: State<'_, Apps>, app: AppKey) -> Result<(), String> {
+    let watcher = apps.watcher()?;
+    let name = app.as_str().to_owned();
+    tauri::async_runtime::spawn_blocking(move || watcher.end(app))
+        .await
+        .map_err(|err| err.to_string())?
+        .map(|()| tracing::info!(app = name, "ended an app"))
+        .map_err(|err| {
+            let reason = format!("{:#}", anyhow::Error::from(err));
+            tracing::warn!(error = reason, app = name, "failed to end an app");
+            reason
+        })
+}
+
 /// Returns the app's icon as a PNG `data:` URL, or `None` if it has none.
 #[tauri::command]
 pub async fn app_icon(apps: State<'_, Apps>, app: AppKey) -> Result<Option<String>, String> {
@@ -202,6 +219,8 @@ mod tests {
                     active: false,
                     attention: false,
                 }],
+                can_end: true,
+                also_ends: Vec::new(),
             }],
             pins: Vec::new(),
             attention: None,

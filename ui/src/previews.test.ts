@@ -17,7 +17,15 @@ function item(windows: number, pinned = false): TaskbarItem {
     app:
       windows === 0
         ? null
-        : { id: "path:c:\\editor.exe", name: "Editor", active: false, attention: false, windows: list },
+        : {
+            id: "path:c:\\editor.exe",
+            name: "Editor",
+            active: false,
+            attention: false,
+            windows: list,
+            canEnd: true,
+            alsoEnds: [],
+          },
   };
 }
 
