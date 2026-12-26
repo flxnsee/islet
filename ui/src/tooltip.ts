@@ -1,4 +1,5 @@
 import { atBottom } from "./hitArea";
+import { reducedMotion } from "./motion";
 
 /** How long the pointer rests on an item before its tooltip shows. */
 const SHOW_DELAY = 450;
@@ -162,7 +163,9 @@ export class Tooltip {
     this.tip.style.transition = glide ? "" : "opacity 0.16s ease";
     this.tip.style.transform = `translate(${x}px, ${y}px)`;
     this.tip.classList.add("on");
-    const moves = glide && this.showing && (Math.abs(before.x - x) > 0.5 || Math.abs(before.y - y) > 0.5);
+    // With reduced motion it is there at once, and no transition ends.
+    const glides = glide && this.showing && !reducedMotion();
+    const moves = glides && (Math.abs(before.x - x) > 0.5 || Math.abs(before.y - y) > 0.5);
     this.from = moves ? { x: before.x, y: before.y, width: before.width, height: before.height } : null;
     this.to = { x, y, width, height: this.tip.offsetHeight };
     this.showing = true;

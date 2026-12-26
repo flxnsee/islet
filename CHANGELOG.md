@@ -14,6 +14,10 @@ project uses [Semantic Versioning](https://semver.org/).
 - The island no longer misses that a window came to the front, which
   happened now and then as an app opened and left the island out or
   tucked away at the wrong time.
+- With Windows' animations turned off, the island no longer leaves an
+  invisible strip over the window below after it slides away, or stays
+  cut off when it comes back, until another window comes to the front
+  (#178).
 
 ## [0.6.1] - 2026-12-21
 
