@@ -5,6 +5,7 @@ import {
   IconCache,
   NO_APPS,
   applyAppsPayload,
+  endApp,
   loadAppIcon,
   sendAppsCommand,
   watchApps,
@@ -174,6 +175,7 @@ if (
   line.addEventListener("pointermove", () => particles?.wake());
 
   let onAppsCommand: (command: AppsCommand) => void = sendAppsCommand;
+  let onEndApp: (app: string) => Promise<void> = endApp;
   let onMediaCommand: (command: MediaCommand) => void = sendMediaCommand;
   let onTimerCommand: (command: TimerCommand) => void = sendTimerCommand;
   let loadIcon: (app: string) => Promise<string | null> = loadAppIcon;
@@ -290,6 +292,12 @@ if (
     loadRecent: (app) => calls.recentFiles(app),
     onRecent: (path) => {
       calls.openRecent(path).catch(logFailure("open_recent"));
+    },
+    onEnd: (app) => {
+      onEndApp(app.id).catch((err: unknown) => {
+        logFailure("end_app")(err);
+        popup.show("endFailed", apps.endFailedContent(app), "rose", APPS_ALERT_DURATION);
+      });
     },
   });
   const startMenu = new StartMenu(startButton, dropdown, calls);
@@ -814,6 +822,7 @@ if (
     void import("./appsDemo").then(({ startAppsDemo }) => {
       const demo = startAppsDemo(showApps);
       onAppsCommand = demo.onCommand;
+      onEndApp = demo.endApp;
       loadIcon = demo.loadIcon;
       loadInstalled = demo.loadInstalled;
     });

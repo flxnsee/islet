@@ -57,11 +57,14 @@ function demoIcon(app: DemoApp): string {
  * chat app ask for attention. Music and Files start pinned, and Music is
  * not running.
  *
- * Returns the command handler, the icon loader and the installed apps
+ * Ending the editor fails, as for an app that runs as administrator.
+ *
+ * Returns the command handler, what ends an app, the icon loader and the installed apps
  * loader the views should use.
  */
 export function startAppsDemo(send: (payload: AppsPayload) => void): {
   onCommand: (command: AppsCommand) => void;
+  endApp: (app: string) => Promise<void>;
   loadIcon: (app: string) => Promise<string | null>;
   loadInstalled: () => Promise<InstalledApp[]>;
 } {
@@ -104,6 +107,8 @@ export function startAppsDemo(send: (payload: AppsPayload) => void): {
           active: windows.some((w) => w.active),
           attention: windows.some((w) => w.attention),
           windows,
+          canEnd: app.id !== "demo:files",
+          alsoEnds: [],
         };
       });
 
@@ -251,5 +256,16 @@ export function startAppsDemo(send: (payload: AppsPayload) => void): {
   const loadInstalled = (): Promise<InstalledApp[]> =>
     new Promise((resolve) => setTimeout(() => resolve(installed), 120));
 
-  return { onCommand, loadIcon, loadInstalled };
+  const endApp = (id: string): Promise<void> => {
+    if (id === "demo:editor") {
+      return Promise.reject(new Error("windows did not let the app be ended"));
+    }
+    const app = apps.find((a) => a.id === id);
+    for (const { id: window } of [...(app?.windows ?? [])]) {
+      onCommand({ type: "close", window });
+    }
+    return Promise.resolve();
+  };
+
+  return { onCommand, endApp, loadIcon, loadInstalled };
 }

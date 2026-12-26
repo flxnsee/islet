@@ -108,6 +108,7 @@ export function startIsland(options: IslandOptions): Island {
     onPreviewsChange: () => {},
     loadRecent: () => Promise.resolve([]),
     onRecent: () => {},
+    onEnd: () => {},
   });
   const startMenu = new StartMenu(get("#start"), dropdown, calls);
   new LauncherView(get("#start"), {
@@ -167,7 +168,7 @@ export function startIsland(options: IslandOptions): Island {
       }
       const active = i === front;
       const window = { id: i, title: name, minimized: false, active, attention: false };
-      return [{ id, name, active, attention: false, windows: [window] }];
+      return [{ id, name, active, attention: false, windows: [window], canEnd: false, alsoEnds: [] }];
     });
     const pinned: PinnedApp[] = pins.flatMap((id) => {
       const scene = sceneOf(id);

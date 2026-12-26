@@ -1034,6 +1034,24 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .actions button:hover { background: var(--surface-2); color: var(--ink); }
 .actions .i { width: 14px; height: 14px; }
 .actions .quit { flex: none; }
+
+.end-task {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  margin-top: 4px;
+  padding: 0 10px;
+  border-radius: 11px;
+  color: var(--ink-2);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.end-task:hover { background: var(--surface-2); color: var(--ink); }
+.end-task.is-sure { background: var(--tb); color: var(--ti); font-weight: 600; }
+.end-task .i { flex: none; width: 14px; height: 14px; }
 .actions .update { background: var(--tb); color: var(--ti); font-weight: 600; }
 .actions .update:hover { background: var(--tb); color: var(--ti); filter: brightness(0.97); }
 .actions .update:disabled { cursor: default; filter: none; opacity: 0.75; }

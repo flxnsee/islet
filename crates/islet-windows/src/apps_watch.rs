@@ -40,7 +40,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::w;
 
 use crate::apps::{
-    AppSource, WindowLister, app_icon, foreground_window, launch, perform, recent_files,
+    AppSource, EndError, WindowLister, app_icon, foreground_window, launch, perform, recent_files,
 };
 use crate::launcher::{LauncherError, apps_folder};
 
@@ -84,11 +84,14 @@ pub enum AppsError {
     Stopped,
     #[error("failed to read the installed apps")]
     Installed(#[source] LauncherError),
+    #[error("failed to end the app")]
+    End(#[source] EndError),
 }
 
 enum Request {
     Command(AppsCommand),
     Launch(AppKey, Sender<bool>),
+    End(AppKey, Sender<Result<(), EndError>>),
     Icon(AppKey, Sender<Option<String>>),
     Installed(Sender<Result<Vec<InstalledApp>, LauncherError>>),
     Recent(AppKey, Sender<Vec<RecentFile>>),
@@ -151,6 +154,22 @@ impl AppsWatcher {
         let (reply, answer) = mpsc::channel();
         self.request(Request::Launch(app, reply))?;
         answer.recv().map_err(|_| AppsError::Stopped)
+    }
+
+    /// Ends the running `app` at once, without asking it. Its unsaved work
+    /// is lost.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the worker thread has stopped, the app is not
+    /// running or must keep running, or Windows refused.
+    pub fn end(&self, app: AppKey) -> Result<(), AppsError> {
+        let (reply, answer) = mpsc::channel();
+        self.request(Request::End(app, reply))?;
+        answer
+            .recv()
+            .map_err(|_| AppsError::Stopped)?
+            .map_err(AppsError::End)
     }
 
     /// The app's icon as a PNG `data:` URL, or `None` if the app is not
@@ -398,6 +417,14 @@ impl<F: Fn(AppsChange)> Worker<F> {
             Request::Command(command) => self.command(command),
             Request::Launch(app, reply) => {
                 let _ = reply.send(self.launch(&app));
+            }
+            Request::End(app, reply) => {
+                let ended = self
+                    .apps
+                    .to_end(&app)
+                    .ok_or(EndError::NotEndable)
+                    .and_then(|windows| self.lister.end(&windows));
+                let _ = reply.send(ended);
             }
             Request::Icon(app, reply) => {
                 // The UI shares one copy across the row and the launcher.
@@ -729,6 +756,15 @@ mod tests {
         let app = AppKey::from_aumid("missing").expect("key");
         worker(None).handle(Request::Launch(app, reply));
         assert!(!answer.recv().expect("launch result"));
+    }
+
+    #[test]
+    fn an_app_that_is_not_running_is_not_ended() {
+        let (reply, answer) = mpsc::channel();
+        let app = AppKey::from_aumid("missing").expect("key");
+        worker(None).handle(Request::End(app, reply));
+        let ended = answer.recv().expect("answer");
+        assert!(matches!(ended, Err(EndError::NotEndable)));
     }
 
     #[test]

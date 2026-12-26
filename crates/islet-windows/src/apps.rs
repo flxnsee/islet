@@ -1,11 +1,13 @@
 //! Listing windows the way the taskbar does, finding out which app each
-//! one belongs to, and switching to, minimizing and closing them.
+//! one belongs to, switching to, minimizing and closing them, and ending
+//! their apps.
 //!
 //! Everything here asks the system about other apps' windows through
 //! documented calls (`EnumWindows`, window styles, DWM's cloaked state,
 //! the shell's property store and app folder) and acts on them with the
-//! same requests their own title bar buttons send. Nothing is loaded into
-//! another process.
+//! same requests their own title bar buttons send. Only ending an app, which
+//! the user confirms, acts on its process, as Task Manager does. Nothing is
+//! loaded into another process.
 //!
 //! Store apps run inside an `ApplicationFrameWindow` owned by a shared host
 //! process, so their identity is read from the hosted `CoreWindow`'s
@@ -19,7 +21,8 @@ use islet_core::icon::IconPixels;
 use islet_core::pins::Pin;
 use islet_core::system::RecentFile;
 use windows::Win32::Foundation::{
-    CloseHandle, ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, HANDLE, HWND, LPARAM, SIZE, WPARAM,
+    CloseHandle, ERROR_INSUFFICIENT_BUFFER, ERROR_INVALID_PARAMETER, ERROR_SUCCESS, FILETIME,
+    HANDLE, HWND, LPARAM, SIZE, WAIT_OBJECT_0, WPARAM,
 };
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{
@@ -34,8 +37,9 @@ use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToStringAlloc};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::System::Threading::{
-    GetCurrentProcessId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
-    QueryFullProcessImageNameW,
+    GetCurrentProcessId, GetProcessTimes, IsProcessCritical, OpenProcess, PROCESS_ACCESS_RIGHTS,
+    PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+    QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject,
 };
 use windows::Win32::UI::Shell::Common::IObjectArray;
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
@@ -77,6 +81,25 @@ pub struct AppSource {
 struct Identity {
     key: AppKey,
     source: AppSource,
+    /// The app's process, if it is known and may be ended.
+    process: Option<ProcessId>,
+}
+
+/// One run of a process. Windows uses the numbers of ended processes
+/// again, so the time it started tells it from a later one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct ProcessId {
+    pid: u32,
+    started: u64,
+}
+
+/// Errors from ending an app.
+#[derive(Debug, thiserror::Error)]
+pub enum EndError {
+    #[error("the app is not running, or must keep running")]
+    NotEndable,
+    #[error("windows did not let the app be ended")]
+    Refused(#[source] windows::core::Error),
 }
 
 /// Errors from acting on a window.
@@ -154,9 +177,31 @@ impl WindowLister {
         self.sources.get(app)
     }
 
+    /// Ends the processes the listed `windows` belong to, at once and
+    /// without asking them, so their unsaved work is lost.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error, and ends none of them, if any is unknown or part
+    /// of the shell. Also returns one if Windows needs any of them or
+    /// refused to end it, such as one that runs as administrator; the
+    /// others are ended all the same.
+    pub fn end(&self, windows: &[WindowId]) -> Result<(), EndError> {
+        let processes: HashSet<ProcessId> = windows
+            .iter()
+            .map(|window| self.identities.get(&(window.0 as isize))?.process)
+            .collect::<Option<_>>()
+            .ok_or(EndError::NotEndable)?;
+        processes
+            .into_iter()
+            .map(end_process)
+            .fold(Ok(()), Result::and)
+    }
+
     fn inspect(&mut self, hwnd: HWND, shell: HWND) -> Option<WindowSnapshot> {
         let (pid, class) = listed(hwnd, shell, self.own_process)?;
         let identity = self.identify(hwnd, pid, &class)?;
+        let process = identity.process.map(|process| process.pid);
         let app_name = self
             .names
             .entry(identity.key.clone())
@@ -173,6 +218,7 @@ impl WindowLister {
             title: window_title(hwnd),
             // SAFETY: a plain query; a destroyed window is not minimized.
             minimized: unsafe { IsIconic(hwnd) }.as_bool(),
+            process,
         })
     }
 
@@ -199,11 +245,20 @@ impl WindowLister {
             .as_deref()
             .and_then(AppKey::from_aumid)
             .or_else(|| path.as_deref().and_then(AppKey::from_path))?;
+        let process = app_pid
+            .zip(process.as_ref().and_then(Process::started))
+            .filter(|_| path.as_deref().is_some_and(apps::may_end))
+            .map(|(pid, started)| ProcessId { pid, started });
         let identity = Identity {
             key,
             source: AppSource { aumid, path },
+            process,
         };
-        self.identities.insert(hwnd.0 as isize, identity.clone());
+        if app_pid.is_some() {
+            // A store app attaches to its frame a moment after the frame
+            // shows, so until then its process is looked for again.
+            self.identities.insert(hwnd.0 as isize, identity.clone());
+        }
         Some(identity)
     }
 }
@@ -248,6 +303,35 @@ fn listed(hwnd: HWND, shell: HWND, own_process: u32) -> Option<(u32, String)> {
         shell: hwnd == shell || apps::is_shell_class(&class),
     };
     traits.is_listed().then_some((pid, class))
+}
+
+/// Ends `process` if it still runs.
+fn end_process(process: ProcessId) -> Result<(), EndError> {
+    let access = PROCESS_TERMINATE | PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION;
+    let handle = match Process::open_with(process.pid, access) {
+        Ok(handle) => handle,
+        // No process has this number any more.
+        Err(err) if err.code() == ERROR_INVALID_PARAMETER.to_hresult() => return Ok(()),
+        Err(err) => return Err(EndError::Refused(err)),
+    };
+    // From here on the open handle keeps the number from being used again.
+    if handle.started() != Some(process.started) {
+        return Ok(());
+    }
+    if handle.is_critical() {
+        return Err(EndError::NotEndable);
+    }
+    // SAFETY: the handle is open with the right to end the process.
+    unsafe { TerminateProcess(handle.0, 1) }.or_else(|err| {
+        // A process that ended by itself meanwhile refuses too.
+        // SAFETY: the handle is open with the right to wait, and this
+        // returns at once.
+        if unsafe { WaitForSingleObject(handle.0, 0) } == WAIT_OBJECT_0 {
+            Ok(())
+        } else {
+            Err(EndError::Refused(err))
+        }
+    })
 }
 
 /// The window's extended style bits, or none of them if it is gone.
@@ -680,16 +764,45 @@ fn file_description(path: &str) -> Option<String> {
     }
 }
 
-/// An open process handle with only the rights to ask about it.
+/// An open process handle.
 struct Process(HANDLE);
 
 impl Process {
+    /// Opens the process with only the rights to ask about it, which work
+    /// for most processes, including elevated ones.
     fn open(pid: u32) -> Option<Self> {
-        // SAFETY: asking for limited query rights, which work for most
-        // processes, including elevated ones.
-        unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }
-            .ok()
-            .map(Self)
+        Self::open_with(pid, PROCESS_QUERY_LIMITED_INFORMATION).ok()
+    }
+
+    fn open_with(pid: u32, access: PROCESS_ACCESS_RIGHTS) -> windows::core::Result<Self> {
+        // SAFETY: a plain call; the handle is closed when dropped.
+        unsafe { OpenProcess(access, false, pid) }.map(Self)
+    }
+
+    /// When the process started, in the system's own units.
+    fn started(&self) -> Option<u64> {
+        let mut started = FILETIME::default();
+        let (mut exited, mut kernel, mut user) = Default::default();
+        // SAFETY: every value outlives the call.
+        unsafe {
+            GetProcessTimes(
+                self.0,
+                &raw mut started,
+                &raw mut exited,
+                &raw mut kernel,
+                &raw mut user,
+            )
+        }
+        .ok()?;
+        Some(u64::from(started.dwHighDateTime) << 32 | u64::from(started.dwLowDateTime))
+    }
+
+    /// Whether Windows itself stops if this process ends, or that cannot
+    /// be told.
+    fn is_critical(&self) -> bool {
+        let mut critical = BOOL::default();
+        // SAFETY: `critical` outlives the call.
+        unsafe { IsProcessCritical(self.0, &raw mut critical) }.is_err() || critical.as_bool()
     }
 
     /// The AppUserModelID of a packaged app, or `None` for other apps.
@@ -882,6 +995,66 @@ mod tests {
             )
         }
         .unwrap()
+    }
+
+    /// A process of our own that waits until it is ended.
+    fn waiting() -> std::process::Child {
+        std::process::Command::new("ping.exe")
+            .args(["-n", "60", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .expect("ping starts")
+    }
+
+    fn id_of(child: &std::process::Child) -> ProcessId {
+        let pid = child.id();
+        let started = Process::open(pid).and_then(|p| p.started());
+        ProcessId {
+            pid,
+            started: started.expect("start time"),
+        }
+    }
+
+    #[test]
+    fn ends_a_process_once() {
+        let mut child = waiting();
+        let process = id_of(&child);
+        end_process(process).expect("ended");
+        assert_eq!(child.wait().expect("exit").code(), Some(1));
+        end_process(process).expect("already gone");
+    }
+
+    #[test]
+    fn leaves_a_later_process_with_the_same_number_alone() {
+        let mut child = waiting();
+        let process = id_of(&child);
+        let earlier = ProcessId {
+            started: process.started - 1,
+            ..process
+        };
+        end_process(earlier).expect("the earlier one is gone");
+        assert!(child.try_wait().expect("status").is_none(), "still running");
+        child.kill().expect("killed");
+        child.wait().expect("exit");
+    }
+
+    #[test]
+    fn ends_nothing_if_one_window_must_keep_its_process() {
+        let mut child = waiting();
+        let mut lister = WindowLister::new();
+        for (hwnd, process) in [(1, Some(id_of(&child))), (2, None)] {
+            let identity = Identity {
+                key: AppKey::from_path(r"C:\a.exe").expect("key"),
+                source: AppSource::default(),
+                process,
+            };
+            lister.identities.insert(hwnd, identity);
+        }
+        let both = [WindowId(1), WindowId(2)];
+        assert!(matches!(lister.end(&both), Err(EndError::NotEndable)));
+        assert!(child.try_wait().expect("status").is_none(), "still running");
+        lister.end(&both[..1]).expect("ended");
+        child.wait().expect("exit");
     }
 
     #[test]

@@ -13,6 +13,7 @@ import {
   attentionWindow,
   clampWindow,
   dropCommand,
+  endQuestion,
   findItem,
   itemTooltip,
   placeholderHue,
@@ -33,6 +34,8 @@ function app(name: string, windows: AppWindow[]): RunningApp {
     active: windows.some((w) => w.active),
     attention: windows.some((w) => w.attention),
     windows,
+    canEnd: true,
+    alsoEnds: [],
   };
 }
 
@@ -236,5 +239,14 @@ describe("dropCommand", () => {
     expect(dropCommand(items, id("D"), 4)).toBeNull();
     expect(dropCommand(items, id("E"), 4)).toBeNull();
     expect(dropCommand(items, "path:c:\\nope.exe", 0)).toBeNull();
+  });
+});
+
+describe("endQuestion", () => {
+  it("says what ending an app costs", () => {
+    const browser = app("Browser", [win(1)]);
+    expect(endQuestion(browser)).toBe("Sure? Unsaved work is lost");
+    expect(endQuestion({ ...browser, alsoEnds: ["Mail"] })).toBe("Sure? Also ends Mail");
+    expect(endQuestion({ ...browser, alsoEnds: ["Mail", "Maps"] })).toBe("Sure? Also ends 2 other apps");
   });
 });
