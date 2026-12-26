@@ -47,12 +47,37 @@ pub fn is_shell_class(class_name: &str) -> bool {
     )
 }
 
-/// Whether `window` covers all of `monitor`, as a fullscreen app does.
-///
-/// The shell only reports fullscreen apps as they open or close, so this is
-/// how Islet checks the window already in front when it starts.
-#[must_use]
-pub fn covers(window: Rect, monitor: Rect) -> bool {
+/// A window's place and state, to tell a fullscreen app from a maximized one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowShape {
+    pub rect: Rect,
+    /// Whether Windows has the window maximized. Browsers stay maximized
+    /// after F11, and so do many borderless games.
+    pub maximized: bool,
+    /// Whether the window has a title bar or a resize border, even one the
+    /// app draws over. Apps drop both to go fullscreen.
+    pub framed: bool,
+}
+
+impl WindowShape {
+    /// Whether this is an ordinary maximized window, whatever it covers.
+    #[must_use]
+    pub fn is_plainly_maximized(self) -> bool {
+        self.maximized && self.framed
+    }
+
+    /// Whether the window fills `monitor` the way a fullscreen app does.
+    ///
+    /// While the taskbar hides itself, which Islet turns on, a maximized
+    /// window covers the whole monitor too, so its size alone does not tell.
+    #[must_use]
+    pub fn is_fullscreen_on(self, monitor: Rect) -> bool {
+        !self.is_plainly_maximized() && covers(self.rect, monitor)
+    }
+}
+
+/// Whether `window` covers all of `monitor`.
+fn covers(window: Rect, monitor: Rect) -> bool {
     let (left, top, right, bottom) = edges(window);
     let (m_left, m_top, m_right, m_bottom) = edges(monitor);
     monitor.size.width > 0
@@ -158,6 +183,61 @@ mod tests {
     #[test]
     fn a_maximized_window_above_the_taskbar_does_not_cover() {
         assert!(!covers(rect(-8, -8, 1936, 1040), rect(0, 0, 1920, 1080)));
+    }
+
+    /// What Windows reports for windows on a 1080p monitor while the
+    /// taskbar hides itself.
+    const MONITOR: Rect = Rect {
+        origin: Point { x: 0, y: 0 },
+        size: Size {
+            width: 1920,
+            height: 1080,
+        },
+    };
+
+    #[test]
+    fn a_maximized_window_is_not_fullscreen_while_the_taskbar_hides_itself() {
+        let maximized = WindowShape {
+            rect: rect(-8, -8, 1936, 1096),
+            maximized: true,
+            framed: true,
+        };
+        assert!(covers(maximized.rect, MONITOR));
+        assert!(maximized.is_plainly_maximized());
+        assert!(!maximized.is_fullscreen_on(MONITOR));
+    }
+
+    #[test]
+    fn a_browser_after_f11_and_a_borderless_game_are_fullscreen() {
+        for maximized in [true, false] {
+            let window = WindowShape {
+                rect: MONITOR,
+                maximized,
+                framed: false,
+            };
+            assert!(!window.is_plainly_maximized());
+            assert!(window.is_fullscreen_on(MONITOR), "maximized: {maximized}");
+        }
+    }
+
+    #[test]
+    fn a_framed_window_that_was_stretched_over_the_monitor_is_fullscreen() {
+        let window = WindowShape {
+            rect: MONITOR,
+            maximized: false,
+            framed: true,
+        };
+        assert!(window.is_fullscreen_on(MONITOR));
+    }
+
+    #[test]
+    fn a_borderless_window_smaller_than_the_monitor_is_not_fullscreen() {
+        let window = WindowShape {
+            rect: rect(0, 0, 1920, 1032),
+            maximized: true,
+            framed: false,
+        };
+        assert!(!window.is_fullscreen_on(MONITOR));
     }
 
     #[test]

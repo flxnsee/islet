@@ -32,15 +32,19 @@ use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWi
 use windows::Win32::UI::WindowsAndMessaging::{
     CHILDID_SELF, DispatchMessageW, EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND,
     EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, GetClassNameW, GetForegroundWindow,
-    GetMessageW, GetWindowRect, GetWindowThreadProcessId, IsIconic, MSG, OBJID_WINDOW, PM_NOREMOVE,
-    PeekMessageW, PostThreadMessageW, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP,
-    WM_QUIT,
+    GetMessageW, GetWindowRect, GetWindowThreadProcessId, IsIconic, KillTimer, MSG, OBJID_WINDOW,
+    PM_NOREMOVE, PeekMessageW, PostThreadMessageW, SetTimer, WINEVENT_OUTOFCONTEXT,
+    WINEVENT_SKIPOWNPROCESS, WM_APP, WM_QUIT, WM_TIMER,
 };
 
-use crate::fullscreen::to_rect;
+use crate::fullscreen::{is_plainly_maximized, to_rect};
 
 /// Posted to the worker thread when the zone changed.
 const WM_RECHECK: u32 = WM_APP + 1;
+
+/// How long to wait, in milliseconds, before looking again for a window
+/// that was announced in front before it was.
+const SETTLE: u32 = 50;
 
 /// Errors from starting the cover watcher.
 #[derive(Debug, thiserror::Error)]
@@ -53,6 +57,17 @@ pub enum CoverError {
     Stopped,
 }
 
+/// What the cover watcher tells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CoverEvent {
+    /// The window in front started (`true`) or stopped (`false`) covering
+    /// the zone.
+    Covered(bool),
+    /// An ordinary maximized window came to the front on the island's
+    /// monitor, or the one in front became one.
+    Maximized,
+}
+
 /// Tells whether the window in front covers the island's zone.
 ///
 /// Dropping the watcher removes every subscription and stops its thread.
@@ -63,21 +78,20 @@ pub struct CoverWatcher {
 }
 
 impl CoverWatcher {
-    /// Starts watching. `on_change` runs on the worker thread with `true`
-    /// when the window in front starts to cover the zone, and `false` when
-    /// it stops. Nothing is covered until a zone is set.
+    /// Starts watching. `on_event` runs on the worker thread. Nothing is
+    /// reported until a zone is set.
     ///
     /// # Errors
     ///
     /// Returns an error if the thread or its foreground subscription
     /// cannot be set up.
-    pub fn start(on_change: impl Fn(bool) + Send + 'static) -> Result<Self, CoverError> {
+    pub fn start(on_event: impl Fn(CoverEvent) + Send + 'static) -> Result<Self, CoverError> {
         let zone = Arc::new(Mutex::new(None));
         let (ready_tx, ready_rx) = mpsc::channel();
         let shared = Arc::clone(&zone);
         thread::Builder::new()
             .name("islet-cover".to_owned())
-            .spawn(move || run(&ready_tx, shared, Box::new(on_change)))
+            .spawn(move || run(&ready_tx, shared, Box::new(on_event)))
             .map_err(CoverError::Thread)?;
         let thread = ready_rx.recv().map_err(|_| CoverError::Stopped)??;
         Ok(Self { thread, zone })
@@ -107,8 +121,10 @@ impl Drop for CoverWatcher {
 /// What the worker thread knows, for the event callbacks.
 struct State {
     zone: Arc<Mutex<Option<Rect>>>,
-    on_change: Box<dyn Fn(bool)>,
+    on_event: Box<dyn Fn(CoverEvent)>,
     covered: bool,
+    /// Whether the window in front is an ordinary maximized one.
+    maximized: bool,
     /// The window in front at the last check.
     front: HWND,
     /// The process whose moves are followed, and that subscription.
@@ -122,7 +138,7 @@ thread_local! {
 fn run(
     ready: &Sender<Result<u32, CoverError>>,
     zone: Arc<Mutex<Option<Rect>>>,
-    on_change: Box<dyn Fn(bool)>,
+    on_event: Box<dyn Fn(CoverEvent)>,
 ) {
     let mut msg = MSG::default();
     // SAFETY: creates this thread's message queue, so posts to it work
@@ -146,8 +162,9 @@ fn run(
 
     STATE.set(Some(State {
         zone,
-        on_change,
+        on_event,
         covered: false,
+        maximized: false,
         front: HWND::default(),
         followed: None,
     }));
@@ -163,6 +180,13 @@ fn run(
             break;
         }
         if msg.hwnd.is_invalid() && msg.message == WM_RECHECK {
+            check();
+        } else if msg.hwnd.is_invalid() && msg.message == WM_TIMER {
+            // SAFETY: stopping the timer `check_again` started on this
+            // thread, which only has to go off once.
+            unsafe {
+                let _ = KillTimer(None, msg.wParam.0);
+            }
             check();
         } else {
             // SAFETY: dispatching the message just retrieved.
@@ -225,23 +249,40 @@ unsafe extern "system" fn on_win_event(
         return;
     }
     check();
-}
-
-/// Looks at the window in front, follows its process, and reports a change.
-fn check() {
-    let change = STATE.with_borrow_mut(|state| state.as_mut().and_then(update));
-    if let Some(covered) = change {
-        STATE.with_borrow(|state| {
-            if let Some(state) = state {
-                (state.on_change)(covered);
-            }
-        });
+    // Now and then a window that just opened is announced a moment before
+    // it is in front. Nothing else tells once it is, so look again.
+    // SAFETY: plain query without arguments.
+    if event == EVENT_SYSTEM_FOREGROUND && hwnd != unsafe { GetForegroundWindow() } {
+        tracing::debug!("a window was announced before it is in front, looking again");
+        check_again();
     }
 }
 
-fn update(state: &mut State) -> Option<bool> {
+/// Runs one more check on this thread after [`SETTLE`].
+fn check_again() {
+    // SAFETY: a timer without a window or callback only posts `WM_TIMER`
+    // to this thread, whose message loop stops it.
+    if unsafe { SetTimer(None, 0, SETTLE, None) } == 0 {
+        tracing::debug!("failed to look at the window in front again");
+    }
+}
+
+/// Looks at the window in front, follows its process, and reports changes.
+fn check() {
+    let events = STATE.with_borrow_mut(|state| state.as_mut().map(update));
+    STATE.with_borrow(|state| {
+        if let Some(state) = state {
+            for event in events.into_iter().flatten().flatten() {
+                (state.on_event)(event);
+            }
+        }
+    });
+}
+
+fn update(state: &mut State) -> [Option<CoverEvent>; 2] {
     // SAFETY: plain query without arguments.
     let front = unsafe { GetForegroundWindow() };
+    let switched = state.front != front;
     state.front = front;
     let process = process_of(front);
     follow(state, process);
@@ -250,16 +291,27 @@ fn update(state: &mut State) -> Option<bool> {
     // which says nothing about the apps under the island.
     // SAFETY: plain query without arguments.
     if process == unsafe { GetCurrentProcessId() } {
-        return None;
+        return [None; 2];
     }
-    let zone = (*state.zone.lock().unwrap_or_else(PoisonError::into_inner))?;
-    let covered = cover::is_covered(classify(front, zone), frame(front), zone);
-    if covered == state.covered {
-        return None;
-    }
+    let Some(zone) = *state.zone.lock().unwrap_or_else(PoisonError::into_inner) else {
+        return [None; 2];
+    };
+    let foreground = classify(front, zone);
+
+    let maximized = foreground == Foreground::App && is_plainly_maximized(front);
+    let became_maximized = maximized && (switched || !state.maximized);
+    state.maximized = maximized;
+
+    let covered = cover::is_covered(foreground, frame(front), zone);
+    let cover_changed = covered != state.covered;
     state.covered = covered;
-    tracing::debug!(covered, "window in front changed how it covers the island");
-    Some(covered)
+    if cover_changed {
+        tracing::debug!(covered, "window in front changed how it covers the island");
+    }
+    [
+        cover_changed.then_some(CoverEvent::Covered(covered)),
+        became_maximized.then_some(CoverEvent::Maximized),
+    ]
 }
 
 /// Moves the move-and-resize subscription to `process`.

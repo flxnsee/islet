@@ -8,7 +8,7 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::Context as _;
-use islet_core::fullscreen::{FullscreenTracker, Visibility};
+use islet_core::fullscreen::{Foreground, FullscreenTracker, Visibility};
 use islet_windows::fullscreen::{FullscreenEvent, FullscreenReport};
 use islet_windows::region::OwnWindow;
 use tauri::{AppHandle, Manager as _};
@@ -131,6 +131,40 @@ pub fn watch(app: &AppHandle, own: OwnWindow) -> anyhow::Result<(Visibility, boo
 pub fn refresh(app: &AppHandle) {
     let visibility = app.state::<Fullscreen>().visibility();
     schedule(app, visibility);
+}
+
+/// An ordinary maximized window came to the front, so no fullscreen app is
+/// there. Usually the shell has said so already. If it still takes the
+/// window for a fullscreen one, this brings the island back, since the
+/// shell may say nothing more until the app closes.
+pub fn maximized_in_front(app: &AppHandle) {
+    if app.state::<Fullscreen>().visibility() == Visibility::Shown {
+        return;
+    }
+    let handle = app.clone();
+    let scheduled = app.run_on_main_thread(move || {
+        // The window may have gone fullscreen by now.
+        match own_window(&handle) {
+            Ok(own) if own.maximized_in_front() => {}
+            Ok(_) => return,
+            Err(err) => {
+                tracing::warn!(error = format!("{err:#}"), "failed to recheck fullscreen");
+                return;
+            }
+        }
+        let state = handle.state::<Fullscreen>();
+        let report = FullscreenReport {
+            fullscreen: false,
+            foreground: Foreground::App,
+        };
+        if let Some(visibility) = state.record(report) {
+            state.next_recheck();
+            apply(&handle, visibility);
+        }
+    });
+    if let Err(err) = scheduled {
+        tracing::warn!(error = %err, "failed to schedule the fullscreen recheck");
+    }
 }
 
 /// Whether a fullscreen app hides the island right now.
@@ -256,8 +290,6 @@ fn own_window(app: &AppHandle) -> anyhow::Result<OwnWindow> {
 
 #[cfg(test)]
 mod tests {
-    use islet_core::fullscreen::Foreground;
-
     use super::*;
 
     #[test]
