@@ -13,7 +13,7 @@
 //! The registration lives in Explorer and goes away with it. When Explorer
 //! restarts it broadcasts `TaskbarCreated`, and the window registers again.
 
-use islet_core::fullscreen::{self, Foreground};
+use islet_core::fullscreen::{Foreground, WindowShape};
 use islet_core::layout::{Point, Rect, Size};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
@@ -26,8 +26,9 @@ use windows::Win32::UI::Shell::{
     SHQueryUserNotificationState, SetWindowSubclass,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetForegroundWindow, GetWindowRect, RegisterWindowMessageW, SW_HIDE,
-    SW_SHOWNOACTIVATE, ShowWindow, WM_NCDESTROY,
+    GWL_STYLE, GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect, IsZoomed,
+    RegisterWindowMessageW, SW_HIDE, SW_SHOWNOACTIVATE, ShowWindow, WM_NCDESTROY, WS_CAPTION,
+    WS_THICKFRAME,
 };
 use windows::core::w;
 
@@ -177,9 +178,18 @@ impl OwnWindow {
         // SAFETY: plain query without arguments.
         let front = unsafe { GetForegroundWindow() };
         FullscreenReport {
-            fullscreen: busy && covers_its_monitor(front),
+            fullscreen: busy && is_fullscreen(front),
             foreground: foreground(self.0, front),
         }
+    }
+
+    /// Whether an ordinary maximized window on the island's monitor is in
+    /// front right now, so no fullscreen app is.
+    #[must_use]
+    pub fn maximized_in_front(self) -> bool {
+        // SAFETY: plain query without arguments.
+        let front = unsafe { GetForegroundWindow() };
+        foreground(self.0, front) == Foreground::App && is_plainly_maximized(front)
     }
 
     /// Shows the window without activating it, so it never takes focus
@@ -240,18 +250,42 @@ fn foreground(island: HWND, front: HWND) -> Foreground {
     Foreground::classify(&class, same_monitor)
 }
 
-fn covers_its_monitor(front: HWND) -> bool {
-    if front.is_invalid() {
+/// Whether `front` fills its monitor as a fullscreen app does.
+fn is_fullscreen(front: HWND) -> bool {
+    let Some(shape) = window_shape(front) else {
         return false;
-    }
-    let mut window = RECT::default();
-    // SAFETY: `window` outlives the call; a stale handle makes it fail.
-    if unsafe { GetWindowRect(front, &raw mut window) }.is_err() {
-        return false;
-    }
+    };
     // SAFETY: as in `foreground`.
     let monitor = unsafe { MonitorFromWindow(front, MONITOR_DEFAULTTONULL) };
-    monitor_rect(monitor).is_some_and(|monitor| fullscreen::covers(to_rect(window), monitor))
+    monitor_rect(monitor).is_some_and(|monitor| shape.is_fullscreen_on(monitor))
+}
+
+/// Whether `window` is an ordinary maximized window.
+pub(crate) fn is_plainly_maximized(window: HWND) -> bool {
+    window_shape(window).is_some_and(WindowShape::is_plainly_maximized)
+}
+
+/// The place and state of `window`, or `None` if it is gone.
+fn window_shape(window: HWND) -> Option<WindowShape> {
+    if window.is_invalid() {
+        return None;
+    }
+    let mut rect = RECT::default();
+    // SAFETY: `rect` outlives the call; a stale handle makes it fail.
+    unsafe { GetWindowRect(window, &raw mut rect) }.ok()?;
+    // SAFETY: plain queries; a stale handle makes them return 0.
+    let (maximized, style) = unsafe {
+        (
+            IsZoomed(window).as_bool(),
+            GetWindowLongW(window, GWL_STYLE).cast_unsigned(),
+        )
+    };
+    let has = |flags: u32| style & flags == flags;
+    Some(WindowShape {
+        rect: to_rect(rect),
+        maximized,
+        framed: has(WS_CAPTION.0) || has(WS_THICKFRAME.0),
+    })
 }
 
 fn monitor_rect(monitor: HMONITOR) -> Option<Rect> {
@@ -319,11 +353,12 @@ unsafe extern "system" fn subclass_proc(
             let front = unsafe { GetForegroundWindow() };
             // The report can come while another window is briefly in
             // front, such as the island giving the keyboard back to the
-            // desktop. Only a window that covers its monitor counts.
+            // desktop, and the shell can take a maximized window for a
+            // fullscreen one. Only a window that is fullscreen counts.
             let opened = lparam.0 != 0;
             (watch.on_event)(FullscreenEvent::Reported {
                 report: FullscreenReport {
-                    fullscreen: opened && covers_its_monitor(front),
+                    fullscreen: opened && is_fullscreen(front),
                     foreground: foreground(hwnd, front),
                 },
                 opened,

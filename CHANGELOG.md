@@ -6,6 +6,15 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A maximized window is no longer taken for a fullscreen app while the
+  Windows taskbar hides itself, which could keep the island away until
+  that app closed (#179).
+- The island no longer misses that a window came to the front, which
+  happened now and then as an app opened and left the island out or
+  tucked away at the wrong time.
+
 ## [0.6.1] - 2026-12-21
 
 ![Islet patch update](docs/releases/patch.webp)

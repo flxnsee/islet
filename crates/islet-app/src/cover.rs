@@ -10,7 +10,7 @@
 use std::sync::{Mutex, PoisonError};
 
 use islet_core::layout::Rect;
-use islet_windows::cover::CoverWatcher;
+use islet_windows::cover::{CoverEvent, CoverWatcher};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, State};
 
@@ -78,8 +78,9 @@ pub fn set_docked(app: &AppHandle, docked: bool) {
 /// island simply stays out.
 pub fn start(app: &AppHandle, zone: Rect) {
     let handle = app.clone();
-    let watcher = CoverWatcher::start(move |covered| {
-        report(&handle, |state| state.covered = covered);
+    let watcher = CoverWatcher::start(move |event| match event {
+        CoverEvent::Covered(covered) => report(&handle, |state| state.covered = covered),
+        CoverEvent::Maximized => crate::fullscreen::maximized_in_front(&handle),
     });
     match watcher {
         Ok(watcher) => {

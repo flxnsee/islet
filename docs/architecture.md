@@ -244,7 +244,12 @@ the remaining playback time.
    the display changes.
 2. Each report says whether a fullscreen app opened or closed, plus what
    is in front at that moment: the desktop or taskbar, a window on another
-   monitor, or an app on the island's monitor.
+   monitor, or an app on the island's monitor. Islet checks the report
+   against that window: it must cover its monitor and not be an ordinary
+   maximized window. While the taskbar hides itself, a maximized window
+   covers the whole monitor too, so size alone does not tell. Browsers
+   after F11 and many borderless games stay maximized, but drop their
+   title bar and resize border.
 3. `islet-core`'s `FullscreenTracker` hides the island only for an app on
    its own monitor, since the shell sometimes reports the desktop as
    fullscreen, and reports only changes. If the shell says an app opened
@@ -267,7 +272,10 @@ the remaining playback time.
    front covers its monitor. The shell never reports an app closing to an
    appbar registered after that app opened, so an island that starts hidden
    checks again once a second until the app leaves or the shell sends its
-   first report.
+   first report. An ordinary maximized window coming to the front also
+   shows the island again, since then no fullscreen app is there. The
+   cover watcher (see "How the island gets out of the way") tells of it,
+   so a wrong report cannot keep the island away.
 6. Explorer keeps the list of appbars, so a restart of Explorer loses it.
    It broadcasts `TaskbarCreated` when it is back, and the window registers
    again and looks at what is in front, as at startup. Other programs send
@@ -496,7 +504,9 @@ taskbar does.
    (`DWMWA_EXTENDED_FRAME_BOUNDS`) and asks `cover::is_covered`: only an
    app on the island's monitor whose frame reaches into the zone counts.
    The desktop, the taskbar, windows on other monitors and Islet's own
-   launcher never do. Only changes are reported.
+   launcher never do. Only changes are reported. Windows can announce a
+   newly opened window a moment before it is in front, so if the two
+   differ, the watcher looks once more 50 ms later.
 4. `islet-app` sends each change as `island-covered`. The UI's `Tuck`
    slides the line out until only 3 pixels show at the chosen edge,
    unless the pointer is on the island or a dropdown or popup is open.
