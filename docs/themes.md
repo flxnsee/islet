@@ -179,6 +179,11 @@ custom properties at the top of
 }
 ```
 
+`--accent` colours what is on or in front, and `--glide` is the highlight
+behind the app in front. When the user picks an **Accent colour** in the
+settings, theirs replaces both, so leave anything that should always keep
+its colour out of them.
+
 While a theme is on, the page's root element names it in `data-theme`, so
 `[data-theme="winter"]` matches.
 

@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { Accent } from "./accent";
 
 /** Vertical placement and horizontal alignment of the island. */
 export type Edge = "top" | "bottom";
@@ -45,6 +46,8 @@ export interface Settings {
   theme: ThemeSettings;
   look: {
     mode: ColorMode;
+    /** One that is not the theme's goes over any theme. */
+    accent: Accent;
     /** Whether a theme's snow, petals or confetti fall in the line. */
     particles: boolean;
   };
@@ -84,6 +87,7 @@ export type SettingsChange =
   | { type: "checkUpdates"; on: boolean }
   | { type: "lyrics"; on: boolean }
   | { type: "colorMode"; mode: ColorMode }
+  | { type: "accent"; accent: Accent }
   | { type: "particles"; on: boolean }
   | { type: "clockHours"; hours: ClockHours }
   | { type: "clockDate"; on: boolean }
@@ -100,7 +104,7 @@ export interface SettingsPayload {
 export const DEFAULT_SETTINGS: Settings = {
   taskbar: { takeOver: true, hideCompletely: false },
   theme: { id: null, auto: true },
-  look: { mode: "system", particles: true },
+  look: { mode: "system", accent: "theme", particles: true },
   island: { edge: "top", place: "center", dock: false, slideAway: true, hideInFullscreen: true },
   show: {
     media: true,
@@ -150,6 +154,8 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, lyrics: { find: change.on } };
     case "colorMode":
       return { ...settings, look: { ...settings.look, mode: change.mode } };
+    case "accent":
+      return { ...settings, look: { ...settings.look, accent: change.accent } };
     case "particles":
       return { ...settings, look: { ...settings.look, particles: change.on } };
     case "clockHours":

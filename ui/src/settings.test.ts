@@ -31,6 +31,7 @@ describe("applyChange", () => {
       { type: "checkUpdates", on: false },
       { type: "lyrics", on: true },
       { type: "colorMode", mode: "dark" },
+      { type: "accent", accent: "#3f7fd6" },
       { type: "particles", on: false },
       { type: "clockHours", hours: "twentyFour" },
       { type: "clockDate", on: true },
@@ -41,7 +42,7 @@ describe("applyChange", () => {
     expect(changed).toEqual({
       taskbar: { takeOver: false, hideCompletely: true },
       theme: { id: "winter", auto: false },
-      look: { mode: "dark", particles: false },
+      look: { mode: "dark", accent: "#3f7fd6", particles: false },
       island: { edge: "bottom", place: "right", dock: true, slideAway: false, hideInFullscreen: false },
       show: DEFAULT_SETTINGS.show,
       clock: { hours: "twentyFour", date: true },

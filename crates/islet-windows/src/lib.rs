@@ -6,6 +6,8 @@
 //! processes.
 
 #[cfg(windows)]
+pub mod accent;
+#[cfg(windows)]
 pub mod apps;
 #[cfg(windows)]
 pub mod apps_watch;
