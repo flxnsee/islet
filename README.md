@@ -78,7 +78,8 @@ for fullscreen apps and games.
 
 Winter brings snow and fairy lights, spring brings petals, autumn brings falling
 leaves, and Halloween brings bats. Islet changes by date, or wears the one you
-pick all year.
+pick all year. For no season at all, there is Plain: greys, thin lines and no
+decoration.
 
 <img src="docs/screenshots/seasons.webp" width="100%" alt="Screen recording of the island in each theme: Winter with snow and fairy lights, Spring with a vine and daisies, Autumn with falling leaves, and Halloween with bats and a glowing pumpkin.">
 

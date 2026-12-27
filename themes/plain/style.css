@@ -1,0 +1,68 @@
+/*
+ * Plain: greys instead of pastels, thin lines instead of notches, and
+ * nothing drawn on top. Colour is left for what needs a look: an app that
+ * asks for attention, a low battery, and a click that cannot be undone.
+ */
+
+:root {
+  --surface: #fafafa;
+  --surface-2: #eeeeee;
+  --glide: #dedede;
+  --ink: #262626;
+  --ink-2: #6a6a6a;
+  --ink-3: #b4b4b4;
+  --accent: #4a4a4a;
+  --on-accent: #ffffff;
+  --attention: #d4576f;
+  --shade: rgb(0 0 0 / 14%);
+  --line-shadow: drop-shadow(0 1px 1px rgb(0 0 0 / 10%)) drop-shadow(0 2px 4px rgb(0 0 0 / 12%));
+  --drop-shadow: 0 1px 2px rgb(0 0 0 / 8%), 0 6px 14px -4px rgb(0 0 0 / 18%);
+  /* The script writes a song's colour on the element itself. */
+  --song-p: #e2e2e2 !important;
+  --song-pi: #3d3d3d !important;
+}
+
+[data-tint],
+.media.tinted { --p: #e2e2e2 !important; --pi: #3d3d3d !important; }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #242424;
+    --surface-2: #333333;
+    --glide: #474747;
+    --ink: #f0f0f0;
+    --ink-2: #a8a8a8;
+    --ink-3: #6c6c6c;
+    --accent: #d2d2d2;
+    --on-accent: var(--surface);
+    --shade: rgb(0 0 0 / 38%);
+    --line-shadow: drop-shadow(0 1px 1px rgb(0 0 0 / 30%)) drop-shadow(0 2px 4px rgb(0 0 0 / 30%));
+    --drop-shadow: 0 1px 2px rgb(0 0 0 / 25%), 0 8px 20px -6px rgb(0 0 0 / 45%);
+  }
+}
+
+/* The second click of End task and the power buttons. */
+.is-sure[data-tint] { --p: #f3d2d2 !important; --pi: #9c2b2b !important; }
+
+/* A grey capsule is too close to a tile that is off. */
+.toggle.is-on { background: var(--accent); color: var(--on-accent); }
+
+.cover,
+.lyr-art { background: color-mix(in oklab, currentColor 20%, transparent); }
+.app-art.is-letter { background: #d9d9d9; color: #333333; }
+.synced .lyr-line.now { text-shadow: none; }
+
+/* The bites in the line are a mask the script keeps up to date. */
+.line { mask-image: none !important; }
+.sep::before {
+  width: 1px;
+  height: 18px;
+  background: color-mix(in oklab, currentColor 60%, transparent);
+}
+
+/* The settings window is the same ticket, turned on its side. */
+.sheet { mask: none; }
+.tear::before {
+  width: 1px;
+  background: color-mix(in oklab, currentColor 60%, transparent);
+}

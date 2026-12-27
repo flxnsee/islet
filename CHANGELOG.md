@@ -14,6 +14,9 @@ project uses [Semantic Versioning](https://semver.org/).
 - Pick the **Accent colour** under **Look** in Settings: the theme's, the
   one Windows uses, or one of your own. Yours goes over every theme, a
   little darker or lighter where it would be hard to read (#181).
+- **Plain**, a theme in neutral greys with thin lines instead of notches,
+  and no decoration or particles. Pick it under **Look** in Settings; it
+  goes well with an accent colour of your own (#181).
 
 ### Fixed
 
