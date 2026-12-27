@@ -110,6 +110,7 @@ export type SettingsChange =
   | { type: "clockDate"; on: boolean }
   | { type: "popupStay"; stay: PopupStay }
   | { type: "focus"; part: FocusPart; minutes: number }
+  | { type: "resetLook" }
   | { type: "reset" };
 
 export interface SettingsPayload {
@@ -199,6 +200,8 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, popups: { stay: change.stay } };
     case "focus":
       return { ...settings, focus: { ...settings.focus, [change.part]: change.minutes } };
+    case "resetLook":
+      return { ...settings, look: DEFAULT_SETTINGS.look, theme: DEFAULT_SETTINGS.theme };
     case "reset":
       return DEFAULT_SETTINGS;
   }

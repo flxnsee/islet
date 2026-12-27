@@ -624,34 +624,50 @@ updateButton.addEventListener("click", () => {
 
 /* ---------- Start over ---------- */
 
-const reset = byId("reset");
-const resetNo = byId("reset-no");
-const resetYes = byId("reset-yes");
-const RESET_HINT = "Your pinned apps, your themes and starting with Windows stay";
-
-/** Asks first, since there is no way back. */
-function askReset(asking: boolean, hint = RESET_HINT): void {
-  reset.hidden = asking;
-  resetNo.hidden = !asking;
-  resetYes.hidden = !asking;
-  byId("reset-title").textContent = asking ? "Put every setting back to how it came?" : "Reset all settings";
-  byId("reset-hint").textContent = hint;
+/** Wires up a row that makes `change`, but asks first, since there is no way back. */
+function resetRow(
+  id: string,
+  next: SettingsChange,
+  { title, question, hint, done }: Record<"title" | "question" | "hint" | "done", string>,
+): void {
+  const reset = byId(id);
+  const no = byId(`${id}-no`);
+  const yes = byId(`${id}-yes`);
+  const ask = (asking: boolean, text = hint): void => {
+    reset.hidden = asking;
+    no.hidden = !asking;
+    yes.hidden = !asking;
+    byId(`${id}-title`).textContent = asking ? question : title;
+    byId(`${id}-hint`).textContent = text;
+  };
+  reset.addEventListener("click", () => {
+    ask(true);
+    no.focus();
+  });
+  no.addEventListener("click", () => {
+    ask(false);
+    reset.focus();
+  });
+  yes.addEventListener("click", () => {
+    change(next);
+    ask(false, done);
+    reset.focus();
+  });
+  ask(false);
 }
 
-reset.addEventListener("click", () => {
-  askReset(true);
-  resetNo.focus();
+resetRow("reset-look", { type: "resetLook" }, {
+  title: "Reset the look",
+  question: "Put the look back to how it came?",
+  hint: "Everything on this page. Themes you added stay",
+  done: "Done. The look is back to how it came",
 });
-resetNo.addEventListener("click", () => {
-  askReset(false);
-  reset.focus();
+resetRow("reset", { type: "reset" }, {
+  title: "Reset all settings",
+  question: "Put every setting back to how it came?",
+  hint: "Your pinned apps, your themes and starting with Windows stay",
+  done: "Done. Everything is back to how it came",
 });
-resetYes.addEventListener("click", () => {
-  change({ type: "reset" });
-  askReset(false, "Done. Everything is back to how it came");
-  reset.focus();
-});
-askReset(false);
 
 /* ---------- The window ---------- */
 

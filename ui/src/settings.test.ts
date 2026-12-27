@@ -64,6 +64,11 @@ describe("applyChange", () => {
       updates: { check: false },
       lyrics: { find: true },
     });
+    expect(applyChange(changed, { type: "resetLook" })).toEqual({
+      ...changed,
+      look: DEFAULT_SETTINGS.look,
+      theme: DEFAULT_SETTINGS.theme,
+    });
     expect(applyChange(changed, { type: "reset" })).toEqual(DEFAULT_SETTINGS);
   });
 });

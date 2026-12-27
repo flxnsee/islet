@@ -25,6 +25,9 @@ project uses [Semantic Versioning](https://semver.org/).
   its icons, text and menus (#181).
 - Choose **Corners** under **Look** in Settings: round, soft or square, for
   the line, its menus and what lights up in them (#181).
+- **Reset the look** at the end of **Look** in Settings puts the colours,
+  size, corners and theme back to how they came, and leaves every other
+  setting alone (#181).
 
 ### Fixed
 

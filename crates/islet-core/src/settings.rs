@@ -416,6 +416,8 @@ pub enum SettingsChange {
     CheckUpdates { on: bool },
     /// Whether Islet looks up song lyrics.
     Lyrics { on: bool },
+    /// The look and the theme back to how Islet came.
+    ResetLook,
     /// Every setting back to how Islet came.
     Reset,
 }
@@ -454,6 +456,10 @@ impl Settings {
                     FocusPart::LongBreak => &mut self.focus.long_break,
                 };
                 *length = minutes.clamp(1, MAX_FOCUS_MINUTES);
+            }
+            SettingsChange::ResetLook => {
+                self.look = LookSettings::default();
+                self.theme = ThemeSettings::default();
             }
             SettingsChange::Reset => *self = Self::default(),
             SettingsChange::Show { item, on } => {
@@ -824,8 +830,16 @@ mod tests {
                 long_break: 30,
             }
         );
-        settings.apply(change(r#"{ "type": "theme", "id": null, "auto": true }"#));
-        assert_eq!(settings.theme, ThemeSettings::default());
+        let before = settings.clone();
+        settings.apply(change(r#"{ "type": "resetLook" }"#));
+        assert_eq!(
+            settings,
+            Settings {
+                look: LookSettings::default(),
+                theme: ThemeSettings::default(),
+                ..before
+            }
+        );
         settings.apply(change(r#"{ "type": "reset" }"#));
         assert_eq!(settings, Settings::default());
     }
