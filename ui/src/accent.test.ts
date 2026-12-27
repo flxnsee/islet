@@ -1,7 +1,8 @@
 // @ts-expect-error Vitest runs in Node; the application only includes browser types.
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { accentStyles, contrast, onDark, onLight } from "./accent";
+import { accentStyles, onDark, onLight } from "./accent";
+import { contrast } from "./color";
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8");
 const THEMES: string[] = readdirSync(new URL("../../themes", import.meta.url));

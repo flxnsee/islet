@@ -66,6 +66,35 @@ pub enum Place {
     Right,
 }
 
+/// How big the island and everything in it is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum IslandSize {
+    Small,
+    #[default]
+    Normal,
+    Large,
+}
+
+impl IslandSize {
+    /// How much the page is zoomed. `SIZE_ZOOM` in `hitArea.ts` has the
+    /// same numbers.
+    #[must_use]
+    pub fn zoom(self) -> f64 {
+        match self {
+            Self::Small => 0.85,
+            Self::Normal => 1.0,
+            Self::Large => 1.2,
+        }
+    }
+}
+
+/// `width` in logical pixels, or as much of it as fits on `monitor`.
+#[must_use]
+pub fn fit_width(width: f64, monitor: Rect, scale_factor: f64) -> f64 {
+    width.min(f64::from(monitor.size.width) / scale_factor)
+}
+
 /// Returns the physical-pixel frame for a window of `logical` size at
 /// `place` along the selected edge, inset by `margin` logical pixels.
 ///
@@ -296,6 +325,26 @@ mod tests {
             assert_eq!(f64::from(frame.size.width), ISLAND.width * scale);
             assert_eq!(f64::from(frame.size.height), ISLAND.height * scale);
         }
+    }
+
+    #[test]
+    fn a_size_scales_the_whole_frame() {
+        let monitor = rect(0, 0, 1920, 1080);
+        for (size, wanted) in [
+            (IslandSize::Small, rect(790, 7, 340, 136)),
+            (IslandSize::Normal, rect(760, 8, 400, 160)),
+            (IslandSize::Large, rect(720, 10, 480, 192)),
+        ] {
+            let frame = island_frame(monitor, size.zoom(), ISLAND, Place::Center, Edge::Top, 8.0);
+            assert_eq!(frame, wanted, "{size:?}");
+        }
+    }
+
+    #[test]
+    fn a_window_is_no_wider_than_its_monitor() {
+        let monitor = rect(0, 0, 1920, 1080);
+        assert_eq!(fit_width(1200.0, monitor, 1.5), 1200.0);
+        assert_eq!(fit_width(1200.0, monitor, 2.0), 960.0);
     }
 
     #[test]

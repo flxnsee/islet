@@ -183,7 +183,13 @@ custom properties at the top of
 `--accent` colours what is on or in front, and `--glide` is the highlight
 behind the app in front. When the user picks an **Accent colour** in the
 settings, theirs replaces both, so leave anything that should always keep
-its colour out of them.
+its colour out of them. In the same way, a **Background** of the user's own
+replaces `--surface`, `--surface-2`, `--ink`, `--ink-2`, `--ink-3` and
+`--glide`, and brings the light or dark mode that goes with it.
+
+**Corners** in the settings sets `--round`, from 1 for round corners down to
+0.2. Multiply a radius of your own by it, as in
+`border-radius: calc(12px * var(--round, 1))`, and it follows along.
 
 While a theme is on, the page's root element names it in `data-theme`, so
 `[data-theme="winter"]` matches.

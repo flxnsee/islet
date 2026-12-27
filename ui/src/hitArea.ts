@@ -1,4 +1,19 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import type { IslandSize } from "./settings";
+
+/** How much Rust zooms the page for each size, as in `layout.rs`. */
+export const SIZE_ZOOM: Record<IslandSize, number> = { small: 0.85, normal: 1, large: 1.2 };
+
+/** The window's full height in `tauri.conf.json`. */
+const FULL_HEIGHT = 640;
+
+/**
+ * How tall the page is with a panel open, on a screen with `available`
+ * pixels. Zooming the page leaves the screen's own pixels as they are.
+ */
+export function panelRoom(available: number, zoom: number): number {
+  return Math.min(FULL_HEIGHT, Math.floor((available || FULL_HEIGHT) / zoom));
+}
 
 /** A rounded rectangle in CSS pixels relative to the viewport. */
 export interface HitShape {
@@ -64,18 +79,20 @@ export function withMargin(
  *
  * The returned function schedules an update; bursts of calls cost at most
  * one measurement per frame, and nothing is sent unless the shapes changed.
+ *
+ * @param zoom how much the page is zoomed.
  */
-export function trackHitArea(measure: () => HitShape[]): () => void {
+export function trackHitArea(measure: () => HitShape[], zoom: () => number): () => void {
   if (!isTauri()) {
     return () => {};
   }
 
   // Measure a panel against the full height in tauri.conf.json even
   // before its first hit area expands the compact native window.
-  // A high DPI display can be shorter than 640 CSS pixels. Keep the
+  // A high DPI display can be shorter than that, more so with a large island. Keep the
   // top of an upward-opening launcher (including search) reachable.
   const fitPanels = (): void => {
-    const height = Math.min(640, window.screen.availHeight || 640);
+    const height = panelRoom(window.screen.availHeight, zoom());
     document.documentElement.style.setProperty("--island-height", `${height}px`);
   };
   fitPanels();
@@ -85,6 +102,7 @@ export function trackHitArea(measure: () => HitShape[]): () => void {
 
   const report = (): void => {
     frame = 0;
+    fitPanels();
     const areas = measure();
     const key = JSON.stringify(areas);
     if (key === last) {
@@ -103,10 +121,7 @@ export function trackHitArea(measure: () => HitShape[]): () => void {
     }
   };
 
-  window.addEventListener("resize", () => {
-    fitPanels();
-    schedule();
-  });
+  window.addEventListener("resize", schedule);
   schedule();
   return schedule;
 }

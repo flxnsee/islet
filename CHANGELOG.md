@@ -17,6 +17,17 @@ project uses [Semantic Versioning](https://semver.org/).
 - **Plain**, a theme in neutral greys with thin lines instead of notches,
   and no decoration or particles. Pick it under **Look** in Settings; it
   goes well with an accent colour of your own (#181).
+- Pick the **Background** under **Look** in Settings, from a few colours or
+  any other. It goes over every theme, text on it is made to fit, and it
+  decides between light and dark. **See-through** lets what is behind the
+  line show, as far as its text stays readable (#181).
+- Make the island **Small** or **Large** under **Look** in Settings, with
+  its icons, text and menus (#181).
+- Choose **Corners** under **Look** in Settings: round, soft or square, for
+  the line, its menus and what lights up in them (#181).
+- **Reset the look** at the end of **Look** in Settings puts the colours,
+  size, corners and theme back to how they came, and leaves every other
+  setting alone (#181).
 
 ### Fixed
 

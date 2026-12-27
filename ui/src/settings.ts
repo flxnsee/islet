@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Accent } from "./accent";
+import type { Background, SeeThrough } from "./background";
 
 /** Vertical placement and horizontal alignment of the island. */
 export type Edge = "top" | "bottom";
@@ -8,6 +9,12 @@ export type Place = "left" | "center" | "right";
 
 /** Light, dark, or whichever Windows uses for apps. */
 export type ColorMode = "system" | "light" | "dark";
+
+/** How big the island and everything in it is. */
+export type IslandSize = "small" | "normal" | "large";
+
+/** How round the island's corners are. */
+export type Corners = "round" | "soft" | "square";
 
 /** How the clock writes the hour; `system` goes by the user's language. */
 export type ClockHours = "system" | "twelve" | "twentyFour";
@@ -48,6 +55,12 @@ export interface Settings {
     mode: ColorMode;
     /** One that is not the theme's goes over any theme. */
     accent: Accent;
+    /** One that is not the theme's goes over any theme, and decides between light and dark. */
+    background: Background;
+    /** How much of what is behind the line shows through it. */
+    seeThrough: SeeThrough;
+    size: IslandSize;
+    corners: Corners;
     /** Whether a theme's snow, petals or confetti fall in the line. */
     particles: boolean;
   };
@@ -88,11 +101,16 @@ export type SettingsChange =
   | { type: "lyrics"; on: boolean }
   | { type: "colorMode"; mode: ColorMode }
   | { type: "accent"; accent: Accent }
+  | { type: "background"; background: Background }
+  | { type: "seeThrough"; amount: SeeThrough }
+  | { type: "size"; size: IslandSize }
+  | { type: "corners"; corners: Corners }
   | { type: "particles"; on: boolean }
   | { type: "clockHours"; hours: ClockHours }
   | { type: "clockDate"; on: boolean }
   | { type: "popupStay"; stay: PopupStay }
   | { type: "focus"; part: FocusPart; minutes: number }
+  | { type: "resetLook" }
   | { type: "reset" };
 
 export interface SettingsPayload {
@@ -104,7 +122,15 @@ export interface SettingsPayload {
 export const DEFAULT_SETTINGS: Settings = {
   taskbar: { takeOver: true, hideCompletely: false },
   theme: { id: null, auto: true },
-  look: { mode: "system", accent: "theme", particles: true },
+  look: {
+    mode: "system",
+    accent: "theme",
+    background: "theme",
+    seeThrough: "none",
+    size: "normal",
+    corners: "round",
+    particles: true,
+  },
   island: { edge: "top", place: "center", dock: false, slideAway: true, hideInFullscreen: true },
   show: {
     media: true,
@@ -156,6 +182,14 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, look: { ...settings.look, mode: change.mode } };
     case "accent":
       return { ...settings, look: { ...settings.look, accent: change.accent } };
+    case "background":
+      return { ...settings, look: { ...settings.look, background: change.background } };
+    case "seeThrough":
+      return { ...settings, look: { ...settings.look, seeThrough: change.amount } };
+    case "size":
+      return { ...settings, look: { ...settings.look, size: change.size } };
+    case "corners":
+      return { ...settings, look: { ...settings.look, corners: change.corners } };
     case "particles":
       return { ...settings, look: { ...settings.look, particles: change.on } };
     case "clockHours":
@@ -166,6 +200,8 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, popups: { stay: change.stay } };
     case "focus":
       return { ...settings, focus: { ...settings.focus, [change.part]: change.minutes } };
+    case "resetLook":
+      return { ...settings, look: DEFAULT_SETTINGS.look, theme: DEFAULT_SETTINGS.theme };
     case "reset":
       return DEFAULT_SETTINGS;
   }

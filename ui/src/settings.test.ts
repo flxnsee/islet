@@ -32,6 +32,10 @@ describe("applyChange", () => {
       { type: "lyrics", on: true },
       { type: "colorMode", mode: "dark" },
       { type: "accent", accent: "#3f7fd6" },
+      { type: "background", background: "#20242c" },
+      { type: "seeThrough", amount: "more" },
+      { type: "size", size: "large" },
+      { type: "corners", corners: "square" },
       { type: "particles", on: false },
       { type: "clockHours", hours: "twentyFour" },
       { type: "clockDate", on: true },
@@ -42,7 +46,15 @@ describe("applyChange", () => {
     expect(changed).toEqual({
       taskbar: { takeOver: false, hideCompletely: true },
       theme: { id: "winter", auto: false },
-      look: { mode: "dark", accent: "#3f7fd6", particles: false },
+      look: {
+        mode: "dark",
+        accent: "#3f7fd6",
+        background: "#20242c",
+        seeThrough: "more",
+        size: "large",
+        corners: "square",
+        particles: false,
+      },
       island: { edge: "bottom", place: "right", dock: true, slideAway: false, hideInFullscreen: false },
       show: DEFAULT_SETTINGS.show,
       clock: { hours: "twentyFour", date: true },
@@ -51,6 +63,11 @@ describe("applyChange", () => {
       launcher: { shortcut: false },
       updates: { check: false },
       lyrics: { find: true },
+    });
+    expect(applyChange(changed, { type: "resetLook" })).toEqual({
+      ...changed,
+      look: DEFAULT_SETTINGS.look,
+      theme: DEFAULT_SETTINGS.theme,
     });
     expect(applyChange(changed, { type: "reset" })).toEqual(DEFAULT_SETTINGS);
   });

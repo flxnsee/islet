@@ -10,7 +10,7 @@ import {
   sendAppsCommand,
   watchApps,
 } from "./apps";
-import { AccentView, watchAccent } from "./accent";
+import { watchAccent } from "./accent";
 import { installAppScroll } from "./appScroll";
 import { AppsView } from "./appsView";
 import {
@@ -22,7 +22,7 @@ import {
 import { BatteryView } from "./batteryView";
 import { ClockView } from "./clock";
 import { Dropdown } from "./dropdown";
-import { type HitShape, atBottom, edgeShape, layoutRect, trackHitArea, withMargin } from "./hitArea";
+import { type HitShape, atBottom, edgeShape, layoutRect, SIZE_ZOOM, trackHitArea, withMargin } from "./hitArea";
 import { quitIsland } from "./island";
 import {
   type InstalledApp,
@@ -44,6 +44,7 @@ import {
 } from "./lyrics";
 import { LYRICS_PANEL, LyricsPanel, type LyricsPanelState } from "./lyricsPanel";
 import { LyricsView } from "./lyricsView";
+import { LookView, ROUNDNESS } from "./look";
 import {
   type MediaCommand,
   type MediaSession,
@@ -121,7 +122,9 @@ const LINE_MARGIN = { x: 4, top: 3, bottom: 6 };
 /** Room for a dropdown's shadow. */
 const DROP_MARGIN = { x: 6, top: 3, bottom: 10 };
 
+/** The radii in style.css, before the settings make them less round. */
 const LINE_RADIUS = 22;
+const POPUP_RADIUS = 16;
 const DROP_RADIUS = 16;
 const TIP_RADIUS = 8;
 
@@ -162,7 +165,7 @@ if (
 ) {
   installEasings();
   const theme = new ThemeView();
-  const accent = new AccentView();
+  const look = new LookView();
   const particles =
     particleCanvas instanceof HTMLCanvasElement ? new ParticleView(particleCanvas) : null;
   let settings = DEFAULT_SETTINGS;
@@ -171,6 +174,7 @@ if (
   };
   const wear = (chosen: ThemePayload | null): void => {
     theme.apply(chosen);
+    look.refresh();
     showParticles();
   };
   // Wake particles on movement so a resting pointer lets the line go idle.
@@ -187,9 +191,10 @@ if (
   // Only what is drawn catches the mouse: the line and the lyrics beside
   // it, an open dropdown and the tooltip, each with room for its shadow.
   // The window draws nothing else, so whatever is left out is not seen.
+  const rounded = (radius: number): number => radius * ROUNDNESS[settings.look.corners];
   const lineShape = (el: HTMLElement): HitShape => {
     const bottom = atBottom();
-    const shape = edgeShape(withMargin(layoutRect(el), LINE_RADIUS, LINE_MARGIN), bottom, innerHeight);
+    const shape = edgeShape(withMargin(layoutRect(el), rounded(LINE_RADIUS), LINE_MARGIN), bottom, innerHeight);
     if (!tuck.covered) {
       // Keep the region over the moving line until it reaches home.
       const lift = (host.offsetTop - host.getBoundingClientRect().top) * (bottom ? -1 : 1);
@@ -233,19 +238,19 @@ if (
     }
     if (popupSlot.parentElement === host && popupSlot.offsetWidth > 0) {
       const box = popupSlot.getBoundingClientRect();
-      list.push(edgeShape(withMargin(box, 16, LINE_MARGIN), true, innerHeight));
+      list.push(edgeShape(withMargin(box, rounded(POPUP_RADIUS), LINE_MARGIN), true, innerHeight));
     }
     const open = dropdown.element;
     if (open !== null) {
-      list.push(edgeShape(withMargin(layoutRect(open), DROP_RADIUS, DROP_MARGIN), atBottom(), innerHeight));
+      list.push(edgeShape(withMargin(layoutRect(open), rounded(DROP_RADIUS), DROP_MARGIN), atBottom(), innerHeight));
     }
     const tipBox = tooltip.bounds;
     if (tipBox !== null) {
-      list.push(edgeShape({ ...tipBox, radius: TIP_RADIUS }, atBottom(), innerHeight));
+      list.push(edgeShape({ ...tipBox, radius: rounded(TIP_RADIUS) }, atBottom(), innerHeight));
     }
     return list;
   };
-  const refreshHitArea = trackHitArea(shapes);
+  const refreshHitArea = trackHitArea(shapes, () => SIZE_ZOOM[settings.look.size]);
   // Live window thumbnails sit on the frames of the open previews.
   const refreshPreviews = trackPreviews(() => apps.previewRequests());
   const dropdown = new Dropdown(drop, line, () => {
@@ -634,7 +639,7 @@ if (
     const particlesChanged = next.look.particles !== settings.look.particles;
     const clockChanged = JSON.stringify(next.clock) !== JSON.stringify(settings.clock);
     settings = next;
-    accent.set(next.look.accent);
+    look.set(next.look);
     if (particlesChanged) {
       showParticles();
     }
@@ -682,7 +687,7 @@ if (
     console.error("failed to watch the settings", err);
   });
 
-  watchAccent((payload) => accent.receive(payload)).catch((err: unknown) => {
+  watchAccent((payload) => look.receive(payload)).catch((err: unknown) => {
     console.error("failed to watch the accent colour", err);
   });
 
@@ -789,9 +794,11 @@ if (
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
     document.body.classList.add("is-demo");
     let release = 0;
-    // E switches edges. T pretends a window went under the island, or left it, P that a
-    // notification came, U that Islet was just updated, and O that a new
-    // version is out (Shift+O for a portable copy).
+    // E switches edges, B goes through backgrounds, G through how much shows
+    // through the line and R through corners. T pretends a window went under
+    // the island, or left it, P that a notification came, U that Islet was
+    // just updated, and O that a new version is out (Shift+O for a portable
+    // copy).
     window.addEventListener("keydown", (event) => {
       if (event.target instanceof HTMLInputElement) {
         return;
@@ -799,6 +806,20 @@ if (
       if (event.key === "e") {
         const edge = settings.island.edge === "bottom" ? "top" : "bottom";
         applySettings({ ...settings, island: { ...settings.island, edge } });
+      }
+      if (event.key === "b") {
+        const backgrounds = ["theme", "#f5ecdc", "#3f7fd6", "#777777", "#33233f", "#101113"] as const;
+        const at = backgrounds.findIndex((background) => background === settings.look.background);
+        const background = backgrounds[(at + 1) % backgrounds.length] ?? "theme";
+        applySettings({ ...settings, look: { ...settings.look, background } });
+      }
+      if (event.key === "g") {
+        const seeThrough = ({ none: "some", some: "more", more: "none" } as const)[settings.look.seeThrough];
+        applySettings({ ...settings, look: { ...settings.look, seeThrough } });
+      }
+      if (event.key === "r") {
+        const corners = ({ round: "soft", soft: "square", square: "round" } as const)[settings.look.corners];
+        applySettings({ ...settings, look: { ...settings.look, corners } });
       }
       if (event.key === "t") {
         tuck.setCovered(!tuck.covered);

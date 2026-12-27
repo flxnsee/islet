@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context as _, anyhow};
 use islet_core::fullscreen::Visibility;
-use islet_core::layout::{self, Edge, LogicalSize, Point, Rect, Size};
+use islet_core::layout::{self, Edge, IslandSize, LogicalSize, Point, Rect, Size};
 use islet_windows::display::DisplayChange;
 use islet_windows::region::OwnWindow;
 use tauri::utils::config::WindowConfig;
@@ -40,6 +40,7 @@ static SHOWN_BY_TAURI: AtomicBool = AtomicBool::new(false);
 pub fn show_island(app: &AppHandle) -> anyhow::Result<()> {
     let window = make_island(app)?;
 
+    zoom(&window)?;
     place(&window)?;
     crate::hit_area::clear(&window)?;
     crate::cover::start(app, zone(&window)?);
@@ -156,6 +157,41 @@ pub fn schedule_place(app: &AppHandle) {
     }
 }
 
+/// Gives the island the size in the settings, from the event loop.
+pub fn schedule_resize(app: &AppHandle) {
+    let handle = app.clone();
+    let queued = app.run_on_main_thread(move || {
+        if let Err(err) = island_window(&handle).and_then(|window| zoom(&window)) {
+            tracing::warn!(error = format!("{err:#}"), "failed to resize the island");
+        }
+        settle(&handle);
+    });
+    if let Err(err) = queued {
+        tracing::warn!(error = %err, "failed to schedule island placement");
+    }
+}
+
+/// Zooms the page to the size in the settings. The window has to grow or
+/// shrink with it (see [`place`]).
+fn zoom(window: &WebviewWindow) -> anyhow::Result<()> {
+    window
+        .set_zoom(size(window).zoom())
+        .context("failed to zoom the island's page")
+}
+
+fn size(window: &WebviewWindow) -> IslandSize {
+    window.state::<Config>().settings().look.size
+}
+
+/// How many physical pixels one of the page's is: the monitor's scale and
+/// the island's size together.
+pub fn page_scale(window: &WebviewWindow) -> anyhow::Result<f64> {
+    let scale = window
+        .scale_factor()
+        .context("failed to read the window scale factor")?;
+    Ok(scale * size(window).zoom())
+}
+
 /// Like [`schedule_place`], but always once the message being handled is
 /// done, also from inside the window procedure. On the main thread, Tauri
 /// runs the work right away, which would re-enter the window procedure.
@@ -184,7 +220,8 @@ fn settle(app: &AppHandle) {
     }
 }
 
-/// Sizes the island for the primary monitor's scale and puts it at its
+/// Sizes the island for the primary monitor's scale and the size in the
+/// settings, and puts it at its
 /// place along the selected edge, in its strip if it docks, which this docks or
 /// gives back first. Does nothing if it is already there, so repeated
 /// display events cost nothing.
@@ -194,7 +231,8 @@ fn settle(app: &AppHandle) {
 /// this function. That second call settles on the same frame and stops.
 fn place(window: &WebviewWindow) -> anyhow::Result<()> {
     let monitor = target_monitor(window)?;
-    let scale = monitor.scale_factor();
+    // The window grows with what is in it, and so does its strip.
+    let scale = monitor.scale_factor() * size(window).zoom();
     let mut area = monitor_rect(&monitor);
     let island = window.state::<Config>().settings().island;
     let strip = crate::dock::follow(
@@ -220,9 +258,10 @@ fn place(window: &WebviewWindow) -> anyhow::Result<()> {
     logical.height = window
         .state::<crate::hit_area::LastHitArea>()
         .height(logical.height);
+    logical.width = layout::fit_width(logical.width, area, scale);
     let frame = layout::island_frame(area, scale, logical, island.place, island.edge, 0.0);
 
-    let size = window
+    let outer = window
         .outer_size()
         .context("failed to read the island window size")?;
     let position = window
@@ -234,8 +273,8 @@ fn place(window: &WebviewWindow) -> anyhow::Result<()> {
             y: position.y,
         },
         size: Size {
-            width: size.width,
-            height: size.height,
+            width: outer.width,
+            height: outer.height,
         },
     };
     if current == frame {
@@ -262,7 +301,7 @@ fn zone(window: &WebviewWindow) -> anyhow::Result<Rect> {
     let position = window
         .outer_position()
         .context("failed to read the island window position")?;
-    let size = window
+    let outer = window
         .outer_size()
         .context("failed to read the island window size")?;
     let frame = Rect {
@@ -271,14 +310,14 @@ fn zone(window: &WebviewWindow) -> anyhow::Result<Rect> {
             y: position.y,
         },
         size: Size {
-            width: size.width,
-            height: size.height,
+            width: outer.width,
+            height: outer.height,
         },
     };
     Ok(islet_core::cover::island_zone(
         frame,
         window.state::<Config>().settings().island.edge,
-        monitor.scale_factor(),
+        monitor.scale_factor() * size(window).zoom(),
         LINE_DEPTH,
     ))
 }

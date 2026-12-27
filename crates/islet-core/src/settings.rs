@@ -12,8 +12,9 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::accent::Accent;
+use crate::background::{Background, SeeThrough};
 use crate::file;
-use crate::layout::{Edge, Place};
+use crate::layout::{Edge, IslandSize, Place};
 use crate::timer::PomodoroConfig;
 
 /// Version of the settings file this build writes.
@@ -117,6 +118,16 @@ pub enum ColorMode {
     Dark,
 }
 
+/// How round the island's corners are.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Corners {
+    #[default]
+    Round,
+    Soft,
+    Square,
+}
+
 /// What goes over any theme.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -125,6 +136,14 @@ pub struct LookSettings {
     /// The color of what is on or in front. One that is not the theme's
     /// goes over any theme.
     pub accent: Accent,
+    /// The line's color. One that is not the theme's goes over any theme,
+    /// and decides between light and dark instead of `mode`.
+    pub background: Background,
+    /// How much of what is behind the line shows through it.
+    pub see_through: SeeThrough,
+    /// How big the island is.
+    pub size: IslandSize,
+    pub corners: Corners,
     /// Whether a theme's snow, petals or confetti fall in the line.
     pub particles: bool,
 }
@@ -134,6 +153,10 @@ impl Default for LookSettings {
         Self {
             mode: ColorMode::default(),
             accent: Accent::default(),
+            background: Background::default(),
+            see_through: SeeThrough::default(),
+            size: IslandSize::default(),
+            corners: Corners::default(),
             particles: true,
         }
     }
@@ -358,6 +381,14 @@ pub enum SettingsChange {
     ColorMode { mode: ColorMode },
     /// Where the accent color comes from.
     Accent { accent: Accent },
+    /// Where the background color comes from.
+    Background { background: Background },
+    /// How much shows through the line.
+    SeeThrough { amount: SeeThrough },
+    /// How big the island is.
+    Size { size: IslandSize },
+    /// How round its corners are.
+    Corners { corners: Corners },
     /// Whether a theme's particles fall in the line.
     Particles { on: bool },
     /// Where the island sits: the screen edge and the place along it at
@@ -385,6 +416,8 @@ pub enum SettingsChange {
     CheckUpdates { on: bool },
     /// Whether Islet looks up song lyrics.
     Lyrics { on: bool },
+    /// The look and the theme back to how Islet came.
+    ResetLook,
     /// Every setting back to how Islet came.
     Reset,
 }
@@ -408,6 +441,10 @@ impl Settings {
             SettingsChange::Lyrics { on } => self.lyrics.find = on,
             SettingsChange::ColorMode { mode } => self.look.mode = mode,
             SettingsChange::Accent { accent } => self.look.accent = accent,
+            SettingsChange::Background { background } => self.look.background = background,
+            SettingsChange::SeeThrough { amount } => self.look.see_through = amount,
+            SettingsChange::Size { size } => self.look.size = size,
+            SettingsChange::Corners { corners } => self.look.corners = corners,
             SettingsChange::Particles { on } => self.look.particles = on,
             SettingsChange::ClockHours { hours } => self.clock.hours = hours,
             SettingsChange::ClockDate { on } => self.clock.date = on,
@@ -419,6 +456,10 @@ impl Settings {
                     FocusPart::LongBreak => &mut self.focus.long_break,
                 };
                 *length = minutes.clamp(1, MAX_FOCUS_MINUTES);
+            }
+            SettingsChange::ResetLook => {
+                self.look = LookSettings::default();
+                self.theme = ThemeSettings::default();
             }
             SettingsChange::Reset => *self = Self::default(),
             SettingsChange::Show { item, on } => {
@@ -661,7 +702,15 @@ mod tests {
                 "version": 1,
                 "taskbar": { "takeOver": true, "hideCompletely": false },
                 "theme": { "id": null, "auto": true },
-                "look": { "mode": "system", "accent": "theme", "particles": true },
+                "look": {
+                    "mode": "system",
+                    "accent": "theme",
+                    "background": "theme",
+                    "seeThrough": "none",
+                    "size": "normal",
+                    "corners": "round",
+                    "particles": true
+                },
                 "island": {
                     "edge": "top",
                     "place": "center",
@@ -711,6 +760,10 @@ mod tests {
             r#"{ "type": "lyrics", "on": true }"#,
             r#"{ "type": "colorMode", "mode": "dark" }"#,
             r##"{ "type": "accent", "accent": "#3f7fd6" }"##,
+            r##"{ "type": "background", "background": "#20242c" }"##,
+            r#"{ "type": "seeThrough", "amount": "more" }"#,
+            r#"{ "type": "size", "size": "large" }"#,
+            r#"{ "type": "corners", "corners": "square" }"#,
             r#"{ "type": "particles", "on": false }"#,
             r#"{ "type": "clockHours", "hours": "twentyFour" }"#,
             r#"{ "type": "clockDate", "on": true }"#,
@@ -754,6 +807,10 @@ mod tests {
             LookSettings {
                 mode: ColorMode::Dark,
                 accent: Accent::Color("#3f7fd6".parse().expect("color")),
+                background: Background::Color("#20242c".parse().expect("color")),
+                see_through: SeeThrough::More,
+                size: IslandSize::Large,
+                corners: Corners::Square,
                 particles: false,
             }
         );
@@ -773,8 +830,16 @@ mod tests {
                 long_break: 30,
             }
         );
-        settings.apply(change(r#"{ "type": "theme", "id": null, "auto": true }"#));
-        assert_eq!(settings.theme, ThemeSettings::default());
+        let before = settings.clone();
+        settings.apply(change(r#"{ "type": "resetLook" }"#));
+        assert_eq!(
+            settings,
+            Settings {
+                look: LookSettings::default(),
+                theme: ThemeSettings::default(),
+                ..before
+            }
+        );
         settings.apply(change(r#"{ "type": "reset" }"#));
         assert_eq!(settings, Settings::default());
     }

@@ -169,13 +169,16 @@ fn take_effect(app: &AppHandle, before: &Settings, after: &Settings) {
     {
         crate::window::schedule_place(app);
     }
+    if before.look.size != after.look.size {
+        crate::window::schedule_resize(app);
+    }
     if before.island.hide_in_fullscreen != after.island.hide_in_fullscreen {
         crate::fullscreen::refresh(app);
     }
     if before.lyrics != after.lyrics {
         crate::lyrics::refresh(app);
     }
-    if before.look.mode != after.look.mode {
+    if crate::look::theme_for(&before.look) != crate::look::theme_for(&after.look) {
         crate::look::refresh(app);
     }
     if before.focus != after.focus {

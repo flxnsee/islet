@@ -31,7 +31,7 @@ commands.
 
 | Crate | What lives there | Runs on |
 |---|---|---|
-| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the bounds of the island's shapes into physical-pixel hit areas (`hit_area.rs`), the now-playing model that decides what to show, where playback is, and filters out repeated updates (`media.rs`), the accent colour setting (`accent.rs`), reading LRC lyrics, picking the song from LRCLIB's answers and caching them (`lyrics.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), the zone under the island and when the window in front covers it (`cover.rs`), the countdown, stopwatch and Pomodoro timer (`timer.rs`), the privacy model that names apps using the camera or microphone and decides when to pop up (`privacy.rs`), the running apps model that lists windows by the taskbar's rules, groups them by app and decides what a click does (`apps.rs`), pinned apps and the pins file (`pins.rs`), the launcher's catalog of installed apps without documents, links or uninstallers (`launcher.rs`), the apps pinned to the launcher and how much each was started from it, ranked with a 30-day half-life, and their file (`launcher_memory.rs`), where a window preview's thumbnail goes in its frame and keeping one thumbnail per previewed window (`preview.rs`), the network and sound readings and the input languages to choose from (`status.rs`), tray icons and what a click on one tells its app (`tray_icons.rs`), quick settings commands, Wi-Fi signal bars and the list of networks (`quick.rs`), the notifications to list (`notifications.rs`), Windows' tools, the power buttons and recent files (`system.rs`), the taskbar takeover's startup and exit decisions with the saved taskbar state (`taskbar.rs`), the docked strip and its record (`dock.rs`), the settings file (`settings.rs`), what Windows' records about startup apps mean (`autostart.rs`), when the tray icon shows and what its menu offers (`tray.rs`), and a small PNG encoder for app icons (`icon.rs`). Pure functions with unit tests. | any OS |
+| `islet-core` | Platform-independent logic: screen layout (`layout.rs`), converting the bounds of the island's shapes into physical-pixel hit areas (`hit_area.rs`), the now-playing model that decides what to show, where playback is, and filters out repeated updates (`media.rs`), the accent colour setting (`accent.rs`), the background setting and whether a colour is dark (`background.rs`), reading LRC lyrics, picking the song from LRCLIB's answers and caching them (`lyrics.rs`), the battery model that decides when to pop up (`battery.rs`), the volume and brightness level tracker (`level.rs`), the fullscreen model that decides when to hide the island (`fullscreen.rs`), the zone under the island and when the window in front covers it (`cover.rs`), the countdown, stopwatch and Pomodoro timer (`timer.rs`), the privacy model that names apps using the camera or microphone and decides when to pop up (`privacy.rs`), the running apps model that lists windows by the taskbar's rules, groups them by app and decides what a click does (`apps.rs`), pinned apps and the pins file (`pins.rs`), the launcher's catalog of installed apps without documents, links or uninstallers (`launcher.rs`), the apps pinned to the launcher and how much each was started from it, ranked with a 30-day half-life, and their file (`launcher_memory.rs`), where a window preview's thumbnail goes in its frame and keeping one thumbnail per previewed window (`preview.rs`), the network and sound readings and the input languages to choose from (`status.rs`), tray icons and what a click on one tells its app (`tray_icons.rs`), quick settings commands, Wi-Fi signal bars and the list of networks (`quick.rs`), the notifications to list (`notifications.rs`), Windows' tools, the power buttons and recent files (`system.rs`), the taskbar takeover's startup and exit decisions with the saved taskbar state (`taskbar.rs`), the docked strip and its record (`dock.rs`), the settings file (`settings.rs`), what Windows' records about startup apps mean (`autostart.rs`), when the tray icon shows and what its menu offers (`tray.rs`), and a small PNG encoder for app icons (`icon.rs`). Pure functions with unit tests. | any OS |
 | `islet-themes` | Theme packs: the `theme.json` manifest with every field checked as it is read (`manifest.rs`), days of the year and seasons that may run across the new year (`schedule.rs`), picking the chosen theme or the one in season (`scheduler.rs`), finding themes in the user's folder and the built-in one (`library.rs`), finding the `url(…)` references in a stylesheet (`css.rs`), and loading a pack from its folder with its files as `data:` URLs, never outside the pack (`pack.rs`). The format is documented in [themes.md](themes.md). | any OS |
 | `islet-windows` | Thin wrappers over documented Windows APIs: window regions for click-through (`region.rs`), monitor and DPI change notifications (`display.rs`), the system media session and its timeline on a worker thread (`media.rs`), battery and charger events from `PowerManager` (`battery.rs`), Windows' accent colour from `UISettings` (`accent.rs`), the default output volume through Core Audio (`volume.rs`), built-in display brightness notifications (`brightness.rs`) fullscreen app notifications from the shell, with showing and hiding the island without focus (`fullscreen.rs`), reserving the docked strip (`dock.rs`), claiming Alt+Space for the launcher (`hotkey.rs`), following whether the window in front reaches under the island with out-of-context window events (`cover.rs`), camera and microphone use from the capability access records in the registry (`privacy.rs`), listing other apps' windows with their app, name and icon, switching to, minimizing or closing them, and starting apps (`apps.rs`), and following window changes through the shell hook and out-of-context window events, with the pinned apps and the launcher's installed apps (`apps_watch.rs`), reading the shell's Apps folder (`launcher.rs`), the network connection from `NetworkInformation` (`network.rs`), opening Windows' tools and settings pages (`shell.rs`), receiving tray icons as the taskbar does and passing clicks to their apps (`tray_host.rs`), the Wi-Fi and Bluetooth radios and the screen's brightness (`quick.rs`), Wi-Fi networks through the Native Wifi API (`wifi.rs`), notifications through `UserNotificationListener` (`notifications.rs`), lock, sleep, restart and shut down (`power.rs`), COM on a thread for a while (`com.rs`), live window thumbnails from the window manager (`thumbnail.rs`), keeping Windows from painting a title bar into the frameless windows (`frame.rs`), the taskbar's auto-hide setting with Explorer restarts and the end of the session (`taskbar.rs`), hiding the taskbar's windows on every monitor (`taskbar_hide.rs`), sharing the takeover with other Islets in the session (`taskbar_share.rs`), starting with Windows through the `Run` key (`autostart.rs`), and where Windows keeps app settings (`folder.rs`). Never hooks or injects into other processes. | Windows |
 | `islet-app` | The Tauri app: startup and logging (`lib.rs`), placing the window and moving it back when displays change, and the `quit` command (`window.rs`), the `set_hit_area` command (`hit_area.rs`), the `media-changed` event with the `media_state` and `media_command` commands (`media.rs`), looking up the lyrics of the song playing on LRCLIB while the setting is on, with the `lyrics-changed` event and the `lyrics_state` command (`lyrics.rs`), the `battery-changed` event with the `battery_state` command (`battery.rs`), the `accent-changed` event with the `accent_state` command (`accent.rs`), the `level-changed` event (`level.rs`), hiding the island behind fullscreen apps (`fullscreen.rs`), the `island-covered` event with the `cover_state` command (`cover.rs`), the `timer-changed` event with the `timer_state` and `timer_command` commands (`timer.rs`), the `privacy-changed` event with the `privacy_state` command (`privacy.rs`), the `apps-changed` event with the `apps_state`, `apps_command`, `end_app` and `app_icon` commands, with pins saved in the config folder (`apps.rs`), the `launcher_apps`, `launcher_focus`, `launcher_memory` and `launcher_remember` commands, with the launcher's pins and use saved in the config folder (`launcher.rs`), the launcher's shortcut with the `launcher-shortcut` and `shortcut-changed` events and the `shortcut_state` command (`shortcut.rs`), the `status-changed` event with the `status_state` command (`status.rs`), the `tray-changed` event with the `tray_state` and `tray_click` commands (`tray_icons.rs`), the `quick_state`, `quick_command`, `wifi_networks` and `wifi_connect` commands (`quick.rs`), the `notifications_state`, `dismiss_notification` and `open_notification` commands (`notifications.rs`), the `open_tool`, `power`, `input_languages`, `set_input_language`, `recent_files` and `open_recent` commands (`system.rs`), the `set_previews` command that places live window thumbnails (`preview.rs`), keeping `settings.json` and putting its changes into effect, with the `settings-changed` event and the `settings_state` and `change_settings` commands (`settings.rs`), the settings window with the `open_settings` and `show_settings` commands (`settings_window.rs`), keeping Islet light or dark whatever Windows uses (`look.rs`), launch at login with the `autostart_state`, `set_autostart` and `open_startup_apps` commands (`autostart.rs`), the theme for the day and the themes to choose from with the `theme_state`, `theme_list` and `open_themes_folder` commands (`theme.rs`), taking over the native taskbar and putting it back (`taskbar.rs`), docking the island (`dock.rs`), and the icon in the system tray (`tray.rs`). Window settings live in `tauri.conf.json`. | Windows |
@@ -92,7 +92,10 @@ boring layer, and `islet-app` wires the two together.
 | `ui/src/particles.ts` | Defines how snow, confetti, petals, leaves and embers look and move. The particle field brings them in from either edge and tracks them until they leave. |
 | `ui/src/particleView.ts` | Draws particles on a canvas behind the controls for a few seconds after activity, then ends its frame loop when the last particle leaves. |
 | `ui/src/rest.ts` | Lets looping animations (the spinning cover, the bars, a theme's reactions) move while the pointer is on the island, while a panel or popup is open, and for six seconds after play, pause, a new song, a timer or the charger changes; otherwise puts `resting` on the host, and the loops pause. A loop draws every frame of the display, so this is most of the island's CPU while music plays. An app asking for attention keeps hopping. |
-| `ui/src/accent.ts` | The accent colour from the settings or from Windows: makes it dark or light enough to read, and puts it over the theme's. |
+| `ui/src/accent.ts` | The accent colour from the settings or from Windows: makes it dark or light enough to read. |
+| `ui/src/background.ts` | The background from the settings: the text and highlight colours that go with it, and how much shows through the line. |
+| `ui/src/color.ts` | Contrast between colours, and making one darker or lighter until it reads. |
+| `ui/src/look.ts` | Puts the look chosen in the settings over the theme's. |
 | `ui/src/themeDemo.ts` | Development only: the built-in themes for the settings window, and in `?demo`, `y` goes through them. |
 | `ui/settings.html` | The settings window's page. Open `http://localhost:1420/settings.html` to try it in a normal browser, where changes are not saved. |
 | `ui/src/settings.ts` | The settings as Rust sends them, the changes the settings window makes, and a model that shows a change before it is saved. |
@@ -785,8 +788,9 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
    windows, which WebView2 passes on as `prefers-color-scheme`, so themes
    need nothing extra. New focus lengths wait for the next Pomodoro cycle.
 5. Both windows then get the `settings-changed` event. The island follows
-   the rest in the UI: the theme, its particles and the accent colour (see
-   "How the accent colour works"), what the line shows,
+   the rest in the UI: the theme, its particles, the accent colour (see
+   "How the accent colour works") and the background (see "How the
+   background works"), what the line shows,
    the clock, how long popups stay, and whether it slides away from
    windows.
 6. Each row lists other words for itself in `data-words`, for the search.
@@ -961,7 +965,7 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
    `"windows"` or a colour written `#rrggbb`. With `"theme"` nothing is
    added, so the island looks as the theme made it.
 2. Any other choice goes over every theme: it was picked by hand, while a
-   theme may come and go with the seasons. `accent.ts` puts `--accent`,
+   theme may come and go with the seasons. `look.ts` puts `--accent`,
    `--on-accent` (words on that colour) and `--glide` in a stylesheet of
    its own, marked important so a theme cannot take them back.
 3. The colour is used as picked where it has a contrast of 4.5 to 1.
@@ -973,6 +977,39 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
    `islet-app` drops the repeats and sends the `accent-changed` event;
    windows ask for the first one with `accent_state`. If Windows gives no
    colour, the theme's stays.
+
+## How the background works
+
+1. `look.background` in `settings.json` is `"theme"` (the default) or a
+   colour written `#rrggbb`. A colour is worn exactly as picked, over
+   every theme.
+2. It decides between light and dark instead of `look.mode`, so a theme's
+   pictures and capsules for that mode go with it. `look.rs` gives both
+   windows the theme for it, dark if white reads better on the colour than
+   black. `background.ts` uses the same number, and tests on both sides
+   check the same colours.
+3. `background.ts` works out the text, the fainter text and what lights up
+   from the colour, so that text has a contrast of at least 4.5 to 1. A
+   chosen accent colour is fitted to it too, and so is the theme's.
+4. `look.seeThrough` is `"none"` (the default), `"some"` or `"more"`, and
+   leaves 85% or 70% of the line's colour. A window as light or as dark as
+   the text can be behind it, so with a colour in the middle, where the
+   text would get lost, more of the colour stays. Only the line and the
+   lyrics beside it are see-through. Menus are not.
+
+## How the island's size works
+
+1. `look.size` in `settings.json` is `"small"`, `"normal"` (the default)
+   or `"large"`. `window.rs` zooms the island's web view to 85%, 100% or
+   120%, so the stylesheet and the scripts keep counting in the same CSS
+   pixels. The settings window is a web view of its own and is not zoomed.
+2. A CSS pixel is then the monitor's scale times that zoom in physical
+   pixels (`page_scale`). The window's frame, the docked strip, the zone
+   windows can cover, the click-through region and the window previews all
+   use it, so they grow and shrink together.
+3. The window gets no wider than the monitor. `hitArea.ts` divides the
+   screen's height by the zoom, so a panel of a large island still ends on
+   a short screen.
 
 ## How click-through works
 

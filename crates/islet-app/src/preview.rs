@@ -73,9 +73,7 @@ fn apply(
         return Ok(());
     }
 
-    let scale = window
-        .scale_factor()
-        .context("failed to read the window scale factor")?;
+    let scale = crate::window::page_scale(window)?;
     let size = window
         .inner_size()
         .context("failed to read the window size")?;
