@@ -55,7 +55,7 @@
   }
 
   [data-tint] {
-    --tb: color-mix(in oklab, var(--p) 18%, var(--surface));
+    --tb: color-mix(in oklab, var(--p) 18%, var(--tint-base, var(--surface)));
     --ti: var(--p);
   }
 }
@@ -143,7 +143,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   max-width: calc(100vw - 16px);
   padding: 0 6px;
   border-radius: 22px;
-  background: var(--surface);
+  /* The settings can let what is behind the line show through. */
+  background: color-mix(in srgb, var(--surface) var(--solid, 100%), transparent);
   color: var(--ink);
   white-space: nowrap;
   transition: background-color 0.4s ease;
@@ -442,7 +443,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* In the dark the capsules are a faint wash of their pastel. A song's colour
    is mixed in a little more, so the change from one song to the next shows. */
 @media (prefers-color-scheme: dark) {
-  .media.tinted { --tb: color-mix(in oklab, var(--p) 30%, var(--surface)); }
+  .media.tinted { --tb: color-mix(in oklab, var(--p) 30%, var(--tint-base, var(--surface))); }
 }
 
 .title {
@@ -493,7 +494,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   padding: 0 16px;
   overflow: hidden;
   border-radius: 22px;
-  background: color-mix(in oklab, var(--song-p) var(--song-wash), var(--surface));
+  --wash: color-mix(in oklab, var(--song-p) var(--song-wash), var(--tint-base, var(--surface)));
+  background: color-mix(in srgb, var(--wash) var(--solid, 100%), transparent);
   color: var(--ink);
   font-size: 13px;
   font-weight: 600;
@@ -512,7 +514,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .lyric:not(.shown) { pointer-events: none; }
 .lyric.at-left { transform: translateX(18px) scale(0.55); transform-origin: right center; }
 .lyric.shown { opacity: 1; transform: none; }
-.lyric.shown:hover { background: color-mix(in oklab, var(--song-p) calc(var(--song-wash) + 14%), var(--surface)); }
+.lyric.shown:hover { --wash: color-mix(in oklab, var(--song-p) calc(var(--song-wash) + 14%), var(--tint-base, var(--surface))); }
 .lyric.shown:active { transform: scale(0.97); transition-duration: 0.1s; }
 
 .lyric.overflows {

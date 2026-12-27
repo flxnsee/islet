@@ -1,10 +1,12 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { type Accent, AccentView, watchAccent } from "./accent";
+import { type Accent, accentColor, watchAccent } from "./accent";
+import type { Background, SeeThrough } from "./background";
 import { AutostartModel, autostartCalls } from "./autostart";
 import { shortDay, timeFormat } from "./clockFormat";
 import { button, element } from "./dom";
 import { type IconName, batteryIcon, icon, networkIcon } from "./icons";
+import { LookView } from "./look";
 import { animate, installEasings, reconcile } from "./motion";
 import {
   type FocusPart,
@@ -19,7 +21,7 @@ import {
 import { matches } from "./settingsSearch";
 import { NO_SHORTCUT, applyShortcutPayload, shortcutHint, watchShortcut } from "./shortcut";
 import { type ThemePayload, ThemeView, loadTheme, watchDay } from "./theme";
-import { accentPreviews, themePreview } from "./themePreview";
+import { lookPreviews, themePreview } from "./themePreview";
 import {
   NO_UPDATE,
   type UpdatePayload,
@@ -127,7 +129,7 @@ const screenIsland = byId("screen-island");
 const themesBox = byId("themes");
 const addTheme = byId("add-theme");
 const themeView = new ThemeView();
-const accentView = new AccentView(accentPreviews);
+const lookView = new LookView(lookPreviews);
 const spotRadios = radioGroup(screenBox, 3);
 const themeRadios = radioGroup(themesBox);
 
@@ -265,39 +267,74 @@ for (const spot of screenBox.querySelectorAll<HTMLElement>(".spot")) {
 /* ---------- Theme ---------- */
 
 const showMode = pick("mode", (mode: Settings["look"]["mode"]) => change({ type: "colorMode", mode }));
-const pickAccent = pick("accent", (accent: Accent) => change({ type: "accent", accent }));
-const ownAccent = byId("accent-own") as HTMLInputElement;
 /** How often the island follows a drag through the colours: each step is saved. */
-const OWN_ACCENT_MS = 120;
-let ownTimer: ReturnType<typeof setTimeout> | undefined;
+const OWN_COLOR_MS = 120;
 
-function sendOwnAccent(): void {
-  clearTimeout(ownTimer);
-  ownTimer = undefined;
-  // A colour field always holds a colour written `#rrggbb`.
-  const accent = ownAccent.value as Accent;
-  if (accent !== model.current.look.accent) {
-    change({ type: "accent", accent });
+/**
+ * A few colours and a field for any other. Returns what shows the choice:
+ * the value picked, and the colour the field starts from, if there is one.
+ */
+function colorPick<T extends string>(
+  id: string,
+  current: () => T,
+  onPick: (value: T) => void,
+): (value: T, color: string | null) => void {
+  const box = byId(id);
+  const show = pick(id, onPick);
+  const own = byId(`${id}-own`) as HTMLInputElement;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const send = (): void => {
+    clearTimeout(timer);
+    timer = undefined;
+    // A colour field always holds a colour written `#rrggbb`.
+    const value = own.value as T;
+    if (value !== current()) {
+      onPick(value);
+    }
+  };
+  own.addEventListener("input", () => {
+    timer ??= setTimeout(send, OWN_COLOR_MS);
+  });
+  own.addEventListener("change", send);
+  return (value, color) => {
+    show(value);
+    const offered = box.querySelector(`[data-value="${value}"]`) !== null;
+    own.classList.toggle("is-chosen", !offered);
+    own.setAttribute("aria-label", offered ? "Another colour" : `Your own colour, ${value}`);
+    // The user may have moved on already while an earlier step was saved.
+    if (color !== null && timer === undefined) {
+      own.value = color;
+    }
+  };
+}
+
+const pickAccent = colorPick(
+  "accent",
+  () => model.current.look.accent,
+  (accent: Accent) => change({ type: "accent", accent }),
+);
+const pickBackground = colorPick(
+  "background",
+  () => model.current.look.background,
+  (background: Background) => change({ type: "background", background }),
+);
+const showSeeThrough = pick("see-through", (amount: SeeThrough) => change({ type: "seeThrough", amount }));
+
+/** Shows which background is chosen, and that it decides between light and dark. */
+function showBackground(background: Background): void {
+  const own = background !== "theme";
+  pickBackground(background, own ? background : null);
+  byId("background-hint").textContent = own ? "Goes over every theme" : "Comes with the theme";
+  byId("mode-hint").textContent = own ? "Your background decides" : "";
+  for (const option of byId("mode").querySelectorAll("button")) {
+    option.disabled = own;
   }
 }
 
-ownAccent.addEventListener("input", () => {
-  ownTimer ??= setTimeout(sendOwnAccent, OWN_ACCENT_MS);
-});
-ownAccent.addEventListener("change", sendOwnAccent);
-
-/** Shows which accent colour is chosen, and wears it. */
+/** Shows which accent colour is chosen. */
 function showAccent(accent: Accent): void {
-  accentView.set(accent);
-  pickAccent(accent);
-  const offered = byId("accent").querySelector(`[data-value="${accent}"]`) !== null;
-  ownAccent.classList.toggle("is-chosen", !offered);
-  ownAccent.setAttribute("aria-label", offered ? "Another colour" : `Your own colour, ${accent}`);
-  const color = accent === "windows" ? accentView.windowsColor : accent === "theme" ? null : accent;
-  // The user may have moved on already while an earlier step was saved.
-  if (color !== null && ownTimer === undefined) {
-    ownAccent.value = color;
-  }
+  const color = accentColor(accent, lookView.windowsColor);
+  pickAccent(accent, color);
   byId("accent-hint").textContent =
     accent === "theme"
       ? "Comes with the theme"
@@ -381,6 +418,7 @@ function wearTheme(settings: Settings): Promise<void> {
         return;
       }
       themeView.apply(theme);
+      lookView.refresh();
       screenIsland.replaceChildren(themePreview(theme?.styles ?? ""));
       themeRadios.select(theme?.id ?? OWN);
       showSeason();
@@ -629,7 +667,10 @@ function render(settings: Settings): void {
   showFullscreen(island.hideInFullscreen);
 
   showMode(look.mode);
+  lookView.set(look);
   showAccent(look.accent);
+  showBackground(look.background);
+  showSeeThrough(look.seeThrough);
   showParticles(look.particles);
   setChecked(byId("seasons"), followsSeasons(theme));
   showSeason();
@@ -747,7 +788,7 @@ async function start(): Promise<void> {
     followShortcut(),
     watchUpdate(showUpdate),
     watchAccent((payload) => {
-      accentView.receive(payload);
+      lookView.receive(payload);
       showAccent(model.current.look.accent);
     }),
     document.fonts.ready,

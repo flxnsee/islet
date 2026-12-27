@@ -281,9 +281,10 @@ kbd {
 }
 
 .pick button:hover { color: var(--ink); }
+.pick button:disabled { opacity: 0.5; pointer-events: none; }
 .pick button[aria-checked="true"] { background: var(--glide); color: var(--ink); font-weight: 600; }
 
-/* The accent colour: two words, a few colours, and any other. */
+/* A colour: a word or two, a few colours, and any other. */
 .accents { display: flex; align-items: center; flex: none; gap: 8px; }
 .accents .pick { align-items: center; }
 .pick .dot { width: 24px; height: 26px; padding: 0; background: none !important; }
@@ -297,6 +298,7 @@ kbd {
   margin: auto;
   border-radius: 50%;
   background: var(--dot);
+  box-shadow: inset 0 0 0 1px var(--edge);
   outline: 2px solid transparent;
   outline-offset: 2px;
   transition: transform var(--pop-ms) var(--pop), outline-color 0.2s ease;

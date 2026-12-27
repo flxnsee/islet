@@ -73,7 +73,7 @@
               <h3 class="page-name">Look</h3>
               <div class="group">
                 <div class="item" data-words="color colour mode theme appearance night windows">
-                  <span id="mode-label" class="t">Light or dark</span>
+                  <span class="t"><span id="mode-label">Light or dark</span><small id="mode-hint"></small></span>
                   <div id="mode" class="pick" role="radiogroup" aria-labelledby="mode-label">
                     <button type="button" role="radio" data-value="system">Like Windows</button>
                     <button type="button" role="radio" data-value="light">Light</button>
@@ -94,6 +94,29 @@
                       <button class="dot" type="button" role="radio" data-value="#d85a8f" style="--dot: #d85a8f" aria-label="Pink" title="Pink"></button>
                     </div>
                     <input id="accent-own" class="own" type="color" title="Another colour" />
+                  </div>
+                </div>
+                <div class="item" data-words="background color colour surface paper white cream black own custom">
+                  <span class="t"><span id="background-label">Background</span><small id="background-hint"></small></span>
+                  <div class="accents">
+                    <div id="background" class="pick" role="radiogroup" aria-labelledby="background-label">
+                      <button type="button" role="radio" data-value="theme">Theme</button>
+                      <button class="dot" type="button" role="radio" data-value="#ffffff" style="--dot: #ffffff" aria-label="White" title="White"></button>
+                      <button class="dot" type="button" role="radio" data-value="#f5ecdc" style="--dot: #f5ecdc" aria-label="Cream" title="Cream"></button>
+                      <button class="dot" type="button" role="radio" data-value="#d9e8dd" style="--dot: #d9e8dd" aria-label="Sage" title="Sage"></button>
+                      <button class="dot" type="button" role="radio" data-value="#26313f" style="--dot: #26313f" aria-label="Slate" title="Slate"></button>
+                      <button class="dot" type="button" role="radio" data-value="#33233f" style="--dot: #33233f" aria-label="Plum" title="Plum"></button>
+                      <button class="dot" type="button" role="radio" data-value="#101113" style="--dot: #101113" aria-label="Black" title="Black"></button>
+                    </div>
+                    <input id="background-own" class="own" type="color" title="Another colour" />
+                  </div>
+                </div>
+                <div class="item" data-words="transparent transparency opacity translucent glass background">
+                  <span class="t"><span id="see-through-label">See-through</span><small>Only the line, so menus stay easy to read</small></span>
+                  <div id="see-through" class="pick" role="radiogroup" aria-labelledby="see-through-label">
+                    <button type="button" role="radio" data-value="none">Off</button>
+                    <button type="button" role="radio" data-value="some">A little</button>
+                    <button type="button" role="radio" data-value="more">More</button>
                   </div>
                 </div>
               </div>

@@ -12,6 +12,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::accent::Accent;
+use crate::background::{Background, SeeThrough};
 use crate::file;
 use crate::layout::{Edge, Place};
 use crate::timer::PomodoroConfig;
@@ -125,6 +126,11 @@ pub struct LookSettings {
     /// The color of what is on or in front. One that is not the theme's
     /// goes over any theme.
     pub accent: Accent,
+    /// The line's color. One that is not the theme's goes over any theme,
+    /// and decides between light and dark instead of `mode`.
+    pub background: Background,
+    /// How much of what is behind the line shows through it.
+    pub see_through: SeeThrough,
     /// Whether a theme's snow, petals or confetti fall in the line.
     pub particles: bool,
 }
@@ -134,6 +140,8 @@ impl Default for LookSettings {
         Self {
             mode: ColorMode::default(),
             accent: Accent::default(),
+            background: Background::default(),
+            see_through: SeeThrough::default(),
             particles: true,
         }
     }
@@ -358,6 +366,10 @@ pub enum SettingsChange {
     ColorMode { mode: ColorMode },
     /// Where the accent color comes from.
     Accent { accent: Accent },
+    /// Where the background color comes from.
+    Background { background: Background },
+    /// How much shows through the line.
+    SeeThrough { amount: SeeThrough },
     /// Whether a theme's particles fall in the line.
     Particles { on: bool },
     /// Where the island sits: the screen edge and the place along it at
@@ -408,6 +420,8 @@ impl Settings {
             SettingsChange::Lyrics { on } => self.lyrics.find = on,
             SettingsChange::ColorMode { mode } => self.look.mode = mode,
             SettingsChange::Accent { accent } => self.look.accent = accent,
+            SettingsChange::Background { background } => self.look.background = background,
+            SettingsChange::SeeThrough { amount } => self.look.see_through = amount,
             SettingsChange::Particles { on } => self.look.particles = on,
             SettingsChange::ClockHours { hours } => self.clock.hours = hours,
             SettingsChange::ClockDate { on } => self.clock.date = on,
@@ -661,7 +675,13 @@ mod tests {
                 "version": 1,
                 "taskbar": { "takeOver": true, "hideCompletely": false },
                 "theme": { "id": null, "auto": true },
-                "look": { "mode": "system", "accent": "theme", "particles": true },
+                "look": {
+                    "mode": "system",
+                    "accent": "theme",
+                    "background": "theme",
+                    "seeThrough": "none",
+                    "particles": true
+                },
                 "island": {
                     "edge": "top",
                     "place": "center",
@@ -711,6 +731,8 @@ mod tests {
             r#"{ "type": "lyrics", "on": true }"#,
             r#"{ "type": "colorMode", "mode": "dark" }"#,
             r##"{ "type": "accent", "accent": "#3f7fd6" }"##,
+            r##"{ "type": "background", "background": "#20242c" }"##,
+            r#"{ "type": "seeThrough", "amount": "more" }"#,
             r#"{ "type": "particles", "on": false }"#,
             r#"{ "type": "clockHours", "hours": "twentyFour" }"#,
             r#"{ "type": "clockDate", "on": true }"#,
@@ -754,6 +776,8 @@ mod tests {
             LookSettings {
                 mode: ColorMode::Dark,
                 accent: Accent::Color("#3f7fd6".parse().expect("color")),
+                background: Background::Color("#20242c".parse().expect("color")),
+                see_through: SeeThrough::More,
                 particles: false,
             }
         );

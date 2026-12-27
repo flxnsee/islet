@@ -10,7 +10,7 @@ import {
   sendAppsCommand,
   watchApps,
 } from "./apps";
-import { AccentView, watchAccent } from "./accent";
+import { watchAccent } from "./accent";
 import { installAppScroll } from "./appScroll";
 import { AppsView } from "./appsView";
 import {
@@ -44,6 +44,7 @@ import {
 } from "./lyrics";
 import { LYRICS_PANEL, LyricsPanel, type LyricsPanelState } from "./lyricsPanel";
 import { LyricsView } from "./lyricsView";
+import { LookView } from "./look";
 import {
   type MediaCommand,
   type MediaSession,
@@ -162,7 +163,7 @@ if (
 ) {
   installEasings();
   const theme = new ThemeView();
-  const accent = new AccentView();
+  const look = new LookView();
   const particles =
     particleCanvas instanceof HTMLCanvasElement ? new ParticleView(particleCanvas) : null;
   let settings = DEFAULT_SETTINGS;
@@ -171,6 +172,7 @@ if (
   };
   const wear = (chosen: ThemePayload | null): void => {
     theme.apply(chosen);
+    look.refresh();
     showParticles();
   };
   // Wake particles on movement so a resting pointer lets the line go idle.
@@ -634,7 +636,7 @@ if (
     const particlesChanged = next.look.particles !== settings.look.particles;
     const clockChanged = JSON.stringify(next.clock) !== JSON.stringify(settings.clock);
     settings = next;
-    accent.set(next.look.accent);
+    look.set(next.look);
     if (particlesChanged) {
       showParticles();
     }
@@ -682,7 +684,7 @@ if (
     console.error("failed to watch the settings", err);
   });
 
-  watchAccent((payload) => accent.receive(payload)).catch((err: unknown) => {
+  watchAccent((payload) => look.receive(payload)).catch((err: unknown) => {
     console.error("failed to watch the accent colour", err);
   });
 
@@ -789,7 +791,8 @@ if (
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
     document.body.classList.add("is-demo");
     let release = 0;
-    // E switches edges. T pretends a window went under the island, or left it, P that a
+    // E switches edges, B goes through backgrounds and G through how much
+    // shows through the line. T pretends a window went under the island, or left it, P that a
     // notification came, U that Islet was just updated, and O that a new
     // version is out (Shift+O for a portable copy).
     window.addEventListener("keydown", (event) => {
@@ -799,6 +802,16 @@ if (
       if (event.key === "e") {
         const edge = settings.island.edge === "bottom" ? "top" : "bottom";
         applySettings({ ...settings, island: { ...settings.island, edge } });
+      }
+      if (event.key === "b") {
+        const backgrounds = ["theme", "#f5ecdc", "#3f7fd6", "#777777", "#33233f", "#101113"] as const;
+        const at = backgrounds.findIndex((background) => background === settings.look.background);
+        const background = backgrounds[(at + 1) % backgrounds.length] ?? "theme";
+        applySettings({ ...settings, look: { ...settings.look, background } });
+      }
+      if (event.key === "g") {
+        const seeThrough = ({ none: "some", some: "more", more: "none" } as const)[settings.look.seeThrough];
+        applySettings({ ...settings, look: { ...settings.look, seeThrough } });
       }
       if (event.key === "t") {
         tuck.setCovered(!tuck.covered);

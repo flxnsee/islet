@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Accent } from "./accent";
+import type { Background, SeeThrough } from "./background";
 
 /** Vertical placement and horizontal alignment of the island. */
 export type Edge = "top" | "bottom";
@@ -48,6 +49,10 @@ export interface Settings {
     mode: ColorMode;
     /** One that is not the theme's goes over any theme. */
     accent: Accent;
+    /** One that is not the theme's goes over any theme, and decides between light and dark. */
+    background: Background;
+    /** How much of what is behind the line shows through it. */
+    seeThrough: SeeThrough;
     /** Whether a theme's snow, petals or confetti fall in the line. */
     particles: boolean;
   };
@@ -88,6 +93,8 @@ export type SettingsChange =
   | { type: "lyrics"; on: boolean }
   | { type: "colorMode"; mode: ColorMode }
   | { type: "accent"; accent: Accent }
+  | { type: "background"; background: Background }
+  | { type: "seeThrough"; amount: SeeThrough }
   | { type: "particles"; on: boolean }
   | { type: "clockHours"; hours: ClockHours }
   | { type: "clockDate"; on: boolean }
@@ -104,7 +111,7 @@ export interface SettingsPayload {
 export const DEFAULT_SETTINGS: Settings = {
   taskbar: { takeOver: true, hideCompletely: false },
   theme: { id: null, auto: true },
-  look: { mode: "system", accent: "theme", particles: true },
+  look: { mode: "system", accent: "theme", background: "theme", seeThrough: "none", particles: true },
   island: { edge: "top", place: "center", dock: false, slideAway: true, hideInFullscreen: true },
   show: {
     media: true,
@@ -156,6 +163,10 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, look: { ...settings.look, mode: change.mode } };
     case "accent":
       return { ...settings, look: { ...settings.look, accent: change.accent } };
+    case "background":
+      return { ...settings, look: { ...settings.look, background: change.background } };
+    case "seeThrough":
+      return { ...settings, look: { ...settings.look, seeThrough: change.amount } };
     case "particles":
       return { ...settings, look: { ...settings.look, particles: change.on } };
     case "clockHours":

@@ -33,11 +33,11 @@ function sheet(styles: string): CSSStyleSheet {
 const islandSheet = sheet(forShadow(islandStyles));
 const pictureSheet = sheet(PICTURE);
 /** Shared by every picture, so they all change at once. */
-const accentSheet = sheet("");
+const lookSheet = sheet("");
 
-/** Puts the accent colour of `styles` over the theme in every picture. */
-export function accentPreviews(styles: string): void {
-  accentSheet.replaceSync(forShadow(styles));
+/** Puts the `styles` of the look in the settings over the theme in every picture. */
+export function lookPreviews(styles: string): void {
+  lookSheet.replaceSync(forShadow(styles));
 }
 
 /** The island wearing the theme with `styles`, or its own look for `""`. */
@@ -51,7 +51,7 @@ export function themePreview(styles: string): HTMLElement {
   } catch (err: unknown) {
     console.error("failed to draw a theme", err);
   }
-  root.adoptedStyleSheets.push(accentSheet, pictureSheet);
+  root.adoptedStyleSheets.push(lookSheet, pictureSheet);
 
   const host = document.createElement("div");
   host.className = "host";

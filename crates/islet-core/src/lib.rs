@@ -3,6 +3,7 @@
 pub mod accent;
 pub mod apps;
 pub mod autostart;
+pub mod background;
 pub mod battery;
 pub mod cover;
 pub mod dock;
