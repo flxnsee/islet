@@ -130,9 +130,7 @@ fn apply(window: &WebviewWindow, requests: &[HitAreaRequest]) -> anyhow::Result<
     let own = crate::window::own_window(window)?;
     let mut areas = Vec::with_capacity(requests.len());
     if !requests.is_empty() {
-        let scale = window
-            .scale_factor()
-            .context("failed to read the window scale factor")?;
+        let scale = crate::window::page_scale(window)?;
         let size = window
             .inner_size()
             .context("failed to read the window size")?;

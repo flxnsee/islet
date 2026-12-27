@@ -21,6 +21,8 @@ project uses [Semantic Versioning](https://semver.org/).
   any other. It goes over every theme, text on it is made to fit, and it
   decides between light and dark. **See-through** lets what is behind the
   line show, as far as its text stays readable (#181).
+- Make the island **Small** or **Large** under **Look** in Settings, with
+  its icons, text and menus (#181).
 
 ### Fixed
 

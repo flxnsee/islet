@@ -10,6 +10,9 @@ export type Place = "left" | "center" | "right";
 /** Light, dark, or whichever Windows uses for apps. */
 export type ColorMode = "system" | "light" | "dark";
 
+/** How big the island and everything in it is. */
+export type IslandSize = "small" | "normal" | "large";
+
 /** How the clock writes the hour; `system` goes by the user's language. */
 export type ClockHours = "system" | "twelve" | "twentyFour";
 
@@ -53,6 +56,7 @@ export interface Settings {
     background: Background;
     /** How much of what is behind the line shows through it. */
     seeThrough: SeeThrough;
+    size: IslandSize;
     /** Whether a theme's snow, petals or confetti fall in the line. */
     particles: boolean;
   };
@@ -95,6 +99,7 @@ export type SettingsChange =
   | { type: "accent"; accent: Accent }
   | { type: "background"; background: Background }
   | { type: "seeThrough"; amount: SeeThrough }
+  | { type: "size"; size: IslandSize }
   | { type: "particles"; on: boolean }
   | { type: "clockHours"; hours: ClockHours }
   | { type: "clockDate"; on: boolean }
@@ -111,7 +116,14 @@ export interface SettingsPayload {
 export const DEFAULT_SETTINGS: Settings = {
   taskbar: { takeOver: true, hideCompletely: false },
   theme: { id: null, auto: true },
-  look: { mode: "system", accent: "theme", background: "theme", seeThrough: "none", particles: true },
+  look: {
+    mode: "system",
+    accent: "theme",
+    background: "theme",
+    seeThrough: "none",
+    size: "normal",
+    particles: true,
+  },
   island: { edge: "top", place: "center", dock: false, slideAway: true, hideInFullscreen: true },
   show: {
     media: true,
@@ -167,6 +179,8 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, look: { ...settings.look, background: change.background } };
     case "seeThrough":
       return { ...settings, look: { ...settings.look, seeThrough: change.amount } };
+    case "size":
+      return { ...settings, look: { ...settings.look, size: change.size } };
     case "particles":
       return { ...settings, look: { ...settings.look, particles: change.on } };
     case "clockHours":

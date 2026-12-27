@@ -997,6 +997,20 @@ documented APIs, so nothing opens the native taskbar or its flyouts.
    text would get lost, more of the colour stays. Only the line and the
    lyrics beside it are see-through. Menus are not.
 
+## How the island's size works
+
+1. `look.size` in `settings.json` is `"small"`, `"normal"` (the default)
+   or `"large"`. `window.rs` zooms the island's web view to 85%, 100% or
+   120%, so the stylesheet and the scripts keep counting in the same CSS
+   pixels. The settings window is a web view of its own and is not zoomed.
+2. A CSS pixel is then the monitor's scale times that zoom in physical
+   pixels (`page_scale`). The window's frame, the docked strip, the zone
+   windows can cover, the click-through region and the window previews all
+   use it, so they grow and shrink together.
+3. The window gets no wider than the monitor. `hitArea.ts` divides the
+   screen's height by the zoom, so a panel of a large island still ends on
+   a short screen.
+
 ## How click-through works
 
 The window keeps its full width so the line can grow without moving its

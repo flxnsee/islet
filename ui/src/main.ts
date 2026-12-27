@@ -22,7 +22,7 @@ import {
 import { BatteryView } from "./batteryView";
 import { ClockView } from "./clock";
 import { Dropdown } from "./dropdown";
-import { type HitShape, atBottom, edgeShape, layoutRect, trackHitArea, withMargin } from "./hitArea";
+import { type HitShape, atBottom, edgeShape, layoutRect, SIZE_ZOOM, trackHitArea, withMargin } from "./hitArea";
 import { quitIsland } from "./island";
 import {
   type InstalledApp,
@@ -247,7 +247,7 @@ if (
     }
     return list;
   };
-  const refreshHitArea = trackHitArea(shapes);
+  const refreshHitArea = trackHitArea(shapes, () => SIZE_ZOOM[settings.look.size]);
   // Live window thumbnails sit on the frames of the open previews.
   const refreshPreviews = trackPreviews(() => apps.previewRequests());
   const dropdown = new Dropdown(drop, line, () => {

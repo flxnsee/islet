@@ -13,6 +13,7 @@ import {
   type Settings,
   type SettingsChange,
   SettingsModel,
+  type IslandSize,
   type ShowItem,
   changeSettings,
   followsSeasons,
@@ -319,6 +320,8 @@ const pickBackground = colorPick(
   (background: Background) => change({ type: "background", background }),
 );
 const showSeeThrough = pick("see-through", (amount: SeeThrough) => change({ type: "seeThrough", amount }));
+
+const showSize = pick("size", (size: IslandSize) => change({ type: "size", size }));
 
 /** Shows which background is chosen, and that it decides between light and dark. */
 function showBackground(background: Background): void {
@@ -671,6 +674,7 @@ function render(settings: Settings): void {
   showAccent(look.accent);
   showBackground(look.background);
   showSeeThrough(look.seeThrough);
+  showSize(look.size);
   showParticles(look.particles);
   setChecked(byId("seasons"), followsSeasons(theme));
   showSeason();

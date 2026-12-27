@@ -169,6 +169,9 @@ fn take_effect(app: &AppHandle, before: &Settings, after: &Settings) {
     {
         crate::window::schedule_place(app);
     }
+    if before.look.size != after.look.size {
+        crate::window::schedule_resize(app);
+    }
     if before.island.hide_in_fullscreen != after.island.hide_in_fullscreen {
         crate::fullscreen::refresh(app);
     }

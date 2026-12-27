@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::accent::Accent;
 use crate::background::{Background, SeeThrough};
 use crate::file;
-use crate::layout::{Edge, Place};
+use crate::layout::{Edge, IslandSize, Place};
 use crate::timer::PomodoroConfig;
 
 /// Version of the settings file this build writes.
@@ -131,6 +131,8 @@ pub struct LookSettings {
     pub background: Background,
     /// How much of what is behind the line shows through it.
     pub see_through: SeeThrough,
+    /// How big the island is.
+    pub size: IslandSize,
     /// Whether a theme's snow, petals or confetti fall in the line.
     pub particles: bool,
 }
@@ -142,6 +144,7 @@ impl Default for LookSettings {
             accent: Accent::default(),
             background: Background::default(),
             see_through: SeeThrough::default(),
+            size: IslandSize::default(),
             particles: true,
         }
     }
@@ -370,6 +373,8 @@ pub enum SettingsChange {
     Background { background: Background },
     /// How much shows through the line.
     SeeThrough { amount: SeeThrough },
+    /// How big the island is.
+    Size { size: IslandSize },
     /// Whether a theme's particles fall in the line.
     Particles { on: bool },
     /// Where the island sits: the screen edge and the place along it at
@@ -422,6 +427,7 @@ impl Settings {
             SettingsChange::Accent { accent } => self.look.accent = accent,
             SettingsChange::Background { background } => self.look.background = background,
             SettingsChange::SeeThrough { amount } => self.look.see_through = amount,
+            SettingsChange::Size { size } => self.look.size = size,
             SettingsChange::Particles { on } => self.look.particles = on,
             SettingsChange::ClockHours { hours } => self.clock.hours = hours,
             SettingsChange::ClockDate { on } => self.clock.date = on,
@@ -680,6 +686,7 @@ mod tests {
                     "accent": "theme",
                     "background": "theme",
                     "seeThrough": "none",
+                    "size": "normal",
                     "particles": true
                 },
                 "island": {
@@ -733,6 +740,7 @@ mod tests {
             r##"{ "type": "accent", "accent": "#3f7fd6" }"##,
             r##"{ "type": "background", "background": "#20242c" }"##,
             r#"{ "type": "seeThrough", "amount": "more" }"#,
+            r#"{ "type": "size", "size": "large" }"#,
             r#"{ "type": "particles", "on": false }"#,
             r#"{ "type": "clockHours", "hours": "twentyFour" }"#,
             r#"{ "type": "clockDate", "on": true }"#,
@@ -778,6 +786,7 @@ mod tests {
                 accent: Accent::Color("#3f7fd6".parse().expect("color")),
                 background: Background::Color("#20242c".parse().expect("color")),
                 see_through: SeeThrough::More,
+                size: IslandSize::Large,
                 particles: false,
             }
         );
