@@ -12,6 +12,10 @@ describe("lookStyles", () => {
     expect(lookStyles(LOOK, "#0078d4")).toBe("");
   });
 
+  it("makes the corners less round", () => {
+    expect(lookStyles({ ...LOOK, corners: "square" }, null)).toBe(":root { --round: 0.2 !important; }");
+  });
+
   it("fits a chosen accent to the theme's background", () => {
     expect(lookStyles({ ...LOOK, accent: "#3f7fd6" }, null)).toBe(accentStyles("#3f7fd6", null));
   });

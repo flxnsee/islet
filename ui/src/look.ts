@@ -1,10 +1,13 @@
 import { type AccentPayload, accentColor, accentRules, accentStyles, onDark, onLight } from "./accent";
 import { backgroundStyles, isDark, paletteFor } from "./background";
-import type { Settings } from "./settings";
+import type { Corners, Settings } from "./settings";
 
 /** The look chosen in the settings, over whatever theme the island wears. */
 
 type Look = Settings["look"];
+
+/** How much of its usual roundness a corner keeps. */
+export const ROUNDNESS: Record<Corners, number> = { round: 1, soft: 0.55, square: 0.2 };
 
 /** The styles for what `look` changes about any theme. `windows` is Windows' accent colour. */
 export function lookStyles(look: Look, windows: string | null): string {
@@ -13,7 +16,9 @@ export function lookStyles(look: Look, windows: string | null): string {
     look.background !== "theme" && color !== null
       ? accentOn(color, look)
       : accentStyles(look.accent, windows);
-  return [backgroundStyles(look.background, look.seeThrough), accent].filter((part) => part !== "").join("\n");
+  const round = ROUNDNESS[look.corners];
+  const corners = round === 1 ? "" : `:root { --round: ${round} !important; }`;
+  return [corners, backgroundStyles(look.background, look.seeThrough), accent].filter((part) => part !== "").join("\n");
 }
 
 /** The rules for the accent colour `color` on a background of the user's own. */

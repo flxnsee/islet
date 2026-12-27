@@ -13,6 +13,9 @@ export type ColorMode = "system" | "light" | "dark";
 /** How big the island and everything in it is. */
 export type IslandSize = "small" | "normal" | "large";
 
+/** How round the island's corners are. */
+export type Corners = "round" | "soft" | "square";
+
 /** How the clock writes the hour; `system` goes by the user's language. */
 export type ClockHours = "system" | "twelve" | "twentyFour";
 
@@ -57,6 +60,7 @@ export interface Settings {
     /** How much of what is behind the line shows through it. */
     seeThrough: SeeThrough;
     size: IslandSize;
+    corners: Corners;
     /** Whether a theme's snow, petals or confetti fall in the line. */
     particles: boolean;
   };
@@ -100,6 +104,7 @@ export type SettingsChange =
   | { type: "background"; background: Background }
   | { type: "seeThrough"; amount: SeeThrough }
   | { type: "size"; size: IslandSize }
+  | { type: "corners"; corners: Corners }
   | { type: "particles"; on: boolean }
   | { type: "clockHours"; hours: ClockHours }
   | { type: "clockDate"; on: boolean }
@@ -122,6 +127,7 @@ export const DEFAULT_SETTINGS: Settings = {
     background: "theme",
     seeThrough: "none",
     size: "normal",
+    corners: "round",
     particles: true,
   },
   island: { edge: "top", place: "center", dock: false, slideAway: true, hideInFullscreen: true },
@@ -181,6 +187,8 @@ export function applyChange(settings: Settings, change: SettingsChange): Setting
       return { ...settings, look: { ...settings.look, seeThrough: change.amount } };
     case "size":
       return { ...settings, look: { ...settings.look, size: change.size } };
+    case "corners":
+      return { ...settings, look: { ...settings.look, corners: change.corners } };
     case "particles":
       return { ...settings, look: { ...settings.look, particles: change.on } };
     case "clockHours":

@@ -505,7 +505,7 @@ kbd {
   gap: 5px;
   height: 40px;
   padding: 0 14px 0 11px;
-  border-radius: 20px;
+  border-radius: calc(20px * var(--round, 1));
   background: var(--surface);
   white-space: nowrap;
   filter: drop-shadow(0 2px 4px var(--shade));

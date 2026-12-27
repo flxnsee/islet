@@ -118,6 +118,16 @@ pub enum ColorMode {
     Dark,
 }
 
+/// How round the island's corners are.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Corners {
+    #[default]
+    Round,
+    Soft,
+    Square,
+}
+
 /// What goes over any theme.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -133,6 +143,7 @@ pub struct LookSettings {
     pub see_through: SeeThrough,
     /// How big the island is.
     pub size: IslandSize,
+    pub corners: Corners,
     /// Whether a theme's snow, petals or confetti fall in the line.
     pub particles: bool,
 }
@@ -145,6 +156,7 @@ impl Default for LookSettings {
             background: Background::default(),
             see_through: SeeThrough::default(),
             size: IslandSize::default(),
+            corners: Corners::default(),
             particles: true,
         }
     }
@@ -375,6 +387,8 @@ pub enum SettingsChange {
     SeeThrough { amount: SeeThrough },
     /// How big the island is.
     Size { size: IslandSize },
+    /// How round its corners are.
+    Corners { corners: Corners },
     /// Whether a theme's particles fall in the line.
     Particles { on: bool },
     /// Where the island sits: the screen edge and the place along it at
@@ -428,6 +442,7 @@ impl Settings {
             SettingsChange::Background { background } => self.look.background = background,
             SettingsChange::SeeThrough { amount } => self.look.see_through = amount,
             SettingsChange::Size { size } => self.look.size = size,
+            SettingsChange::Corners { corners } => self.look.corners = corners,
             SettingsChange::Particles { on } => self.look.particles = on,
             SettingsChange::ClockHours { hours } => self.clock.hours = hours,
             SettingsChange::ClockDate { on } => self.clock.date = on,
@@ -687,6 +702,7 @@ mod tests {
                     "background": "theme",
                     "seeThrough": "none",
                     "size": "normal",
+                    "corners": "round",
                     "particles": true
                 },
                 "island": {
@@ -741,6 +757,7 @@ mod tests {
             r##"{ "type": "background", "background": "#20242c" }"##,
             r#"{ "type": "seeThrough", "amount": "more" }"#,
             r#"{ "type": "size", "size": "large" }"#,
+            r#"{ "type": "corners", "corners": "square" }"#,
             r#"{ "type": "particles", "on": false }"#,
             r#"{ "type": "clockHours", "hours": "twentyFour" }"#,
             r#"{ "type": "clockDate", "on": true }"#,
@@ -787,6 +804,7 @@ mod tests {
                 background: Background::Color("#20242c".parse().expect("color")),
                 see_through: SeeThrough::More,
                 size: IslandSize::Large,
+                corners: Corners::Square,
                 particles: false,
             }
         );

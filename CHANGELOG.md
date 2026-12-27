@@ -23,6 +23,8 @@ project uses [Semantic Versioning](https://semver.org/).
   line show, as far as its text stays readable (#181).
 - Make the island **Small** or **Large** under **Look** in Settings, with
   its icons, text and menus (#181).
+- Choose **Corners** under **Look** in Settings: round, soft or square, for
+  the line, its menus and what lights up in them (#181).
 
 ### Fixed
 

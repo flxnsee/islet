@@ -9,6 +9,7 @@ import { type IconName, batteryIcon, icon, networkIcon } from "./icons";
 import { LookView } from "./look";
 import { animate, installEasings, reconcile } from "./motion";
 import {
+  type Corners,
   type FocusPart,
   type Settings,
   type SettingsChange,
@@ -322,6 +323,7 @@ const pickBackground = colorPick(
 const showSeeThrough = pick("see-through", (amount: SeeThrough) => change({ type: "seeThrough", amount }));
 
 const showSize = pick("size", (size: IslandSize) => change({ type: "size", size }));
+const showCorners = pick("corners", (corners: Corners) => change({ type: "corners", corners }));
 
 /** Shows which background is chosen, and that it decides between light and dark. */
 function showBackground(background: Background): void {
@@ -675,6 +677,7 @@ function render(settings: Settings): void {
   showBackground(look.background);
   showSeeThrough(look.seeThrough);
   showSize(look.size);
+  showCorners(look.corners);
   showParticles(look.particles);
   setChecked(byId("seasons"), followsSeasons(theme));
   showSeason();

@@ -44,7 +44,7 @@ import {
 } from "./lyrics";
 import { LYRICS_PANEL, LyricsPanel, type LyricsPanelState } from "./lyricsPanel";
 import { LyricsView } from "./lyricsView";
-import { LookView } from "./look";
+import { LookView, ROUNDNESS } from "./look";
 import {
   type MediaCommand,
   type MediaSession,
@@ -122,7 +122,9 @@ const LINE_MARGIN = { x: 4, top: 3, bottom: 6 };
 /** Room for a dropdown's shadow. */
 const DROP_MARGIN = { x: 6, top: 3, bottom: 10 };
 
+/** The radii in style.css, before the settings make them less round. */
 const LINE_RADIUS = 22;
+const POPUP_RADIUS = 16;
 const DROP_RADIUS = 16;
 const TIP_RADIUS = 8;
 
@@ -189,9 +191,10 @@ if (
   // Only what is drawn catches the mouse: the line and the lyrics beside
   // it, an open dropdown and the tooltip, each with room for its shadow.
   // The window draws nothing else, so whatever is left out is not seen.
+  const rounded = (radius: number): number => radius * ROUNDNESS[settings.look.corners];
   const lineShape = (el: HTMLElement): HitShape => {
     const bottom = atBottom();
-    const shape = edgeShape(withMargin(layoutRect(el), LINE_RADIUS, LINE_MARGIN), bottom, innerHeight);
+    const shape = edgeShape(withMargin(layoutRect(el), rounded(LINE_RADIUS), LINE_MARGIN), bottom, innerHeight);
     if (!tuck.covered) {
       // Keep the region over the moving line until it reaches home.
       const lift = (host.offsetTop - host.getBoundingClientRect().top) * (bottom ? -1 : 1);
@@ -235,15 +238,15 @@ if (
     }
     if (popupSlot.parentElement === host && popupSlot.offsetWidth > 0) {
       const box = popupSlot.getBoundingClientRect();
-      list.push(edgeShape(withMargin(box, 16, LINE_MARGIN), true, innerHeight));
+      list.push(edgeShape(withMargin(box, rounded(POPUP_RADIUS), LINE_MARGIN), true, innerHeight));
     }
     const open = dropdown.element;
     if (open !== null) {
-      list.push(edgeShape(withMargin(layoutRect(open), DROP_RADIUS, DROP_MARGIN), atBottom(), innerHeight));
+      list.push(edgeShape(withMargin(layoutRect(open), rounded(DROP_RADIUS), DROP_MARGIN), atBottom(), innerHeight));
     }
     const tipBox = tooltip.bounds;
     if (tipBox !== null) {
-      list.push(edgeShape({ ...tipBox, radius: TIP_RADIUS }, atBottom(), innerHeight));
+      list.push(edgeShape({ ...tipBox, radius: rounded(TIP_RADIUS) }, atBottom(), innerHeight));
     }
     return list;
   };
@@ -791,10 +794,11 @@ if (
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
     document.body.classList.add("is-demo");
     let release = 0;
-    // E switches edges, B goes through backgrounds and G through how much
-    // shows through the line. T pretends a window went under the island, or left it, P that a
-    // notification came, U that Islet was just updated, and O that a new
-    // version is out (Shift+O for a portable copy).
+    // E switches edges, B goes through backgrounds, G through how much shows
+    // through the line and R through corners. T pretends a window went under
+    // the island, or left it, P that a notification came, U that Islet was
+    // just updated, and O that a new version is out (Shift+O for a portable
+    // copy).
     window.addEventListener("keydown", (event) => {
       if (event.target instanceof HTMLInputElement) {
         return;
@@ -812,6 +816,10 @@ if (
       if (event.key === "g") {
         const seeThrough = ({ none: "some", some: "more", more: "none" } as const)[settings.look.seeThrough];
         applySettings({ ...settings, look: { ...settings.look, seeThrough } });
+      }
+      if (event.key === "r") {
+        const corners = ({ round: "soft", soft: "square", square: "round" } as const)[settings.look.corners];
+        applySettings({ ...settings, look: { ...settings.look, corners } });
       }
       if (event.key === "t") {
         tuck.setCovered(!tuck.covered);
