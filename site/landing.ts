@@ -138,10 +138,11 @@ function openScene(scene: number): void {
 /* ---------- The themes ---------- */
 
 const themes = new Map(demoThemes().map((theme) => [theme.id, theme]));
-const schedules = import.meta.glob<{ from: string; to: string }>("../themes/*/theme.json", {
-  eager: true,
-  import: "schedule",
-});
+/** Whole manifests, since a theme that is only picked by hand has no schedule. */
+const manifests = import.meta.glob<{ schedule?: { from: string; to: string } }>(
+  "../themes/*/theme.json",
+  { eager: true, import: "default" },
+);
 
 /** Days from `from` to `to`, both written `MM-DD`, give or take a leap day. */
 function days(from: string, to: string): number {
@@ -157,7 +158,7 @@ function themeToday(): ThemePayload | null {
   const today = monthDay(new Date());
   const [id] = [...themes.keys()]
     .flatMap((id): [string, number][] => {
-      const when = schedules[`../themes/${id}/theme.json`];
+      const when = manifests[`../themes/${id}/theme.json`]?.schedule;
       if (when === undefined) {
         return [];
       }

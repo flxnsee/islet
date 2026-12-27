@@ -56,7 +56,16 @@ fn the_seasons_have_their_themes() {
 }
 
 #[test]
-fn built_ins_have_particles_and_react_to_music() {
+fn plain_has_no_season_particles_or_reactions() {
+    let pack = ThemePack::load(&folder().join("plain")).expect("pack");
+    assert_eq!(pack.manifest.schedule, None);
+    assert!(pack.manifest.particles.is_none());
+    assert!(pack.manifest.reactions.is_empty());
+    assert!(!pack.styles.contains("url("));
+}
+
+#[test]
+fn seasonal_themes_have_particles_and_react_to_music() {
     for (id, kind) in [
         ("spring", ParticleKind::Petals),
         ("winter", ParticleKind::Snow),
