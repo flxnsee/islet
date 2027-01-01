@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The brightness slider in quick settings no longer jumps back when it is
+  moved right after opening them.
+
 ## [0.7.0] - 2026-12-27
 
 ![Islet minor update](docs/releases/minor.webp)

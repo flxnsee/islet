@@ -89,6 +89,8 @@ export class QuickView {
   private joining: string | null = null;
   private scan = 0;
   private stateRequest = 0;
+  /** How many times the brightness changed, here or elsewhere. */
+  private brightnessChanges = 0;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private anchor: HTMLElement;
   private readonly volume: LatestOnly<number>;
@@ -140,7 +142,7 @@ export class QuickView {
   /** Follows a change of the brightness made elsewhere, such as a key. */
   setLevel(level: Level): void {
     if (level.kind === "brightness" && this.quick.brightness !== null) {
-      this.quick = { ...this.quick, brightness: level.percent };
+      this.setBrightness(level.percent);
       this.update();
     }
   }
@@ -156,14 +158,22 @@ export class QuickView {
 
   private load(): void {
     const request = ++this.stateRequest;
+    const changes = this.brightnessChanges;
     this.calls
       .quickState()
       .then((quick) => {
         if (request !== this.stateRequest) return;
-        this.quick = quick;
+        // A change in the meantime knows the brightness better.
+        const { brightness } = changes === this.brightnessChanges ? quick : this.quick;
+        this.quick = { ...quick, brightness };
         this.update();
       })
       .catch(logFailure("quick_state"));
+  }
+
+  private setBrightness(percent: number): void {
+    this.brightnessChanges++;
+    this.quick = { ...this.quick, brightness: percent };
   }
 
   /** What there is to show, whatever its state. */
@@ -241,7 +251,7 @@ export class QuickView {
     }
     if (brightness !== null) {
       pieces.brightness = this.slide(el, "Brightness", (percent) => {
-        this.quick = { ...this.quick, brightness: percent };
+        this.setBrightness(percent);
         this.screen.push(percent);
       });
       pieces.brightness.button.innerHTML = icon("sun");
