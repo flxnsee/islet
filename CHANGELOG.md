@@ -8,8 +8,15 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Settings can be changed again when `settings.json` was saved in another
+  encoding than UTF-8, such as UTF-16. The file is kept as
+  `settings.json.bak`, like any other that is not valid.
+- The launcher remembers pinned, hidden and often used apps again after
+  its file was damaged, instead of forgetting them at every start.
 - The switch for starting at login no longer jumps back right after a
   click in the settings window.
+- A double click on **Restart** or **Shut down** no longer skips the
+  "Sure?" and turns the PC off at once.
 
 ## [0.7.0] - 2026-12-27
 
