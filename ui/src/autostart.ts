@@ -24,6 +24,8 @@ export interface AutostartCalls {
 export class AutostartModel {
   private state: Autostart | null = null;
   private writing = false;
+  /** How many clicks were sent to Windows. */
+  private writes = 0;
 
   constructor(
     private readonly calls: AutostartCalls,
@@ -35,10 +37,11 @@ export class AutostartModel {
     if (this.writing) {
       return;
     }
+    const writes = this.writes;
     try {
       const state = await this.calls.read();
-      // A click in the meantime knows better.
-      if (!this.writing) {
+      // A click in the meantime knows better, even one already taken.
+      if (writes === this.writes) {
         this.show(state);
       }
     } catch (err: unknown) {
@@ -60,6 +63,7 @@ export class AutostartModel {
     }
     const on = before === "off";
     this.writing = true;
+    this.writes++;
     this.show(on ? "on" : "off");
     try {
       this.show(await this.calls.write(on));
