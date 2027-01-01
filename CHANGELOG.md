@@ -20,6 +20,8 @@ project uses [Semantic Versioning](https://semver.org/).
   click in the settings window.
 - A double click on **Restart** or **Shut down** no longer skips the
   "Sure?" and turns the PC off at once.
+- The brightness slider in quick settings no longer jumps back when it is
+  moved right after opening them.
 
 ## [0.7.0] - 2026-12-27
 

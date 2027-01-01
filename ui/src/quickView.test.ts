@@ -64,3 +64,75 @@ it("ignores late network results after closing and reopening the panel", async (
   expect(dropdown.refresh.mock.lastCall?.[0]).toBe(latest);
   dropdown.close();
 });
+
+it("keeps a brightness changed while the state is being read", async () => {
+  const numbers: { className: string; textContent: string }[] = [];
+  const inputs: { value: string; fire: (type: string) => void }[] = [];
+  function make(tag = "div") {
+    const listeners = new Map<string, () => void>();
+    const el = {
+      className: "",
+      textContent: "",
+      value: "",
+      dataset: {},
+      style: { setProperty() {} },
+      append() {},
+      setAttribute() {},
+      classList: { add() {}, toggle() {} },
+      addEventListener: (type: string, fn: () => void) => void listeners.set(type, fn),
+      fire: (type: string) => listeners.get(type)?.(),
+    };
+    numbers.push(el);
+    if (tag === "input") inputs.push(el);
+    return el as unknown as HTMLElement;
+  }
+  vi.stubGlobal("document", { createElement: make });
+  const dropdown = {
+    key: null as string | null,
+    open(key: string, _: HTMLElement, _sig: string, fill: (el: HTMLElement) => void) {
+      this.key = key;
+      fill(make());
+    },
+    close() {
+      this.key = null;
+    },
+    refresh: (_: string, fill: (el: HTMLElement) => void) => fill(make()),
+  };
+  const answers: ((brightness: number) => void)[] = [];
+  const opener = make();
+  const view = new QuickView(opener, dropdown as unknown as Dropdown, {
+    ...systemCalls(),
+    quickState: () =>
+      new Promise((resolve) =>
+        answers.push((brightness) => resolve({ wifi: null, bluetooth: null, brightness })),
+      ),
+    quickCommand: async () => {},
+  });
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+  const shown = () => numbers.filter((el) => el.className === "num").at(-1)?.textContent;
+
+  view.toggle(opener);
+  answers[0](40);
+  await settle();
+  expect(shown()).toBe("40");
+
+  // Changed elsewhere, such as with a key.
+  view.toggle(opener);
+  view.toggle(opener);
+  view.setLevel({ kind: "brightness", percent: 70, muted: false });
+  answers[1](40);
+  await settle();
+  expect(shown()).toBe("70");
+
+  // Changed with the slider.
+  view.toggle(opener);
+  view.toggle(opener);
+  const slider = inputs.at(-1);
+  if (slider === undefined) throw new Error("no slider");
+  slider.value = "90";
+  slider.fire("input");
+  answers[2](70);
+  // The slider shows late readings once it was left alone for a moment.
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  expect(shown()).toBe("90");
+});
