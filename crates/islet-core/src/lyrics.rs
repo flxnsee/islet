@@ -322,7 +322,8 @@ fn after_dash(text: &str) -> Option<&str> {
     (text.starts_with(' ') || back.starts_with(' ')).then_some(back)
 }
 
-/// A title without anything in brackets, normalized.
+/// A title without anything in brackets, normalized. One that is all in
+/// brackets, such as "(Intro)", is taken whole.
 fn bare_title(title: &str) -> String {
     let mut out = String::with_capacity(title.len());
     let mut depth = 0_u32;
@@ -334,32 +335,50 @@ fn bare_title(title: &str) -> String {
             _ => {}
         }
     }
+    if out.trim().is_empty() {
+        return normalize(title);
+    }
     normalize(&out)
 }
 
 /// The artists credited, each normalized: "A & B feat. C" is three, so
 /// "A and B" and "A, B" match each other but "Other A" matches neither.
+///
+/// A word joins two names only between them, so the artists "X" and
+/// "Lil Nas X" keep theirs. "x" comes last, since the others can follow a
+/// name that ends in it.
 fn artist_names(artist: &str) -> Vec<String> {
-    let mut text = format!(" {} ", artist.to_lowercase());
-    for joiner in [
-        " feat. ", " feat ", " ft. ", " ft ", " and ", " x ", " with ",
-    ] {
-        text = text.replace(joiner, ",");
-    }
-    text.split([',', '&', ';', '/', '+'])
-        .map(normalize)
+    artist
+        .to_lowercase()
+        .split([',', '&', ';', '/', '+'])
+        .flat_map(|part| {
+            let mut part = part.trim().to_owned();
+            for joiner in [
+                " feat. ", " feat ", " ft. ", " ft ", " and ", " with ", " x ",
+            ] {
+                part = part.replace(joiner, ",");
+            }
+            part.split(',').map(normalize).collect::<Vec<_>>()
+        })
         .filter(|name| !name.is_empty())
         .collect()
 }
 
 /// Lowercase letters and digits, single spaces between words: names that
-/// differ only in case or punctuation compare equal.
+/// differ only in case or punctuation compare equal. A name of nothing but
+/// punctuation, such as "!!!", stays as it is.
 fn normalize(text: &str) -> String {
-    text.to_lowercase()
+    let words = text
+        .to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()
-        .join(" ")
+        .join(" ");
+    if words.is_empty() {
+        text.trim().to_owned()
+    } else {
+        words
+    }
 }
 
 /// FNV-1a, 64 bits: small and the same in every build, unlike the
@@ -708,6 +727,13 @@ mod tests {
     }
 
     #[test]
+    fn cache_keys_tell_names_without_letters_apart() {
+        let key = |title, artist| query(title, artist, Some(100_000)).cache_key();
+        assert_ne!(key("???", "Band"), key("!!!", "Band"));
+        assert_ne!(key("Song", "!!!"), key("Song", "???"));
+    }
+
+    #[test]
     fn cache_keys_ignore_case_and_punctuation() {
         let a = query("Song!", "The Band", Some(200_400));
         let b = query("song", "the band", Some(199_600));
@@ -783,6 +809,38 @@ mod tests {
             record("Song", "MAYOT", 100.0, true),
         ];
         assert_eq!(pick(&records, &q), Some(&records[1]));
+    }
+
+    #[test]
+    fn picks_only_the_same_artist_whatever_the_name() {
+        for artist in ["X", "!!!", "x & X", "With"] {
+            let q = query("Song", artist, Some(100_000));
+            let other = [record("Song", "Other", 100.0, true)];
+            assert_eq!(pick(&other, &q), None, "{artist}");
+            let same = [record("Song", artist, 100.0, true)];
+            assert_eq!(pick(&same, &q), Some(&same[0]), "{artist}");
+        }
+        assert_eq!(artist_names("Lil Nas X"), vec!["lil nas x"]);
+        for credit in ["Lil Nas X & B", "Lil Nas X feat. B", "Lil Nas X with B"] {
+            assert_eq!(artist_names(credit), vec!["lil nas x", "b"], "{credit}");
+        }
+        assert_eq!(artist_names("A x B"), vec!["a", "b"]);
+    }
+
+    #[test]
+    fn picks_only_the_same_title_whatever_the_title() {
+        for (title, other) in [
+            ("(Intro)", "[Outro]"),
+            ("???", "!!!"),
+            ("(Intro)", "(Outro) [Live]"),
+            ("...", "(Intro)"),
+        ] {
+            let q = query(title, "Band", Some(100_000));
+            let wrong = [record(other, "Band", 100.0, true)];
+            assert_eq!(pick(&wrong, &q), None, "{title} is not {other}");
+            let right = [record(title, "Band", 100.0, true)];
+            assert_eq!(pick(&right, &q), Some(&right[0]), "{title}");
+        }
     }
 
     #[test]

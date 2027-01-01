@@ -6,6 +6,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Lyrics no longer come from another song when the artist is called "X" or
+  "!!!", or when the title is all in brackets or has no letters, such as
+  "(Intro)" or "???".
+
 ## [0.7.0] - 2026-12-27
 
 ![Islet minor update](docs/releases/minor.webp)
