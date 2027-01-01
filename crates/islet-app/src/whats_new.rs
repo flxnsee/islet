@@ -7,7 +7,6 @@
 
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 use std::sync::{Mutex, PoisonError};
 
 use islet_core::whats_new::{SEEN_FILE, to_announce};
@@ -82,14 +81,10 @@ pub fn open_release_notes(version: &str) -> Result<(), String> {
     {
         return Err("not a version".to_owned());
     }
-    Command::new("explorer.exe")
-        .arg(format!("{RELEASES}{version}"))
-        .spawn()
-        .map(drop)
-        .map_err(|err| {
-            tracing::warn!(error = %err, "failed to open the release notes");
-            err.to_string()
-        })
+    islet_windows::shell::open_in_explorer(format!("{RELEASES}{version}")).map_err(|err| {
+        tracing::warn!(error = %err, "failed to open the release notes");
+        err.to_string()
+    })
 }
 
 #[cfg(test)]

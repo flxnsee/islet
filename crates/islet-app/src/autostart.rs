@@ -5,7 +5,6 @@
 //! in `settings.json`, where it could say something else.
 
 use std::path::PathBuf;
-use std::process::Command;
 
 use islet_core::autostart::Autostart;
 use islet_windows::autostart::StartupEntry;
@@ -72,12 +71,8 @@ pub fn set_autostart(on: bool) -> Result<Autostart, String> {
 /// off there can be turned on again.
 #[tauri::command]
 pub fn open_startup_apps() -> Result<(), String> {
-    Command::new("explorer.exe")
-        .arg(STARTUP_APPS)
-        .spawn()
-        .map(drop)
-        .map_err(|err| {
-            tracing::warn!(error = %err, "failed to open the startup apps");
-            err.to_string()
-        })
+    islet_windows::shell::open_in_explorer(STARTUP_APPS).map_err(|err| {
+        tracing::warn!(error = %err, "failed to open the startup apps");
+        err.to_string()
+    })
 }

@@ -6,6 +6,11 @@
 //! system's input queue like real keys, and nothing is loaded into
 //! another process.
 
+use std::ffi::OsStr;
+use std::io;
+use std::path::PathBuf;
+use std::process::Command;
+
 use islet_core::system::{SystemTool, ToolTarget};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput,
@@ -13,6 +18,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 
 use crate::apps::LaunchError;
+use crate::folder;
 
 /// Errors from opening something.
 #[derive(Debug, thiserror::Error)]
@@ -37,10 +43,44 @@ pub fn open(tool: SystemTool) -> Result<(), ShellError> {
     match tool.target() {
         ToolTarget::WinPlus(key) if win_plus(key) => Ok(()),
         ToolTarget::WinPlus(_) => Err(ShellError::Input(tool)),
-        ToolTarget::Open(target) => {
-            crate::apps::shell_open(target, None).map_err(|err| ShellError::Open(tool, err))
-        }
+        ToolTarget::Open(target) => shell_open(tool, target),
+        ToolTarget::Windows(program) => open_program(tool, folder::windows(), program),
+        ToolTarget::System(program) => open_program(tool, folder::system(), program),
     }
+}
+
+/// Opens `program` in `folder`. Its name alone would not do: Windows looks
+/// in the folder Islet was started from first, where anyone may have put a
+/// program of that name, such as Downloads for a portable copy.
+fn open_program(
+    tool: SystemTool,
+    folder: Option<PathBuf>,
+    program: &str,
+) -> Result<(), ShellError> {
+    let folder = folder.ok_or(ShellError::Open(tool, LaunchError::NoTarget))?;
+    shell_open(tool, &folder.join(program).to_string_lossy())
+}
+
+fn shell_open(tool: SystemTool, target: &str) -> Result<(), ShellError> {
+    crate::apps::shell_open(target, None).map_err(|err| ShellError::Open(tool, err))
+}
+
+/// Opens a folder or an address with File Explorer, which hands a web
+/// address to the browser.
+///
+/// # Errors
+///
+/// Returns an error if Windows does not say where its folder is, or File
+/// Explorer does not start.
+pub fn open_in_explorer(target: impl AsRef<OsStr>) -> io::Result<()> {
+    explorer()?.arg(target).spawn().map(drop)
+}
+
+/// File Explorer by its full path, for the reason given at
+/// [`open_program`].
+fn explorer() -> io::Result<Command> {
+    let folder = folder::windows().ok_or(io::ErrorKind::NotFound)?;
+    Ok(Command::new(folder.join("explorer.exe")))
 }
 
 const DOWN: KEYBD_EVENT_FLAGS = KEYBD_EVENT_FLAGS(0);
@@ -81,4 +121,19 @@ fn press(inputs: &[INPUT]) -> bool {
     // SAFETY: `inputs` holds plain keyboard events of the size passed.
     let sent = unsafe { SendInput(inputs, size) };
     sent as usize == inputs.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+
+    #[test]
+    fn starts_explorer_by_its_full_path() {
+        let command = explorer().expect("explorer");
+        let program = Path::new(command.get_program());
+        assert!(program.is_absolute());
+        assert!(program.is_file());
+    }
 }

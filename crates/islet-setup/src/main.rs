@@ -51,6 +51,8 @@ enum Message {
 }
 
 fn main() {
+    // Without it, setup works all the same, as it did before Windows had it.
+    let _ = islet_windows::dll::search_system_only();
     if let Err(error) = run() {
         let prompt = HSTRING::from(format!(
             "Could not open Islet Setup.\n{error}\n\nOpen the Windows Installer wizard instead?"

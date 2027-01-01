@@ -7,7 +7,6 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::process::Command;
 
 use islet_core::settings::ThemeSettings;
 use islet_themes::library::{Library, Problem};
@@ -209,14 +208,10 @@ pub fn theme_list(app: AppHandle) -> Vec<ThemeChoice> {
 #[tauri::command(async)]
 pub fn open_themes_folder(config: State<'_, Config>) -> Result<(), String> {
     let dir = config.dir.as_ref().ok_or("there is no config folder")?;
-    Command::new("explorer.exe")
-        .arg(dir.join(THEMES_DIR))
-        .spawn()
-        .map(drop)
-        .map_err(|err| {
-            tracing::warn!(error = %err, "failed to open the themes folder");
-            err.to_string()
-        })
+    islet_windows::shell::open_in_explorer(dir.join(THEMES_DIR)).map_err(|err| {
+        tracing::warn!(error = %err, "failed to open the themes folder");
+        err.to_string()
+    })
 }
 
 #[cfg(test)]
