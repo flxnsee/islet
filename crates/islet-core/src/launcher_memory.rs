@@ -290,10 +290,13 @@ impl LauncherMemoryStore {
     /// valid. The caller should not save until this succeeds, since saving
     /// would destroy what the file holds.
     pub fn load(&self) -> Result<LauncherMemory, LauncherMemoryError> {
-        let Some(text) = file::read_optional(&self.path).map_err(LauncherMemoryError::Read)? else {
-            return Ok(LauncherMemory::default());
+        let memory = match file::read_optional(&self.path) {
+            Ok(Some(text)) => LauncherMemory::from_json(&text),
+            Ok(None) => return Ok(LauncherMemory::default()),
+            Err(err) if file::is_not_text(&err) => Err(LauncherMemoryError::Read(err)),
+            Err(err) => return Err(LauncherMemoryError::Read(err)),
         };
-        LauncherMemory::from_json(&text).inspect_err(|_| {
+        memory.inspect_err(|_| {
             // Best effort: if this fails, so does the next call.
             let _ = std::fs::rename(&self.path, self.path.with_extension("json.bak"));
         })
@@ -489,6 +492,10 @@ mod tests {
         store.save(&memory).unwrap();
         assert_eq!(store.load().unwrap(), memory);
         std::fs::write(store.path(), "not json").unwrap();
+        assert!(store.load().is_err());
+        assert_eq!(store.load().unwrap(), LauncherMemory::default());
+        // Not text at all, such as a file left half written.
+        std::fs::write(store.path(), b"\xff\xfe{\0").unwrap();
         assert!(store.load().is_err());
         assert_eq!(store.load().unwrap(), LauncherMemory::default());
         let _ = std::fs::remove_dir_all(dir);
