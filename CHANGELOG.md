@@ -8,6 +8,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Lyrics no longer come from another song when the artist is called "X" or
+  "!!!", or when the title is all in brackets or has no letters, such as
+  "(Intro)" or "???".
 - Settings can be changed again when `settings.json` was saved in another
   encoding than UTF-8, such as UTF-16. The file is kept as
   `settings.json.bak`, like any other that is not valid.
