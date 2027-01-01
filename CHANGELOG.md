@@ -6,6 +6,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings can be changed again when `settings.json` was saved in another
+  encoding than UTF-8, such as UTF-16. The file is kept as
+  `settings.json.bak`, like any other that is not valid.
+- The launcher remembers pinned, hidden and often used apps again after
+  its file was damaged, instead of forgetting them at every start.
+
 ## [0.7.0] - 2026-12-27
 
 ![Islet minor update](docs/releases/minor.webp)

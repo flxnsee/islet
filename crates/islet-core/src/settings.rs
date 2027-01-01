@@ -560,11 +560,13 @@ impl SettingsStore {
     ) -> Result<Settings, SettingsError> {
         let mut settings = match self.load() {
             Ok(saved) => saved.unwrap_or_else(|| current.clone()),
-            Err(SettingsError::Parse(_)) => {
+            Err(SettingsError::Read(err)) if !file::is_not_text(&err) => {
+                return Err(SettingsError::Read(err));
+            }
+            Err(_) => {
                 fs::copy(&self.path, self.backup_path()).map_err(SettingsError::Write)?;
                 current.clone()
             }
-            Err(err) => return Err(err),
         };
         settings.apply(change);
         self.save(&settings)?;
@@ -920,6 +922,26 @@ mod tests {
         assert_eq!(
             fs::read_to_string(dir.0.join("settings.json.bak")).expect("copy"),
             "{ broken"
+        );
+    }
+
+    #[test]
+    fn changing_keeps_a_copy_of_a_file_in_another_encoding() {
+        let dir = TempDir::new("change-encoding");
+        fs::create_dir_all(&dir.0).expect("dir");
+        let store = SettingsStore::new(dir.0.join("settings.json"));
+        // UTF-16, as some editors and scripts on Windows save it.
+        let bytes = b"\xff\xfe{\0}\0";
+        fs::write(store.path(), bytes).expect("write");
+        assert!(store.load().is_err());
+        let changed = store
+            .change(&Settings::default(), SettingsChange::TakeOver { on: false })
+            .expect("change");
+        assert!(!changed.taskbar.take_over);
+        assert_eq!(store.load().expect("load"), Some(changed));
+        assert_eq!(
+            fs::read(dir.0.join("settings.json.bak")).expect("copy"),
+            bytes
         );
     }
 
