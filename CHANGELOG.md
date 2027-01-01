@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A double click on **Restart** or **Shut down** no longer skips the
+  "Sure?" and turns the PC off at once.
+
 ## [0.7.0] - 2026-12-27
 
 ![Islet minor update](docs/releases/minor.webp)
