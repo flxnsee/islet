@@ -31,6 +31,11 @@ project uses [Semantic Versioning](https://semver.org/).
 - The brightness slider in quick settings no longer jumps back when it is
   moved right after opening them.
 
+### Security
+
+- When Islet runs as administrator, a click on a tray icon can no longer
+  be used to press buttons in other windows that run as administrator.
+
 ## [0.7.0] - 2026-12-27
 
 ![Islet minor update](docs/releases/minor.webp)
