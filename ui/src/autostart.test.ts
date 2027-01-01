@@ -78,4 +78,15 @@ describe("AutostartModel", () => {
     expect(calls.write).toHaveBeenCalledTimes(1);
     expect(shown.at(-1)).toBe("on");
   });
+
+  it("ignores a reading from before a click that Windows has taken", async () => {
+    let read: (state: Autostart) => void = () => {};
+    await model.refresh();
+    calls.read.mockReturnValueOnce(new Promise((resolve) => (read = resolve)));
+    const refresh = model.refresh();
+    await model.toggle();
+    read("off");
+    await refresh;
+    expect(shown.at(-1)).toBe("on");
+  });
 });

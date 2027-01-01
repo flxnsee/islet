@@ -6,6 +6,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The switch for starting at login no longer jumps back right after a
+  click in the settings window.
+
 ## [0.7.0] - 2026-12-27
 
 ![Islet minor update](docs/releases/minor.webp)
