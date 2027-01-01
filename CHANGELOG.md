@@ -31,6 +31,12 @@ project uses [Semantic Versioning](https://semver.org/).
 - The brightness slider in quick settings no longer jumps back when it is
   moved right after opening them.
 
+### Security
+
+- Islet and Islet Setup no longer start programs or load DLLs that were
+  put in the same folder under the name of one of Windows' own. That
+  mattered when they were run from a folder such as Downloads.
+
 ## [0.7.0] - 2026-12-27
 
 ![Islet minor update](docs/releases/minor.webp)

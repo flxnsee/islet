@@ -27,8 +27,12 @@ pub enum SystemTool {
 pub enum ToolTarget {
     /// The Windows key with this key.
     WinPlus(char),
-    /// A program or address the shell opens.
+    /// An address the shell opens.
     Open(&'static str),
+    /// A program in the Windows folder.
+    Windows(&'static str),
+    /// A program in Windows' system folder.
+    System(&'static str),
 }
 
 impl SystemTool {
@@ -37,8 +41,8 @@ impl SystemTool {
         match self {
             Self::ShowDesktop => ToolTarget::WinPlus('D'),
             Self::TaskView => ToolTarget::WinPlus('\t'),
-            Self::FileExplorer => ToolTarget::Open("explorer.exe"),
-            Self::TaskManager => ToolTarget::Open("taskmgr.exe"),
+            Self::FileExplorer => ToolTarget::Windows("explorer.exe"),
+            Self::TaskManager => ToolTarget::System("taskmgr.exe"),
             Self::Settings => ToolTarget::Open("ms-settings:"),
             Self::WifiSettings => ToolTarget::Open("ms-settings:network-wifi"),
             Self::BluetoothSettings => ToolTarget::Open("ms-settings:bluetooth"),
@@ -76,6 +80,9 @@ mod tests {
     fn reads_what_the_ui_sends() {
         let tool: SystemTool = serde_json::from_str("\"taskView\"").expect("tool");
         assert_eq!(tool.target(), ToolTarget::WinPlus('\t'));
+        // A program is never opened by its name alone.
+        let program = SystemTool::FileExplorer.target();
+        assert_eq!(program, ToolTarget::Windows("explorer.exe"));
         let action: PowerAction = serde_json::from_str("\"shutDown\"").expect("action");
         assert_eq!(action, PowerAction::ShutDown);
     }

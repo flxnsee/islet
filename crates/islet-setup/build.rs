@@ -1,6 +1,15 @@
 use std::{env, fs, path::PathBuf};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Take the DLLs setup is linked to from System32 only. Windows looks next
+    // to the program first otherwise, and setup is run from Downloads, where
+    // a website can drop a DLL.
+    println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+    // That does not cover the DLLs msi.dll needs itself. Load it when it is
+    // first called, after `search_system_only` covered those too.
+    println!("cargo:rustc-link-arg-bins=/DELAYLOAD:msi.dll");
+    println!("cargo:rustc-link-arg-bins=delayimp.lib");
+
     let config = "../islet-app/tauri.conf.json";
     let icon = "../islet-app/icons/icon.ico";
     println!("cargo:rerun-if-changed={config}");
