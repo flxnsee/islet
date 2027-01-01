@@ -4,6 +4,10 @@ name: Release
 # updater and puts both, with `latest.json`, in a draft release. Islet
 # finds the update once the draft is published. The same build is also
 # packed as a portable .zip.
+#
+# Every action here runs next to the key that signs updates, so all of them
+# are pinned to a commit: a tag can be moved to other code. Dependabot
+# updates the commits and the versions behind them.
 
 on:
   push:
@@ -23,9 +27,12 @@ jobs:
     name: build and draft the release
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing here pushes, and the scripts of packages run later.
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -33,9 +40,11 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-10
+        with:
+          toolchain: stable
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Check the tag and choose the release banner
         id: version
@@ -60,7 +69,7 @@ jobs:
           echo "banner=$banner" >> "$GITHUB_OUTPUT"
 
       - name: Build, sign and upload
-        uses: tauri-apps/tauri-action@v1
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
