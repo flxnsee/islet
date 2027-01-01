@@ -11,7 +11,7 @@
 &nbsp;·&nbsp;
 **[Try it in your browser](https://flxnsee.github.io/islet/)**
 
-Free and open source, for Windows 10 and 11
+Free, for Windows 10 and 11
 
 </div>
 
@@ -214,4 +214,9 @@ browser at <http://localhost:1420/?demo>.
 - [Report a problem](https://github.com/flxnsee/islet/issues/new/choose), or
   read [what's new](CHANGELOG.md).
 
-[MIT license](LICENSE)
+## License
+
+Islet is free to use, and its code is here to read and change. You may not
+sell it, or release it or a changed copy as a product that competes with it.
+The [PolyForm Shield license](LICENSE) has the exact terms, and
+[NOTICE.md](NOTICE.md) lists the parts that are under the MIT license.

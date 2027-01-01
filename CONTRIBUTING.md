@@ -203,5 +203,10 @@ Everyone taking part is expected to follow the
 
 ## License
 
-Islet is [MIT licensed](LICENSE). By contributing, you agree that your
-contributions are released under the same license.
+Islet is under the [PolyForm Shield license](LICENSE): free to use and
+change, but not to sell, or to release as a product that competes with it.
+Forking it to work on a change is fine.
+
+What you contribute stays yours. By contributing, you agree to license it
+under the [MIT license](https://opensource.org/license/mit), so that it can
+be released as part of Islet.

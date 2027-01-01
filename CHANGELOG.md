@@ -6,6 +6,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Islet is now under the
+  [PolyForm Shield license](https://github.com/flxnsee/islet/blob/main/LICENSE)
+  instead of MIT. It stays free to use, and its code stays public, but it
+  may not be sold or released as a competing product. Versions up to 0.7.0
+  stay under MIT.
+
 ### Fixed
 
 - Lyrics no longer come from another song when the artist is called "X" or
