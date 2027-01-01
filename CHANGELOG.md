@@ -6,6 +6,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.1] - 2027-01-01
+
+![Islet patch update](docs/releases/patch.webp)
+
 ### Changed
 
 - Islet is now under the
@@ -685,7 +689,8 @@ project uses [Semantic Versioning](https://semver.org/).
   cannot be read is kept as `pins.json.bak` (`islet-core` pins,
   `islet-windows` apps). The `?demo` page starts with two pins.
 
-[Unreleased]: https://github.com/flxnsee/islet/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/flxnsee/islet/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/flxnsee/islet/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/flxnsee/islet/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/flxnsee/islet/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/flxnsee/islet/compare/v0.5.2...v0.6.0
