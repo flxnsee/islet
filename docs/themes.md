@@ -238,6 +238,7 @@ pauses them while the island is tucked away under a window as well.
 | The stylesheet | 256 KB |
 | Each image, font or asset | 2 MB |
 | Every file of the theme together | 8 MB |
+| The files a stylesheet points to, counted each time it does | about 12 MB |
 
 ## Trying a theme in a browser
 

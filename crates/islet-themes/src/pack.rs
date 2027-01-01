@@ -31,6 +31,11 @@ pub const MAX_ASSET_BYTES: u64 = 2 * 1024 * 1024;
 /// Most bytes all of a theme's files may add up to.
 pub const MAX_TOTAL_BYTES: u64 = 8 * 1024 * 1024;
 
+/// Most characters the files put into a stylesheet may add up to. A file
+/// counts each time the stylesheet points to it, since each time puts in
+/// a copy. All the files a theme may have fit in once.
+pub const MAX_EMBEDDED_BYTES: usize = 16 * 1024 * 1024;
+
 /// The media type for a file a theme may use, by its extension, or
 /// `None` for any other kind of file.
 #[must_use]
@@ -77,9 +82,17 @@ impl ThemePack {
         let styles = match &manifest.styles {
             Some(path) => {
                 let css = read_text(path, reader.read(path, MAX_STYLES_BYTES)?)?;
-                css::rewrite_urls(&css, |address| match resolve(path, address)? {
-                    Some(file) => reader.data_url(&file).map(Some),
-                    None => Ok(None),
+                let mut embedded = 0;
+                css::rewrite_urls(&css, |address| {
+                    let Some(file) = resolve(path, address)? else {
+                        return Ok(None);
+                    };
+                    let url = reader.data_url(&file)?;
+                    embedded += url.len();
+                    if embedded > MAX_EMBEDDED_BYTES {
+                        return Err(ThemeError::TooManyCopies(file));
+                    }
+                    Ok(Some(url))
                 })?
             }
             None => String::new(),
@@ -292,6 +305,11 @@ pub enum ThemeError {
     TooLarge { path: PackPath, limit: u64 },
     #[error("the theme's files add up to more than {MAX_TOTAL_BYTES} bytes")]
     TooLargeTotal,
+    #[error(
+        "the stylesheet points to large files such as `{0}` too often: \
+         use each in one rule, or in a custom property"
+    )]
+    TooManyCopies(PackPath),
     #[error("`{0}` leads outside the theme's folder")]
     Outside(String),
     #[error("`{0}` is not a kind of file a theme can use")]
@@ -500,6 +518,21 @@ mod tests {
             pack.file(&format!("{n}.png"), vec![0; size]);
         }
         assert!(matches!(pack.load(), Err(ThemeError::TooLargeTotal)));
+    }
+
+    #[test]
+    fn limits_how_often_a_stylesheet_repeats_a_file() {
+        let pack = Pack::new("copies", "copies");
+        let size = usize::try_from(MAX_ASSET_BYTES).expect("size");
+        let rule = ".line { background: url(big.png) }\n";
+        pack.manifest(r#", "styles": "style.css""#)
+            .file("big.png", vec![0; size])
+            .file("style.css", rule.repeat(5));
+        assert!(pack.load().is_ok());
+
+        // A few hundred bytes of rules, but gigabytes of copies.
+        pack.file("style.css", rule.repeat(1_000));
+        assert!(matches!(pack.load(), Err(ThemeError::TooManyCopies(_))));
     }
 
     #[test]

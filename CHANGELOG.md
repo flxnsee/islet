@@ -31,6 +31,12 @@ project uses [Semantic Versioning](https://semver.org/).
 - The brightness slider in quick settings no longer jumps back when it is
   moved right after opening them.
 
+### Security
+
+- A theme whose stylesheet uses a large image many times, and song lyrics
+  made to be enormous, no longer fill up the memory. Such a theme is not
+  loaded, and such lyrics are not shown.
+
 ## [0.7.0] - 2026-12-27
 
 ![Islet minor update](docs/releases/minor.webp)

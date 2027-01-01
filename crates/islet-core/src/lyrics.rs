@@ -24,6 +24,14 @@ pub const DURATION_TOLERANCE_MS: u64 = 2_000;
 /// seconds. Someone may have added them since.
 pub const MISS_TTL_SECS: u64 = 7 * 24 * 60 * 60;
 
+/// Longest lyrics, in bytes, before and after repeated lines are written
+/// out. Anyone can add lyrics to LRCLIB, and the longest real ones are far
+/// shorter.
+const MAX_LYRICS_BYTES: usize = 256 * 1024;
+
+/// Most lines timed lyrics may have, with repeated ones written out.
+const MAX_LINES: usize = 10_000;
+
 /// One timed line. An empty `text` is a gap, such as a solo, where the
 /// line before should no longer show.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,9 +63,13 @@ pub enum Lyrics {
 /// Lines without a time tag, such as `[ar:Artist]`, are left out. A line
 /// with several time tags is sung several times and appears at each. Word
 /// times (`<00:12.30>`) from enhanced LRC are dropped, and `[offset:...]`
-/// is applied.
+/// is applied. Text too long for the lyrics of a song gives no lines.
 #[must_use]
 pub fn parse_lrc(text: &str) -> Vec<Line> {
+    if text.len() > MAX_LYRICS_BYTES {
+        return Vec::new();
+    }
+    let mut bytes = 0;
     let mut offset_ms: i64 = 0;
     let mut lines = Vec::new();
     for raw in text.lines() {
@@ -82,6 +94,11 @@ pub fn parse_lrc(text: &str) -> Vec<Line> {
             continue;
         }
         let words = strip_word_times(rest);
+        // A few times in front of a long line already add up to a lot.
+        bytes += words.len().saturating_mul(times.len());
+        if bytes > MAX_LYRICS_BYTES || lines.len() + times.len() > MAX_LINES {
+            return Vec::new();
+        }
         for at in times {
             lines.push(Line {
                 at_ms: at,
@@ -138,8 +155,9 @@ fn strip_word_times(text: &str) -> String {
     let mut rest = text;
     while let Some(start) = rest.find('<') {
         let after = &rest[start + 1..];
-        match after.find('>') {
-            Some(end) if parse_time(&after[..end]).is_some() => {
+        // A time holds no other `<`, so there is no need to look past one.
+        match after.find(['<', '>']) {
+            Some(end) if after[end..].starts_with('>') && parse_time(&after[..end]).is_some() => {
                 out.push_str(&rest[..start]);
                 rest = &after[end + 1..];
             }
@@ -420,6 +438,7 @@ impl Record {
         }
         if let Some(plain) = &self.plain_lyrics
             && !plain.trim().is_empty()
+            && plain.len() <= MAX_LYRICS_BYTES
         {
             return Some(Lyrics::Plain {
                 text: plain.trim().to_owned(),
@@ -609,6 +628,28 @@ mod tests {
     fn drops_word_times_and_applies_the_offset() {
         let lines = parse_lrc("[offset:+500]\n[00:10.00]<00:10.00> Hello <00:10.50> world");
         assert_eq!(lines, vec![line(9_500, "Hello world")]);
+    }
+
+    #[test]
+    fn leaves_out_text_too_long_for_a_song() {
+        // Every time repeats the text, so a small file could fill memory.
+        let words = "la ".repeat(40_000);
+        let repeated = format!("{}{words}", "[00:01]".repeat(10));
+        assert!(parse_lrc(&repeated).is_empty());
+        assert!(parse_lrc(&"[00:01]".repeat(MAX_LINES + 1)).is_empty());
+        assert_eq!(parse_lrc(&"[00:01]".repeat(MAX_LINES)).len(), MAX_LINES);
+
+        let long = Some("a".repeat(MAX_LYRICS_BYTES + 1));
+        let mut song = record("A", "B", 1.0, false);
+        song.plain_lyrics.clone_from(&long);
+        song.synced_lyrics = long.map(|text| format!("[00:01]{text}"));
+        assert_eq!(song.lyrics(), None);
+    }
+
+    #[test]
+    fn keeps_other_marks_around_word_times() {
+        let lines = parse_lrc("[00:01]I <3 <00:01.00>you <and> << <00:02>me");
+        assert_eq!(lines, vec![line(1_000, "I <3 you <and> << me")]);
     }
 
     #[test]

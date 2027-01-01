@@ -25,6 +25,7 @@ use islet_core::lyrics::{CacheEntry, Lyrics, LyricsCache, Query, Record, pick};
 use islet_core::media::MediaSession;
 use reqwest::Url;
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 use tauri::{AppHandle, Emitter as _, Manager as _, State};
 
 /// Name of the event that carries a [`LyricsPayload`] to the UI.
@@ -40,6 +41,10 @@ const SETTLE: Duration = Duration::from_millis(400);
 /// How long one request to LRCLIB may take. Its exact lookup can take a
 /// few seconds when it asks other sources first.
 const TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Largest answer of LRCLIB that is read. A search finds up to 20 songs of
+/// a few kilobytes each, but anyone can add songs to it.
+const MAX_ANSWER_BYTES: usize = 4 * 1024 * 1024;
 
 /// How far the search of the current song has come.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -467,7 +472,7 @@ async fn request(
         ensure_allowed(job)?;
         let response = client.get(url).send().await?;
         if response.status() != reqwest::StatusCode::NOT_FOUND {
-            let record: Record = response.error_for_status()?.json().await?;
+            let record: Record = read_json(response.error_for_status()?).await?;
             // The exact lookup only goes by the length to the second, so
             // its answer is checked like a search's.
             if let Some(record) = pick(std::slice::from_ref(&record), query) {
@@ -477,14 +482,22 @@ async fn request(
     }
     let url = Url::parse_with_params(&format!("{base}/search"), &query.search_params())?;
     ensure_allowed(job)?;
-    let records: Vec<Record> = client
-        .get(url)
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
+    let response = client.get(url).send().await?;
+    let records: Vec<Record> = read_json(response.error_for_status()?).await?;
     Ok(pick(&records, query).cloned())
+}
+
+/// The JSON of `response`, if it is no larger than [`MAX_ANSWER_BYTES`].
+async fn read_json<T: DeserializeOwned>(mut response: reqwest::Response) -> anyhow::Result<T> {
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await? {
+        anyhow::ensure!(
+            body.len() + chunk.len() <= MAX_ANSWER_BYTES,
+            "the answer is too large"
+        );
+        body.extend_from_slice(&chunk);
+    }
+    Ok(serde_json::from_slice(&body)?)
 }
 
 fn ensure_allowed(job: &AbortHandle) -> anyhow::Result<()> {
@@ -598,6 +611,44 @@ mod tests {
         let result = tauri::async_runtime::block_on(request(&client, &query, &job, &base));
         responder.join().expect("server")?;
         assert_eq!(result.expect_err("cancelled").to_string(), "lookup dropped");
+        Ok(())
+    }
+
+    #[test]
+    fn stops_reading_an_answer_that_is_too_large() -> anyhow::Result<()> {
+        crate::install_crypto_provider();
+        let server = TcpListener::bind("127.0.0.1:0")?;
+        let base = format!("http://{}", server.local_addr()?);
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(10))
+            .build()?;
+        // Without a length, only a search is asked for.
+        let query = Query::new(&track("A"), None).expect("query");
+        let responder = thread::spawn(move || -> anyhow::Result<usize> {
+            let (mut stream, _) = server.accept()?;
+            for line in BufReader::new(&stream).lines() {
+                if line?.is_empty() {
+                    break;
+                }
+            }
+            stream.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n[")?;
+            // Goes on until the other side hangs up.
+            let spaces = [b' '; 64 * 1024];
+            for sent in 0..1_000 {
+                if stream.write_all(&spaces).is_err() {
+                    return Ok(sent * spaces.len());
+                }
+            }
+            anyhow::bail!("all of it was read")
+        });
+        let (job, _) = AbortHandle::new_pair();
+        let result = tauri::async_runtime::block_on(request(&client, &query, &job, &base));
+        assert_eq!(
+            result.expect_err("too large").to_string(),
+            "the answer is too large"
+        );
+        assert!(responder.join().expect("server")? >= MAX_ANSWER_BYTES);
         Ok(())
     }
 
