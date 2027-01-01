@@ -176,6 +176,11 @@ impl TrayHost {
             .icons()
             .click(id, click, at.x, at.y)
             .ok_or(TrayError::Gone)?;
+        // SAFETY: a plain query without arguments.
+        if !may_send(messages.message, unsafe { IsUserAnAdmin() }.as_bool()) {
+            tracing::warn!("a tray icon asked for a message apps may not choose");
+            return Err(TrayError::Gone);
+        }
         *self.shared.clicked() = Some((id, at.x, at.y));
 
         let window = to_hwnd(messages.window);
@@ -211,6 +216,18 @@ impl Drop for TrayHost {
             tracing::warn!("the tray window is slow to go");
         }
     }
+}
+
+/// Whether a click may send `message`, which the icon's app chose, to the
+/// window it chose.
+///
+/// Any app may name any window. Windows keeps apps from sending messages
+/// to windows with higher rights, but not Islet when it runs as
+/// administrator itself. An app could then have a click press a button in
+/// such a window, so only messages that apps make up themselves are sent,
+/// which is what an icon is meant to ask for.
+fn may_send(message: u32, elevated: bool) -> bool {
+    !elevated || message >= WM_USER
 }
 
 /// Lets the app of `window` bring its menu or window to the front.
@@ -696,6 +713,16 @@ mod tests {
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateIcon, DestroyIcon, IDI_APPLICATION, LoadIconW,
     };
+
+    #[test]
+    fn sends_only_messages_of_apps_own_as_administrator() {
+        assert!(!may_send(WM_COMMAND, true));
+        assert!(!may_send(WM_CLOSE, true));
+        assert!(may_send(WM_USER, true));
+        assert!(may_send(0xC123, true), "a registered message");
+        // Without higher rights, Windows itself stops what it has to.
+        assert!(may_send(WM_COMMAND, false));
+    }
 
     #[test]
     #[ignore = "temporarily changes the desktop work area, run with Islet closed"]

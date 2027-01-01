@@ -33,6 +33,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- When Islet runs as administrator, a click on a tray icon can no longer
+  be used to press buttons in other windows that run as administrator.
 - Islet and Islet Setup no longer start programs or load DLLs that were
   put in the same folder under the name of one of Windows' own. That
   mattered when they were run from a folder such as Downloads.
