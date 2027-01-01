@@ -33,6 +33,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- Islet and Islet Setup no longer start programs or load DLLs that were
+  put in the same folder under the name of one of Windows' own. That
+  mattered when they were run from a folder such as Downloads.
 - A theme whose stylesheet uses a large image many times, and song lyrics
   made to be enormous, no longer fill up the memory. Such a theme is not
   loaded, and such lyrics are not shown.

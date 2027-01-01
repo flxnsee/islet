@@ -44,7 +44,11 @@ use tracing_subscriber::EnvFilter;
 ///
 /// Returns an error if the Tauri application cannot be built.
 pub fn run() -> anyhow::Result<()> {
+    let searched = islet_windows::dll::search_system_only();
     init_tracing();
+    if let Err(err) = searched {
+        tracing::warn!(error = %err, "dlls are also looked for next to islet");
+    }
     install_crypto_provider();
     let context = tauri::generate_context!();
     if clean_up::requested(std::env::args_os().skip(1)) {
