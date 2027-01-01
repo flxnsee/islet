@@ -13,6 +13,13 @@ pub(crate) fn read_optional(path: &Path) -> io::Result<Option<String>> {
     }
 }
 
+/// Whether reading failed because the file is not UTF-8 text. What it holds
+/// is of no use then, while after any other error, such as another program
+/// holding the file, it may be fine the next time.
+pub(crate) fn is_not_text(err: &io::Error) -> bool {
+    err.kind() == io::ErrorKind::InvalidData
+}
+
 /// Writes `text` to `path`, creating its folder, and replaces the file in
 /// one step so a crash never leaves half a file.
 pub(crate) fn write_atomic(path: &Path, text: &str) -> io::Result<()> {
