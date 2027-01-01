@@ -13,6 +13,8 @@ project uses [Semantic Versioning](https://semver.org/).
   `settings.json.bak`, like any other that is not valid.
 - The launcher remembers pinned, hidden and often used apps again after
   its file was damaged, instead of forgetting them at every start.
+- A double click on **Restart** or **Shut down** no longer skips the
+  "Sure?" and turns the PC off at once.
 
 ## [0.7.0] - 2026-12-27
 

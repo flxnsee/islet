@@ -9,6 +9,9 @@ const START_MENU = "start-menu";
 /** How long a button that asks "Sure?" waits for the second click. */
 const SURE_DURATION = 3000;
 
+/** A second click sooner than this is a double click, not an answer. */
+const SURE_PAUSE = 400;
+
 const TOOLS: { tool: SystemTool; label: string; glyph: IconName }[] = [
   { tool: "showDesktop", label: "Show desktop", glyph: "display" },
   { tool: "taskView", label: "Task view", glyph: "views" },
@@ -70,14 +73,19 @@ export class StartMenu {
       const text = element("span", "", entry);
       text.textContent = label;
       let timer: ReturnType<typeof setTimeout> | undefined;
+      let askedAt = 0;
       entry.addEventListener("click", () => {
         if (sure && !entry.classList.contains("is-sure")) {
           entry.classList.add("is-sure");
           text.textContent = "Sure?";
+          askedAt = performance.now();
           timer = setTimeout(() => {
             entry.classList.remove("is-sure");
             text.textContent = label;
           }, SURE_DURATION);
+          return;
+        }
+        if (sure && performance.now() - askedAt < SURE_PAUSE) {
           return;
         }
         clearTimeout(timer);
